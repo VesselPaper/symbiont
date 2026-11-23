@@ -582,7 +582,7 @@ body[data-page="chain"] .chain-nav .btn { font-size: 13px; }
 .scene-row { margin:0 0 10px; }
 .scene-row b { display:inline-block; min-width:64px; color:#8fa07f; font-weight:600; }
 
-.abbr { font-size:.42em; color:#7bd88f; letter-spacing:.08em; vertical-align:middle; margin-left:10px; }
+.abbr { font-size:13px; color:#7bd88f; letter-spacing:.08em; vertical-align:middle; margin-left:10px; }
 
 .btn.btn-blue { background:#2f6fbf; border-color:#3f83d9; color:#fff; }
 .btn.btn-blue:hover { background:#3f83d9; border-color:#5b9ae8; color:#fff; }
