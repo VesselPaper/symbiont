@@ -253,6 +253,24 @@ def loading_page(level: str) -> str:
     return LOADING_PAGE.format(level=level, name=DEMOS[level]["name"])
 
 
+def stop_other_demos(keep: str) -> list[str]:
+    """把其它演示站停掉，保证同一时间只开一个。
+
+    演示是一关一关讲的，同时开多个会让人分不清哪个页面属于哪一关；
+    而且 19001–19007 这些端口都摆在眼前，残留的站容易被误点。
+    """
+    stopped: list[str] = []
+    for item in DEMOS.values():
+        if item["service"] == keep:
+            continue
+        proc = subprocess.run(["docker", "stop", item["container"]],
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=60)
+        if proc.returncode == 0:
+            stopped.append(item["container"])
+    return stopped
+
+
 def run_deploy(level: str) -> dict:
     """按改过的代码重新构建演示站镜像并部署，相当于一次「构建 + 发布」。"""
     service = SERVICES.get(level)
@@ -269,8 +287,10 @@ def run_deploy(level: str) -> dict:
     proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
                           errors="replace", cwd=str(ROOT), timeout=300)
     output = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    stopped = stop_other_demos(service) if proc.returncode == 0 else []
     return {"ok": proc.returncode == 0, "level": level, "service": service,
-            "output": output[-1500:], "ms": int((time.time() - started) * 1000)}
+            "output": output[-1500:], "stopped": stopped,
+            "ms": int((time.time() - started) * 1000)}
 
 
 class Handler(BaseHTTPRequestHandler):

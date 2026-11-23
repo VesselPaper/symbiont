@@ -193,19 +193,33 @@ try {
         }
     }
 
-    # 3.8 容器权限：只有这一关把 docker socket 挂进攻击机，别的关一律摘掉。
-    #     有 socket 就等于有了宿主机的 root，起个挂 / 的容器就能读走宿主机上的文件。
-    $SocketOverride = Join-Path $Root 'deploy\range\docker-compose.container-user.yml'
-    $SocketMounted = (docker inspect -f '{{json .Mounts}}' range-attacker 2>$null) -match 'docker.sock'
-    if ($Level -eq 'container-user') {
-        if (-not $SocketMounted) {
-            $mount = Run ('docker compose --env-file "{0}" -f "{1}" -f "{2}" up -d --force-recreate attacker' -f $EnvFile, $Compose, $SocketOverride)
-            if ($mount.Code -eq 0) { Say '攻击机已挂上 docker socket（本关的错配）' }
-            else { Say ('挂载失败：' + $mount.Out) }
+    # 3.9 请求走私：这一关有自己的旧版链路（代理 + 后端），只在这一关启动。
+    #     其它关一律停掉，避免上一关留下的旧组件影响下一关。
+    if ($Level -eq 'smuggling') {
+        $legacy = Run ('docker compose --env-file "{0}" -f "{1}" --profile smuggling up -d --build smuggling-legacy' -f $EnvFile, $Compose)
+        if ($legacy.Code -eq 0) { Say '旧版链路已启动（本关专用代理 + 后端）' }
+        else { Say ('旧版链路启动失败：' + $legacy.Out) }
+    } else {
+        $running = docker ps --filter name=range-smuggling-legacy --format "{{.Names}}"
+        if ($running) {
+            $stop = Run ('docker compose --env-file "{0}" -f "{1}" --profile smuggling stop smuggling-legacy' -f $EnvFile, $Compose)
+            if ($stop.Code -eq 0) { Say '上一关的旧版链路已回收' }
+            else { Say ('旧版链路回收失败：' + $stop.Out) }
         }
+    }
+
+    # 3.8 容器权限：只有这一关把 docker socket 挂进后端容器，别的关一律摘掉。
+    #     挂的是业务容器而不是攻击机：真实事故是业务容器配错，攻击者先拿到它的执行权限再逃逸。
+    $SocketOverride = Join-Path $Root 'deploy\range\docker-compose.container-user.yml'
+    $SocketMounted = (docker inspect -f '{{json .Mounts}}' range-backend 2>$null) -match 'docker.sock'
+    if ($Level -eq 'container-user') {
+        # 无条件重建：只看有没有 socket 会漏掉「挂上了但用户不是 root」的半坏状态
+        $mount = Run ('docker compose --env-file "{0}" -f "{1}" -f "{2}" up -d --force-recreate backend' -f $EnvFile, $Compose, $SocketOverride)
+        if ($mount.Code -eq 0) { Say '后端容器已挂上 docker socket 并以 root 运行（本关的错配）' }
+        else { Say ('挂载失败：' + $mount.Out) }
     } elseif ($SocketMounted) {
-        $unmount = Run ('docker compose --env-file "{0}" -f "{1}" up -d --force-recreate attacker' -f $EnvFile, $Compose)
-        if ($unmount.Code -eq 0) { Say 'docker socket 已从攻击机摘掉' }
+        $unmount = Run ('docker compose --env-file "{0}" -f "{1}" up -d --force-recreate backend' -f $EnvFile, $Compose)
+        if ($unmount.Code -eq 0) { Say 'docker socket 已从后端容器摘掉' }
         else { Say ('摘除失败：' + $unmount.Out) }
     }
 
@@ -290,13 +304,8 @@ try {
     }
 
     # 5.8 攻击机回滚：重建容器，写进去的文件和跑着的服务一起回到初始状态。
-    #     容器权限那关要保留 socket 挂载，所以重建时同样叠上那份 override，
-    #     否则这一步会把 3.8 刚挂上的 socket 又摘掉。
-    if ($Level -eq 'container-user') {
-        $att = Run ('docker compose --env-file "{0}" -f "{1}" -f "{2}" up -d --force-recreate attacker' -f $EnvFile, $Compose, $SocketOverride)
-    } else {
-        $att = Run ('docker compose --env-file "{0}" -f "{1}" up -d --force-recreate attacker' -f $EnvFile, $Compose)
-    }
+    #     socket 挂的是后端容器，跟攻击机无关，这里不需要叠任何 override。
+    $att = Run ('docker compose --env-file "{0}" -f "{1}" up -d --force-recreate attacker' -f $EnvFile, $Compose)
     if ($att.Code -eq 0) { Say '攻击机已回滚' } else { Write-Host $att.Out }
 
     # 6. 等靶标健康
@@ -314,6 +323,14 @@ try {
     }
 
     $state = Run 'docker exec range-victim-site python -c "import urllib.request;print(urllib.request.urlopen(''http://127.0.0.1:8000/reward/state'',timeout=3).read().decode())"'
+    # 7. 演示站一律停掉：重置意味着回到干净起点，台面上不留任何一关的演示页。
+    #    演示时再从知识点页点「部署」，一次只开一个。
+    $leftovers = docker ps --filter name=range-demo- --format "{{.Names}}"
+    if ($leftovers) {
+        foreach ($name in $leftovers) { Run ('docker stop ' + $name) | Out-Null }
+        Say ('已停掉残留演示站：' + ($leftovers -join '、'))
+    }
+
     Say ''
     Say '环境已重置'
     if ($state.Code -eq 0) { Say ("靶标领取状态：" + $state.Out) }

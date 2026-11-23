@@ -19,7 +19,7 @@ VERSION = "20261122j"
 # 重置按钮单独一个版本号：它有自己的文件，改它不必连带改样式表的版本。
 RESET_VERSION = "20261122h"
 # 攻击步骤抽屉：数据文件和脚本各一个，版本单独管
-STEPS_VERSION = "20261123r"
+STEPS_VERSION = "20261123s"
 # 关卡定义放在靶场环境里，和「未修补丁」「防守改哪里」放在一起
 RANGE_SCENES = ROOT / "deploy" / "range" / "scenes"
 # 有独立演示站的关卡：打开链接先过控制服务，由它按需启动对应的服务器
@@ -308,6 +308,7 @@ def main():
                     {"label": s["label"], "does": s["does"], "why": s["why"],
                      **({"cmd": s["cmd"]} if s.get("cmd") else {}),
                      **({"keys": s["keys"]} if s.get("keys") else {}),
+                     **({"url": s["url"]} if s.get("url") else {}),
                      **({"hot": s["hot"]} if s.get("hot") else {}),
                      **({"hotcode": s["hotcode"]} if s.get("hotcode") else {}),
                      **({"lines": s["lines"]} if s.get("lines") else {}),

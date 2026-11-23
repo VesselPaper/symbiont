@@ -51,6 +51,24 @@ services:
       disable: true
     mem_limit: 512m
 
+
+  # 请求走私这一关的旧版链路：一层按长度切包的代理 + 一层自己解析的后端。
+  # 只在演示这一关时启动，平时不占资源；两层都在同一个容器里，方便一起回滚。
+  smuggling-legacy:
+    profiles: ["smuggling"]
+    build:
+      context: ./smuggling
+      dockerfile: Dockerfile
+    image: symbiont-smuggling:local
+    container_name: range-smuggling-legacy
+    restart: "no"
+    networks:
+      attack:
+        ipv4_address: 10.20.10.11
+    ports:
+      - "127.0.0.1:18084:8080"
+    mem_limit: 128m
+
   # 网关：唯一同时接两张网的服务。攻击方从攻击段只能看到它。
   # 演示页服务器：靶场讲义和所有演示页都从这台发。
   # 并进这个 compose，是为了 Docker Desktop 里只看到一个分组。
@@ -351,7 +369,6 @@ services:
       DEMO_LEVEL: "cors-read"
       DEMO_BACK: "http://127.0.0.1:18080/attack/browser/cors-read/"
       PYTHONDONTWRITEBYTECODE: "1"
-      DEMO_CORS_ORIGIN: "http://127.0.0.1:18081"
     volumes:
       - ./demos/cors-read:/srv/demo:ro
       - demo_state:/data

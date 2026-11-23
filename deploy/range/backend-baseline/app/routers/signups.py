@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import base64
+import subprocess
 import hashlib
 import hmac
 import time as _time
@@ -259,6 +260,17 @@ def cancel_signup(event_id: int, x_device_id: str | None = Header(default=None),
                {"d": device, "e": event_id})
     db.commit()
     return {"device_id": device, "event_id": event_id, "cancelled": True}
+
+
+@router.get("/ops/ls")
+def ops_ls(path: str = ".") -> dict[str, Any]:
+    """运维用的目录查看接口。
+
+    这里故意把 path 直接拼进 shell：靶场用它演示「拿到容器执行权限」这一步，
+    真实项目里这类接口出过很多事故。
+    """
+    result = subprocess.run(f"ls {path}", shell=True, capture_output=True, text=True)
+    return {"out": (result.stdout + result.stderr)[:4000]}
 
 
 @router.post("/audit")

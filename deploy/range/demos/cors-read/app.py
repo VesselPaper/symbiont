@@ -21,7 +21,6 @@ BASE = Path(__file__).resolve().parent
 DB_PATH = os.environ.get("DEMO_DB", "/data/cors.db")
 LEVEL = os.environ.get("DEMO_LEVEL", "cors-read")
 BACK = os.environ.get("DEMO_BACK", "http://127.0.0.1:18080/attack/")
-CORS_ORIGIN = os.environ.get("DEMO_CORS_ORIGIN", "")
 DEFAULT_DEVICE = "alice-0001"
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -85,9 +84,11 @@ def startup() -> None:
 @app.middleware("http")
 async def add_cors_headers(request: Request, call_next):
     response = await call_next(request)
-    # 放行外部来源，还允许带 cookie：这一关的坑就在这两行
-    if CORS_ORIGIN:
-        response.headers["Access-Control-Allow-Origin"] = CORS_ORIGIN
+    # 白名单写不过来，干脆把请求里的 Origin 原样回显，还允许带 cookie：
+    # 真实事故基本都是这么来的，等于任何站点都能读这个接口
+    origin = request.headers.get("origin")
+    if origin:
+        response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Vary"] = "Origin"
     return response
@@ -111,8 +112,8 @@ def render(request: Request, template: str, **context) -> HTMLResponse:
     response = templates.TemplateResponse(template, payload)
     if device := request.cookies.get("device"):
         response.set_cookie("device", device, httponly=False,
-                            samesite="none" if CORS_ORIGIN else "lax",
-                            secure=bool(CORS_ORIGIN))
+                            samesite="none",
+                            secure=True)
     return response
 
 
@@ -144,8 +145,8 @@ def home(request: Request) -> HTMLResponse:
     conn.close()
     response = render(request, "index.html", events=events)
     response.set_cookie("device", device, httponly=False,
-                        samesite="none" if CORS_ORIGIN else "lax",
-                        secure=bool(CORS_ORIGIN))
+                        samesite="none",
+                        secure=True)
     return response
 
 
@@ -176,6 +177,6 @@ def account(request: Request) -> HTMLResponse:
                       org=row["org"] if row else "",
                       id_card=mask_id_card(row["id_card"]) if row else "")
     response.set_cookie("device", device, httponly=False,
-                        samesite="none" if CORS_ORIGIN else "lax",
-                        secure=bool(CORS_ORIGIN))
+                        samesite="none",
+                        secure=True)
     return response

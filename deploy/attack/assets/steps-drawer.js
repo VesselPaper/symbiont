@@ -99,6 +99,10 @@
         + '<div><div class="l">' + escapeHtml(s.label) + '</div>'
         + '<p>' + markHot(s.does, s.hot)
         + (s.why ? '。' + markHot(s.why, s.hot) : '') + '</p>'
+        + (s.url
+        ? '<div class="cmdwrap"><button class="copybtn" type="button" title="复制">'
+          + COPY_ICON + '</button><pre>' + markHot(s.url, s.hot) + '</pre></div>'
+        : '')
         + (s.keys ? '<ol class="keys">' + s.keys.map(function (x) {
             return '<li>' + markHot(x, s.hot) + '</li>';
           }).join('') + '</ol>' : '')
