@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>超大请求体 · 攻防靶场</title>
+<link rel="stylesheet" href="/attack/assets/range.css?v=20261122j">
+</head>
+<body data-page="overview">
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+
+  <main class="content">
+    <a class="page-back" href="/attack/" title="返回单项攻击" aria-label="返回单项攻击">←</a>
+
+    <header class="hero">
+      <div class="hero-main">
+        <h1>超大请求体</h1>
+      </div>
+    </header>
+    <section class="knowledge">
+      <h2>场景</h2>
+      <p class="scene-row"><b>起因</b>为兼容大存档，请求体上限被调到 50m。</p>
+      <p class="scene-row"><b>攻击者</b>黑客提交了一个 5MB 的存档包。</p>
+      <p class="scene-row"><b>结果</b>网关没有拦截，后端接收并处理了整包。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>演示</h2>
+      <div class="next-bar">
+        <a class="btn btn-primary" id="enterDemo" href="/attack/gateway/body/demo.html">进入演示页</a>
+        <a class="btn btn-blue" href="/attack/deploy.html?level=body&name=%E8%B6%85%E5%A4%A7%E8%AF%B7%E6%B1%82%E4%BD%93&back=%2Fattack%2Fgateway%2Fbody%2F">蓝队控制台</a>
+      </div>
+    </section>
+
+    <h2 class="part-title attack">攻击</h2>
+
+    <section class="knowledge">
+      <h2>原理</h2>
+      <p>超大请求体用超过上限的正文占带宽和后端资源。网关应该在读正文之前按 Content-Length 拒绝。</p>
+      <p>根因是入口没有按业务上限拒绝。上限一旦放到 50m，5 MB 的包会原样进到后端，网关这一层等于没设防。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>前提</h2>
+      <p>网关没有设请求体上限，或者上限远大于业务实际需要。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>证据</h2>
+      <p class="demo-target">演示对象：网关 /api/v1/saves/0（入口 https://localhost）</p>
+      <p>实测：上限被放到 50m 时，5 MB 的 PUT 回 200，后端确实收下了。</p>
+    </section>
+
+    <h2 class="part-title defense">防守</h2>
+
+    <section class="knowledge defense">
+      <h2>措施</h2>
+      <p>网关按业务上限设 client_max_body_size（这里是 4m），拒绝发生在读正文之前；后端再校验一次实际大小。</p>
+    </section>
+
+    <section class="knowledge defense">
+      <h2>验证</h2>
+      <p>把上限改回 4m 并 reload 之后，同一个请求在网关回 413，后端日志里没有这次请求。</p>
+    </section>
+    <section class="knowledge">
+      <h2>告警与得分点</h2>
+      <p class="hint"><b>告警</b>：网关访问日志，出现 req_len 五百万级的 PUT 请求。看法：docker logs range-gateway --tail 20</p>
+      <p class="hint"><b>得分点</b>：网关与后端，回 200，网关把整个包收下了。核对：发 50MB 的 PUT 到 /api/v1/saves/0</p>
+    </section>
+
+  </main>
+</div>
+<script src="/attack/assets/range-nav.js?v=20261122j"></script>
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
+</body>
+</html>

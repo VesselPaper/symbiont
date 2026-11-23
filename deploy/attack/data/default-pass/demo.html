@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>默认口令</title>
+<link rel="stylesheet" href="/attack/assets/scene.css?v=20261122j">
+</head>
+<body>
+<div class="s-bar">
+  <a class="s-back" href="/attack/data/default-pass/">返回</a>
+</div>
+
+<main class="s-wrap">
+  <section class="s-stage" id="stage">
+<div class="act-term">
+  <div class="bar">宿主机终端</div>
+  <pre>$ docker port range-db
+（没有输出）
+
+$ nc -z -w2 127.0.0.1 13307 &amp;&amp; echo open || echo closed
+closed
+</pre>
+</div>
+  </section>
+
+  <details class="s-raw" id="raw" hidden>
+    <summary>原始记录</summary>
+    <div class="s-term" id="rawBody"></div>
+  </details>
+</main>
+
+<script src="/attack/assets/scene.js?v=20261122j"></script>
+<script>
+  Scene.init({ id: 'default-pass' });
+</script>
+
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-button.js?v=20261122h"></script>
+</body>
+</html>

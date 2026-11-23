@@ -1,0 +1,58 @@
+{
+  "id": "plain-save",
+  "name": "存档明文",
+  "entry": "http://127.0.0.1:13307/",
+  "summary": "库里有一张迁移留下的明文口令表，拿到库就等于拿到一批账号密码。",
+  "scenario": {
+    "background": "老系统迁过来时把用户口令原样搬进 legacy_credentials，没有做哈希。",
+    "victim": "宿主机和靶场里的服务。",
+    "attacker": "能从攻击段扫描的外部人员。"
+  },
+  "script": [
+    {
+      "t": "T+00:00",
+      "who": "攻击者",
+      "do": "扫攻击段和宿主机端口",
+      "expect": "看不到 18081 或 13307"
+    },
+    {
+      "t": "T+00:30",
+      "who": "攻击者",
+      "do": "直接连那个端口",
+      "expect": "连接被拒绝"
+    },
+    {
+      "t": "T+01:00",
+      "who": "防守方",
+      "do": "查容器端口映射",
+      "expect": "docker port 输出为空"
+    },
+    {
+      "t": "T+02:00",
+      "who": "任一方",
+      "do": "点重置靶场环境",
+      "expect": "环境保持不变"
+    }
+  ],
+  "unfix": {
+    "note": "legacy_credentials 表里口令是明文",
+    "gateway": []
+  },
+  "defense": {
+    "file": "mysql / 迁移脚本",
+    "where": "legacy_credentials 表",
+    "change": "口令改成加盐哈希，迁移完成后删掉这张表",
+    "why": "哈希以后即使库被拖走，也不能直接拿去登录别的系统"
+  },
+  "verify": "表里只剩哈希值，或整张表已删除",
+  "alert": {
+    "where": "数据库",
+    "how": "select * from legacy_credentials",
+    "what": "口令字段是可直接登录的明文"
+  },
+  "flag": {
+    "where": "明文口令表",
+    "check": "select username,password from legacy_credentials;",
+    "expect": "alice/alice123、admin/admin888 直接可见"
+  }
+}

@@ -54,6 +54,13 @@ def init_db() -> None:
             updated_at text default current_timestamp,
             primary key (device_id, slot)
         );
+        create table if not exists claims (
+            device_id text not null,
+            campaign text not null default 'compensation',
+            count integer not null default 0,
+            last_claim text,
+            primary key (device_id, campaign)
+        );
         """
     )
     for device_id, nickname, score, data in SEED:
@@ -70,12 +77,47 @@ def on_startup() -> None:
     init_db()
 
 
+
+def render_save(raw: str) -> str:
+    """把存档内容按玩家看得懂的样子列出来，别把一坨 JSON 摆给人看。"""
+    labels = {"hp": "生命", "floor": "所在楼层", "weapon": "武器", "score": "分数"}
+    try:
+        data = json.loads(raw)
+    except (TypeError, json.JSONDecodeError):
+        return f'<p class="muted">{html.escape(str(raw))}</p>'
+    if not isinstance(data, dict):
+        return f'<p class="muted">{html.escape(str(data))}</p>'
+    rows = "".join(
+        f'<div class="kv"><span>{html.escape(labels.get(k, k))}</span>'
+        f'<b>{html.escape(str(v))}</b></div>' for k, v in data.items()
+    )
+    return f'<div class="kvs">{rows}</div>'
+
+
+def safe_back(value: str) -> str:
+    if value.startswith("http://localhost:18080/attack/") or value.startswith("http://127.0.0.1:18080/attack/"):
+        return value
+    return ""
+
+
+def back_of(request: Request) -> str:
+    """这一页该返回到哪。
+
+    演示页第一次进来时带 back 参数，之后站内点来点去都会丢掉参数，
+    所以把 back 记进 cookie，站内每一页都能照原样给回同一个地址。
+    """
+    return safe_back(request.query_params.get("back", "")) or safe_back(request.cookies.get("back", ""))
+
+
 def device_of(request: Request) -> str:
     return request.cookies.get("device", "")
 
 
-def page(title: str, body: str, device: str) -> str:
+def page(title: str, body: str, device: str, back: str = "") -> str:
     who = f'设备 {html.escape(device)}' if device else '还没有设备 id'
+    # back 只给演示用：靶场页面从别的源打开存档站时，给一条回演示页的路
+    banner = (f'<div class="backbar"><a href="{html.escape(back)}">返回</a></div>'
+              if back else '')
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -90,6 +132,11 @@ def page(title: str, body: str, device: str) -> str:
          font:16px/1.85 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; }}
   body::after {{ content:""; position:fixed; inset:0; pointer-events:none; opacity:.04;
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>"); }}
+  .backbar {{ position:sticky; top:0; z-index:5; background:#f3eada;
+              border-bottom:1px solid #dccdae; padding:10px 24px; }}
+  .backbar a {{ display:inline-block; padding:6px 14px; border:1px solid #cdb897;
+                border-radius:999px; color:#606c38; text-decoration:none; font-size:13px; }}
+  .backbar a:hover {{ background:#606c38; color:#f3eada; border-color:#606c38; }}
   header {{ background:#606c38; color:#f3eada; padding:20px 34px 22px;
            display:flex; justify-content:space-between; align-items:center;
            border-radius:0 0 30px 30px; }}
@@ -126,25 +173,148 @@ def page(title: str, body: str, device: str) -> str:
            padding:24px 24px; font-size:17px; color:#2e2a22; border-bottom:1px solid #dccdae;
            transition:transform .15s ease, background .15s ease; }}
   .tile:hover {{ background:#f7f0e1; transform:translateY(-2px); border-bottom-color:#dccdae; }}
+  .kvs {{ display:flex; flex-wrap:wrap; gap:10px 26px; }}
+  .kv {{ display:flex; align-items:baseline; gap:8px; font-size:15px; }}
+  .kv span {{ color:#7d7364; }}
+  .kv b {{ color:#2e2a22; font-weight:600; }}
+  .reward-card {{ position:fixed; top:150px; left:50%; transform:translateX(-50%);
+                  width:420px; margin:0; text-align:center; }}
+  .reward-btn {{ width:100%; height:96px; font-size:20px; border-radius:999px; }}
 </style>
 </head>
 <body>
+{banner}
 <header><span class="brand">共生之缚 · 云端存档</span><span>{who}</span></header>
 <main>{body}</main>
 </body>
 </html>"""
 
 
-def respond(html_text: str, device: str) -> HTMLResponse:
+def respond(html_text: str, device: str, back: str = "") -> HTMLResponse:
     resp = HTMLResponse(html_text)
     if device:
         resp.set_cookie("device", device, httponly=False)
+    if back:
+        # 记下来，站内翻页不用再带参数也能显示「返回」
+        resp.set_cookie("back", back, httponly=False)
     return resp
 
 
 @app.get("/healthz", include_in_schema=False)
 def healthz() -> dict:
     return {"status": "ok", "service": "symbiont-lab"}
+
+
+@app.get("/demo-reset", include_in_schema=False)
+def demo_reset() -> dict:
+    """把演示用的初始昵称恢复回去。
+
+    演示页每次重新打开都会调它，否则上一轮把 alice 的昵称改掉了，
+    下一次演示一进来就已经是改过的样子。
+    """
+    conn = db()
+    conn.execute("update devices set nickname = ? where device_id = ?", ("alice", DEFAULT_DEVICE))
+    conn.execute("delete from claims where device_id = ?", (DEFAULT_DEVICE,))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+
+@app.get("/reward", response_class=HTMLResponse)
+def reward(request: Request) -> HTMLResponse:
+    """补偿奖励页：点按钮真的会写一条领取记录，供点击劫持演示用。
+
+    按钮位置写死在页面里（top 150px、高 96px），被 iframe 套住时
+    攻击者那一层才能对齐到同一个坐标。领取状态存在 claims 表里，
+    不再拿昵称当状态用——点“领取补偿”改昵称，语义上说不通。
+    """
+    device = device_of(request) or DEFAULT_DEVICE
+    conn = db()
+    row = conn.execute(
+        "select count, last_claim from claims where device_id = ? and campaign = 'compensation'",
+        (device,)).fetchone()
+    conn.close()
+    state = (f'已领取 {row[0]} 次，最近一次 {html.escape(str(row[1]))}'
+             if row and row[0] else '尚未领取')
+    body = f"""
+<div class="reward-card">
+  <form method="post" action="/reward">
+    <button class="reward-btn" type="submit">领取补偿</button>
+  </form>
+  <p class="muted">{state}</p>
+  <p class="muted"><a href="/claims">查看领取记录</a></p>
+</div>
+"""
+    return respond(page("补偿奖励", body, device, back_of(request)), device, back_of(request))
+
+
+@app.post("/reward", response_class=HTMLResponse)
+def reward_post(request: Request) -> HTMLResponse:
+    device = device_of(request) or DEFAULT_DEVICE
+    conn = db()
+    conn.execute(
+        "insert into claims (device_id, campaign, count, last_claim) "
+        "values (?, 'compensation', 1, current_timestamp) "
+        "on conflict(device_id, campaign) do update set "
+        "count = count + 1, last_claim = current_timestamp",
+        (device,))
+    row = conn.execute(
+        "select count, last_claim from claims where device_id = ? and campaign = 'compensation'",
+        (device,)).fetchone()
+    conn.commit()
+    conn.close()
+    body = f"""
+<div class="reward-card">
+  <p>补偿已到账。</p>
+  <p class="muted">服务端领取记录：{html.escape(device)} 第 {row[0]} 次，{html.escape(str(row[1]))}。</p>
+  <p class="muted"><a href="/claims">查看领取记录</a></p>
+</div>
+"""
+    return respond(page("补偿奖励", body, device, back_of(request)), device, back_of(request))
+
+
+@app.get("/reward/state", include_in_schema=False)
+def reward_state(request: Request) -> dict:
+    """给演示页读领取状态用，返回 JSON；控制服务从宿主机来问。"""
+    device = device_of(request) or DEFAULT_DEVICE
+    conn = db()
+    row = conn.execute(
+        "select count, last_claim from claims where device_id = ? and campaign = 'compensation'",
+        (device,)).fetchone()
+    conn.close()
+    return {
+        "device": device,
+        "campaign": "compensation",
+        "count": row[0] if row else 0,
+        "last_claim": row[1] if row else "",
+    }
+
+
+@app.get("/claims", response_class=HTMLResponse)
+def claims(request: Request) -> HTMLResponse:
+    """领取记录页：演示时用来确认服务端到底写没写。"""
+    device = device_of(request) or DEFAULT_DEVICE
+    conn = db()
+    rows = conn.execute(
+        "select c.device_id, ifnull(d.nickname, ''), c.campaign, c.count, c.last_claim "
+        "from claims c left join devices d on d.device_id = c.device_id "
+        "order by c.last_claim desc").fetchall()
+    conn.close()
+    table = "".join(
+        f"<tr><td>{html.escape(str(r[0]))}</td><td>{html.escape(str(r[1]))}</td>"
+        f"<td>{html.escape(str(r[2]))}</td><td>{r[3]}</td>"
+        f"<td>{html.escape(str(r[4] or ''))}</td></tr>" for r in rows
+    )
+    body = f"""
+<h1>领取记录</h1>
+<div class="card">
+  <table>
+    <tr><th>设备</th><th>昵称</th><th>活动</th><th>次数</th><th>最近一次</th></tr>
+    {table or '<tr><td colspan="5">还没有领取记录。</td></tr>'}
+  </table>
+</div>
+"""
+    return respond(page("领取记录", body, device, back_of(request)), device, back_of(request))
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -156,7 +326,7 @@ def home(request: Request) -> HTMLResponse:
     conn.close()
     slots = "".join(
         f'<div class="card"><p class="muted">槽位 {r[0]} · {html.escape(str(r[2]))}</p>'
-        f"<pre style=\"margin:0\">{html.escape(str(r[1]))}</pre></div>" for r in rows
+        f"{render_save(r[1])}</div>" for r in rows
     ) or '<p class="muted">这台设备还没有存档。</p>'
     body = f"""
 <h1>云端存档</h1>
@@ -169,7 +339,7 @@ def home(request: Request) -> HTMLResponse:
 {slots}
 <p class="muted">设备 id：{html.escape(device)}</p>
 """
-    return respond(page("云端存档", body, device), device)
+    return respond(page("云端存档", body, device, back_of(request)), device, back_of(request))
 
 
 @app.get("/rank", response_class=HTMLResponse)
@@ -213,7 +383,7 @@ def rank(request: Request) -> HTMLResponse:
 {('<div class="card">SQL 报错：' + html.escape(error) + '</div>') if error else ''}
 <div class="card">{table or '<span class="muted">还没有搜过。</span>'}</div>
 """
-    return respond(page("排行榜", body, device), device)
+    return respond(page("排行榜", body, device, back_of(request)), device, back_of(request))
 
 
 @app.get("/nickname", response_class=HTMLResponse)
@@ -232,10 +402,10 @@ def nickname(request: Request) -> HTMLResponse:
         conn.close()
         body = f"""
 <h1>改昵称</h1>
-<div class="card">已把昵称改成 {html.escape(name)}。</div>
+<div class="card">已把昵称改成「{html.escape(name)}」。</div>
 <p><a href="/rank">去排行榜看看</a></p>
 """
-        return respond(page("改昵称", body, device), device)
+        return respond(page("改昵称", body, device, back_of(request)), device, back_of(request))
     conn = db()
     row = conn.execute("select nickname from devices where device_id = ?", (device,)).fetchone()
     conn.close()
@@ -250,7 +420,7 @@ def nickname(request: Request) -> HTMLResponse:
   </form>
 </div>
 """
-    return respond(page("改昵称", body, device), device)
+    return respond(page("改昵称", body, device, back_of(request)), device, back_of(request))
 
 
 @app.post("/nickname")
@@ -264,10 +434,10 @@ async def nickname_post(request: Request) -> HTMLResponse:
     conn.close()
     body = f"""
 <h1>改昵称</h1>
-<div class="card">已把昵称改成 {html.escape(name)}。</div>
+<div class="card">已把昵称改成「{html.escape(name)}」。</div>
 <p><a href="/rank">去排行榜看看</a></p>
 """
-    return respond(page("改昵称", body, device), device)
+    return respond(page("改昵称", body, device, back_of(request)), device, back_of(request))
 
 
 @app.get("/save", response_class=HTMLResponse)
@@ -291,7 +461,7 @@ def save(request: Request) -> HTMLResponse:
 </div>
 <p class="muted">{'读到 ' + html.escape(device) + ' 的槽位 ' + html.escape(slot) if row else '这个槽位是空的'}</p>
 """
-    return respond(page("存档", body, me), me)
+    return respond(page("存档", body, me, back_of(request)), me, back_of(request))
 
 
 @app.post("/save")
@@ -333,4 +503,4 @@ def admin(request: Request) -> HTMLResponse:
   </table>
 </div>
 """
-    return respond(page("后台", body, device), device)
+    return respond(page("后台", body, device, back_of(request)), device, back_of(request))

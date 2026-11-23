@@ -1,0 +1,84 @@
+{
+  "id": "guess-id",
+  "name": "猜测设备 id 读取存档",
+  "entry": "http://127.0.0.1:19005",
+  "demo_url": "http://127.0.0.1:19005/my",
+  "demo_service": "demo-guessid",
+  "summary": "存档页只认 URL 里的 device 参数，把它换成别人的 id，就打开别人的存档。",
+  "scenario": {
+    "background": "存档页把设备 id 放在 URL 里，服务端按它查库，不跟当前身份对。",
+    "victim": "bob-0002，另一个玩家，存档里生命是 2。",
+    "attacker": "alice-0001，只要改一个 URL 参数就能看别人的存档。"
+  },
+  "script": [
+    {
+      "t": "T+00:00",
+      "who": "受害者",
+      "do": "打开自己的存档",
+      "expect": "生命 5、层数 2、武器铁剑"
+    },
+    {
+      "t": "T+00:30",
+      "who": "攻击者",
+      "do": "用 F12 看存档页的地址",
+      "expect": "URL 里带着 device=alice-0001 和 slot=0"
+    },
+    {
+      "t": "T+01:00",
+      "who": "攻击者",
+      "do": "把 device 换成 bob-0002",
+      "expect": "服务端毫不犹豫地查了 bob 的存档"
+    },
+    {
+      "t": "T+01:10",
+      "who": "攻击者",
+      "do": "看页面",
+      "expect": "读到 bob 的存档：生命 2、层数 3、武器断刃"
+    },
+    {
+      "t": "T+02:00",
+      "who": "防守方",
+      "do": "看存档查询的代码",
+      "expect": "device 直接取自 URL，不跟 cookie 对"
+    },
+    {
+      "t": "T+02:30",
+      "who": "防守方",
+      "do": "改成按当前身份取，URL 参数不再作数",
+      "expect": "换 device 也读不到别人的"
+    },
+    {
+      "t": "T+03:30",
+      "who": "攻击者",
+      "do": "再换成 bob-0002",
+      "expect": "读到的还是自己的存档"
+    },
+    {
+      "t": "T+04:00",
+      "who": "任一方",
+      "do": "点重置靶场环境",
+      "expect": "回到 T+00:00 的状态"
+    }
+  ],
+  "unfix": {
+    "note": "存档页按 URL 里的 device 查库，不跟当前登录身份对",
+    "gateway": []
+  },
+  "defense": {
+    "file": "deploy/range/lab/app.py",
+    "where": "device_of",
+    "change": "device 只从 cookie 取，不看 URL 参数",
+    "why": "地址里的 device 谁都能改"
+  },
+  "verify": "改完后 URL 里换 device，看到的还是自己的报名",
+  "alert": {
+    "where": "/my 请求",
+    "how": "看地址栏",
+    "what": "地址里带 device，返回别人的姓名和手机号"
+  },
+  "flag": {
+    "where": "我的报名",
+    "expect": "显示李四的姓名和手机号",
+    "check": "换 device 后看页面"
+  }
+}

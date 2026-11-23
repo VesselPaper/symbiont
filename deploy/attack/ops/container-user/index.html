@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>容器权限 · 攻防靶场</title>
+<link rel="stylesheet" href="/attack/assets/range.css?v=20261122j">
+</head>
+<body data-page="overview">
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+
+  <main class="content">
+    <a class="page-back" href="/attack/" title="返回单项攻击" aria-label="返回单项攻击">←</a>
+
+    <header class="hero">
+      <div class="hero-main">
+        <h1>容器权限</h1>
+      </div>
+    </header>
+    <section class="knowledge">
+      <h2>场景</h2>
+      <p class="scene-row"><b>起因</b>容器没有挂载 Docker socket，宿主机目录只读。</p>
+      <p class="scene-row"><b>攻击者</b>黑客在获得容器执行权后尝试访问宿主机。</p>
+      <p class="scene-row"><b>结果</b>无法逃逸到宿主机。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>演示</h2>
+      <div class="next-bar">
+        <a class="btn btn-primary" id="enterDemo" href="/attack/ops/container-user/demo.html">进入演示页</a>
+        <a class="btn btn-blue" href="/attack/deploy.html?level=container-user&name=%E5%AE%B9%E5%99%A8%E6%9D%83%E9%99%90&back=%2Fattack%2Fops%2Fcontainer-user%2F">蓝队控制台</a>
+      </div>
+    </section>
+
+    <h2 class="part-title attack">攻击</h2>
+
+    <section class="knowledge">
+      <h2>原理</h2>
+      <p>容器以 root 运行会放大逃逸与挂载风险，最小权限原则要求使用非 root 用户并只读挂载。</p>
+      <p>网关和数据库仍是 root；后端和靶站是 app 用户，代码挂载只读；四台都没挂 docker socket，宿主机目录全是 ro。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>前提</h2>
+      <p>容器以 root 运行、挂了可写的宿主机目录，或者把 docker socket 挂进容器。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>证据</h2>
+      <p class="demo-target">演示对象：容器配置（入口 https://localhost）</p>
+      <p>实测：后端和靶站以 app 用户跑，网关和数据库是 root；宿主机目录全部只读挂载，四台都没有挂 docker socket。</p>
+    </section>
+
+    <h2 class="part-title defense">防守</h2>
+
+    <section class="knowledge defense">
+      <h2>措施</h2>
+      <p>能非 root 就跑非 root，宿主机目录一律 :ro，不挂 docker socket，去掉多余 capability；网关这类要绑端口的，把端口交给宿主机映射，容器里用非特权端口。</p>
+    </section>
+
+    <section class="knowledge defense">
+      <h2>验证</h2>
+      <p>docker inspect 里宿主机挂载全是 rw=false，没有任何容器挂 docker socket。</p>
+    </section>
+    <section class="knowledge">
+      <h2>告警与得分点</h2>
+      <p class="hint"><b>告警</b>：容器配置，出现 /var/run/docker.sock 或 rw=true 的宿主机目录。看法：docker inspect -f &#x27;{{json .Mounts}}&#x27; range-gateway</p>
+      <p class="hint"><b>得分点</b>：容器配置，没有 docker socket，宿主机挂载都是只读。核对：查四台容器的 User 与 Mounts</p>
+    </section>
+
+  </main>
+</div>
+<script src="/attack/assets/range-nav.js?v=20261122j"></script>
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
+</body>
+</html>

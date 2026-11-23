@@ -1,0 +1,39 @@
+{
+  "id": "smuggling",
+  "name": "请求走私",
+  "entry": "https://10.20.10.10:8443",
+  "summary": "同一个请求同时带 Content-Length 和 Transfer-Encoding，前后端对用哪个头解析不一致时，第二个请求会被夹带。网关遇到这种歧义直接回 400。",
+  "scenario": {
+    "background": "网关和后面的服务是两层 HTTP 解析。两个头同时出现时，谁说了算取决于实现。",
+    "victim": "网关后面的后端，可能收到被夹带的第二个请求。",
+    "attacker": "能自己构造原始报文的客户端。"
+  },
+  "script": [
+    {"t": "T+00:00", "who": "受害者", "do": "正常请求", "expect": "200"},
+    {"t": "T+00:30", "who": "攻击者", "do": "用 openssl s_client 手工发一个同时带 CL 和 TE 的请求", "expect": "请求发出了，但它有歧义"},
+    {"t": "T+01:00", "who": "攻击者", "do": "看网关的响应", "expect": "400 Bad Request"},
+    {"t": "T+02:00", "who": "防守方", "do": "确认入口的解析规则", "expect": "遇到两个头同时出现直接拒绝，不给歧义留空间"},
+    {"t": "T+03:00", "who": "任一方", "do": "点重置靶场环境", "expect": "配置不变，这一项本来就是对的"}
+  ],
+  "unfix": {
+    "note": "这一项没有打穿状态：nginx 遇到 CL 和 TE 同时出现直接回 400，按配置核对做",
+    "gateway": []
+  },
+  "defense": {
+    "file": "deploy/range/nginx/default.conf",
+    "where": "入口的请求解析",
+    "change": "保持默认：拒绝同时带 Content-Length 和 Transfer-Encoding 的请求",
+    "why": "走私的根因是两层解析规则不一致，入口拒绝歧义就没有夹带空间"
+  },
+  "verify": "同样的原始报文再发一次，仍然回 400",
+  "alert": {
+    "where": "网关响应",
+    "how": "手工发 CL+TE 的请求",
+    "what": "如果返回 200，说明歧义被某一层接受了"
+  },
+  "flag": {
+    "where": "网关响应",
+    "check": "openssl s_client 手工发 CL+TE 请求",
+    "expect": "HTTP/1.1 400 Bad Request"
+  }
+}

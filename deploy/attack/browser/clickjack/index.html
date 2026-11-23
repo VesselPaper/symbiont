@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点击劫持 · 攻防靶场</title>
+<link rel="stylesheet" href="/attack/assets/range.css?v=20261122j">
+</head>
+<body data-page="overview">
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+
+  <main class="content">
+    <a class="page-back" href="/attack/" title="返回单项攻击" aria-label="返回单项攻击">←</a>
+
+    <header class="hero">
+      <div class="hero-main">
+        <h1>点击劫持</h1>
+      </div>
+    </header>
+    <section class="knowledge">
+      <h2>场景</h2>
+      <p class="scene-row"><b>起因</b>报名页没有加 X-Frame-Options，允许被别的网站嵌入。</p>
+      <p class="scene-row"><b>攻击者</b>黑客做了个「领优惠券」的页面，把报名页透明嵌进去，按钮位置对得刚刚好。</p>
+      <p class="scene-row"><b>结果</b>用户点诱饵，实际点到的是取消报名。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>演示</h2>
+      <div class="next-bar">
+        <a class="btn btn-primary" id="enterDemo" href="http://127.0.0.1:18082/demo/clickjack">进入演示页</a>
+        <a class="btn btn-blue" href="/attack/deploy.html?level=clickjack&name=%E7%82%B9%E5%87%BB%E5%8A%AB%E6%8C%81&back=%2Fattack%2Fbrowser%2Fclickjack%2F">蓝队控制台</a>
+      </div>
+    </section>
+
+    <h2 class="part-title attack">攻击</h2>
+
+    <section class="knowledge">
+      <h2>原理</h2>
+      <p>页面能被别的网站嵌入，按钮位置又能对上，点的就是真按钮。</p>
+      <p>攻击页把报名页透明嵌进去，诱饵按钮压在「取消报名」上，点的是真按钮。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>前提</h2>
+      <p>报名页能被别的网站嵌进 iframe。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>证据</h2>
+      <p class="demo-target">演示对象：账户页</p>
+      <p>实测：点诱饵后账户被注销，姓名、手机号、报名记录全部清空。</p>
+    </section>
+
+    <h2 class="part-title defense">防守</h2>
+
+    <section class="knowledge defense">
+      <h2>措施</h2>
+      <p>响应加 X-Frame-Options: SAMEORIGIN，或用 CSP 的 frame-ancestors 限定来源；破坏性操作再加一步确认。</p>
+    </section>
+
+    <section class="knowledge defense">
+      <h2>验证</h2>
+      <p>加了 X-Frame-Options 后，iframe 被浏览器拒绝。</p>
+    </section>
+    <section class="knowledge">
+      <h2>告警与得分点</h2>
+      <p class="hint"><b>告警</b>：响应头，没有 X-Frame-Options。看法：curl -s -D - http://127.0.0.1:19002/account</p>
+      <p class="hint"><b>得分点</b>：账户页，账户被注销，资料与报名记录清空。核对：刷新演示页看</p>
+    </section>
+
+  </main>
+</div>
+<script src="/attack/assets/range-nav.js?v=20261122j"></script>
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
+</body>
+</html>

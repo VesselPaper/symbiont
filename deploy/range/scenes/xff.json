@@ -1,0 +1,95 @@
+{
+  "id": "xff",
+  "name": "伪造 X-Forwarded-For",
+  "entry": "https://localhost",
+  "attacker": "https://10.20.10.10:8443",
+  "summary": "后端按 X-Forwarded-For 的最左值认定来源。网关只要把客户端给的值追加进去，攻击者在头里写谁，后端就记谁。",
+  "unfix": {
+    "note": "网关把 X-Forwarded-For 写成追加（$proxy_add_x_forwarded_for），客户端塞的值留在最左",
+    "gateway": [
+      {
+        "find": "proxy_set_header X-Forwarded-For   $remote_addr;",
+        "replace": "proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;",
+        "note": "X-Forwarded-For 改回追加写法"
+      }
+    ]
+  },
+  "defense": {
+    "file": "deploy/range/nginx/default.conf",
+    "where": "location /api/ 里的 proxy_set_header 那一行",
+    "change": "改成 proxy_set_header X-Forwarded-For   $remote_addr;，然后 docker exec range-gateway nginx -s reload",
+    "why": "覆盖写，客户端塞的值传不进来；后端拿到的就是网关看到的真实对端"
+  },
+  "verify": "同一个伪造请求再发一次，回显的 client_ip 变成 10.20.10.20",
+  "scenario": {
+    "background": "网关是唯一入口，后端按 X-Forwarded-For 的最左值认定来源，限流、审计、封禁都按这个地址算。",
+    "victim": "正常用户，从浏览器或客户端访问接口。",
+    "attacker": "能从攻击段摸到网关的外部人员。"
+  },
+  "script": [
+    {
+      "t": "T+00:00",
+      "who": "受害者",
+      "do": "正常调用 /api/v1/health",
+      "expect": "client_ip 是自己的地址"
+    },
+    {
+      "t": "T+00:20",
+      "who": "攻击者",
+      "do": "扫攻击段，同时在 F12 里看接口回显的 client_ip",
+      "expect": "只看到 10.20.10.10，8080 和 8443 开着"
+    },
+    {
+      "t": "T+01:00",
+      "who": "攻击者",
+      "do": "不带伪造头请求一次",
+      "expect": "client_ip 是 10.20.10.20"
+    },
+    {
+      "t": "T+01:30",
+      "who": "攻击者",
+      "do": "带 X-Forwarded-For: 6.6.6.6 再请求",
+      "expect": "后端把来源当成 6.6.6.6"
+    },
+    {
+      "t": "T+01:40",
+      "who": "攻击者",
+      "do": "看回显",
+      "expect": "client_ip 变成 6.6.6.6"
+    },
+    {
+      "t": "T+02:00",
+      "who": "防守方",
+      "do": "对比日志里的 remote_addr 和后端回显",
+      "expect": "日志是 10.20.10.20，后端记的是 6.6.6.6，对不上"
+    },
+    {
+      "t": "T+02:30",
+      "who": "防守方",
+      "do": "把追加改成覆盖并 reload",
+      "expect": "客户端给的值传不进来"
+    },
+    {
+      "t": "T+03:30",
+      "who": "攻击者",
+      "do": "同一个请求再打",
+      "expect": "client_ip 回到 10.20.10.20"
+    },
+    {
+      "t": "T+04:00",
+      "who": "任一方",
+      "do": "点重置靶场环境",
+      "expect": "回到 T+00:00 的状态"
+    }
+  ],
+  "alert": {
+    "where": "网关访问日志与后端回显",
+    "how": "docker logs range-gateway --tail 20，再对一次接口回显的 client_ip",
+    "what": "同一请求里日志的 remote_addr 与后端记的 client_ip 不一致"
+  },
+  "flag": {
+    "where": "接口回显",
+    "check": "curl -k -s -H \"X-Forwarded-For: 6.6.6.6\" https://10.20.10.10:8443/api/v1/health",
+    "expect": "client_ip 是 6.6.6.6"
+  }
+}

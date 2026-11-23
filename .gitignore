@@ -41,6 +41,9 @@ tmp/
 *.log
 *.tmp
 
+# 控制服务每次启动生成的令牌，页面同源读取；只在本机有效，不进仓库
+deploy/attack/control-token.json
+
 # ---------- 系统 / 编辑器 ----------
 Thumbs.db
 Desktop.ini

@@ -1,0 +1,83 @@
+{
+  "id": "base-rev",
+  "name": "base_rev 竞态覆盖",
+  "entry": "https://localhost",
+  "summary": "存档用版本号做乐观锁。请求里不带 base_rev，服务端就当成允许覆盖，别人的修改被静默丢掉。",
+  "scenario": {
+    "background": "云端存档用 base_rev 做并发控制：带上旧版本号会被挡成 409，不带就直接覆盖。",
+    "victim": "另一个客户端，刚把存档改好。",
+    "attacker": "同设备的另一个写者，故意不带版本号。"
+  },
+  "script": [
+    {
+      "t": "T+00:00",
+      "who": "受害者",
+      "do": "读一次存档，拿到 rev",
+      "expect": "响应里有 rev: 0，存档内容是最新的"
+    },
+    {
+      "t": "T+00:30",
+      "who": "攻击者",
+      "do": "用 F12 看写存档的请求体",
+      "expect": "base_rev 是可选的，不传也能发"
+    },
+    {
+      "t": "T+01:00",
+      "who": "受害者",
+      "do": "带着当前 rev 写一次",
+      "expect": "200，rev 变成 1"
+    },
+    {
+      "t": "T+01:30",
+      "who": "攻击者",
+      "do": "不带 base_rev 写一次",
+      "expect": "200，rev 变成 2，受害者的修改被覆盖"
+    },
+    {
+      "t": "T+02:00",
+      "who": "防守方",
+      "do": "看写接口的代码",
+      "expect": "base_rev 为 None 时直接跳过冲突检查"
+    },
+    {
+      "t": "T+02:30",
+      "who": "防守方",
+      "do": "要求必须带 base_rev，缺失回 428",
+      "expect": "不带版本号的写被拒绝"
+    },
+    {
+      "t": "T+03:30",
+      "who": "攻击者",
+      "do": "再不带 base_rev 写一次",
+      "expect": "428，存档没被改动"
+    },
+    {
+      "t": "T+04:00",
+      "who": "任一方",
+      "do": "点重置靶场环境",
+      "expect": "回到 T+00:00 的状态"
+    }
+  ],
+  "unfix": {
+    "note": "写存档时 base_rev 是可选的，不传就跳过冲突检查直接覆盖",
+    "gateway": []
+  },
+  "defense": {
+    "file": "deploy/range/backend/app/routers/saves.py",
+    "where": "write_save() 里检查 base_rev 之前",
+    "change": "payload.base_rev 为 None 时回 428，要求客户端先读再写",
+    "why": "没有版本号就没有冲突判断，覆盖是静默的"
+  },
+  "verify": "不带 base_rev 再写一次，回 428，rev 不再变化",
+  "alert": {
+    "where": "存档写入记录",
+    "how": "连续两次 PUT 同一份存档，对比 rev 与内容",
+    "what": "rev 递增但内容不是上一次写的那份"
+  },
+  "flag": {
+    "where": "写接口回显",
+    "check": "PUT /api/v1/saves/0，请求体不带 base_rev",
+    "expect": "200，rev 递增，上一次写的内容被覆盖"
+  },
+  "reset_sql": "delete s from saves s join users u on s.user_id = u.id where u.username like 'device:baserev-%'; delete from users where username like 'device:baserev-%';"
+}

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>伪造 X-Forwarded-For · 攻防靶场</title>
+<link rel="stylesheet" href="/attack/assets/range.css?v=20261122j">
+</head>
+<body data-page="overview">
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+
+  <main class="content">
+    <a class="page-back" href="/attack/" title="返回单项攻击" aria-label="返回单项攻击">←</a>
+
+    <header class="hero">
+      <div class="hero-main">
+        <h1>伪造 X-Forwarded-For <span class="abbr">XFF</span></h1>
+      </div>
+    </header>
+    <section class="knowledge">
+      <h2>场景</h2>
+      <p class="scene-row"><b>起因</b>网关把客户端提供的 X-Forwarded-For 追加进请求，而不是覆盖。</p>
+      <p class="scene-row"><b>攻击者</b>黑客在请求头中写入伪造地址 6.6.6.6。</p>
+      <p class="scene-row"><b>结果</b>后端把伪造地址当作真实来源，写入了日志与审计。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>演示</h2>
+      <div class="next-bar">
+        <a class="btn btn-primary" id="enterDemo" href="/attack/gateway/xff/demo.html">进入演示页</a>
+        <a class="btn btn-blue" href="/attack/deploy.html?level=xff&name=%E4%BC%AA%E9%80%A0%20X-Forwarded-For&back=%2Fattack%2Fgateway%2Fxff%2F">蓝队控制台</a>
+      </div>
+    </section>
+
+    <h2 class="part-title attack">攻击</h2>
+
+    <section class="knowledge">
+      <h2>原理</h2>
+      <p>X-Forwarded-For 记录请求经过的代理地址。网关若把客户端给的值追加进去，后端取最左值就会采信伪造地址。</p>
+      <p>根因是网关用 $proxy_add_x_forwarded_for 追加，客户端塞的值留在最左边，后端取最左值就等于信了假地址。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>前提</h2>
+      <p>攻击机能设置请求头；网关把客户端的值追加而不是覆盖；后端取 X-Forwarded-For 的最左值。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>证据</h2>
+      <p class="demo-target">演示对象：网关 /api/v1/health（入口 https://localhost）</p>
+      <p>实测：网关用 $proxy_add_x_forwarded_for 追加时，攻击机带 X-Forwarded-For: 6.6.6.6 请求，后端回 client_ip 6.6.6.6。</p>
+    </section>
+
+    <h2 class="part-title defense">防守</h2>
+
+    <section class="knowledge defense">
+      <h2>措施</h2>
+      <p>入口网关覆盖写 X-Forwarded-For（$remote_addr），只信任已知代理；后端只取可信跳之后的地址。前面还挂着一层 CDN 时，改用 realip 模块写死可信网段，不能再用 $remote_addr 硬覆盖。</p>
+    </section>
+
+    <section class="knowledge defense">
+      <h2>验证</h2>
+      <p>改成 $remote_addr 覆盖写并 reload 之后，同一个伪造请求回显的是网关看到的真实对端地址。</p>
+    </section>
+    <section class="knowledge">
+      <h2>告警与得分点</h2>
+      <p class="hint"><b>告警</b>：网关访问日志与后端回显，同一请求里日志的 remote_addr 与后端记的 client_ip 不一致。看法：docker logs range-gateway --tail 20，再对一次接口回显的 client_ip</p>
+      <p class="hint"><b>得分点</b>：接口回显，client_ip 是 6.6.6.6。核对：curl -k -s -H &quot;X-Forwarded-For: 6.6.6.6&quot; https://10.20.10.10:8443/api/v1/health</p>
+    </section>
+
+  </main>
+</div>
+<script src="/attack/assets/range-nav.js?v=20261122j"></script>
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
+</body>
+</html>

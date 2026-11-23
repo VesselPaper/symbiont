@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>直连源站 · 攻防靶场</title>
+<link rel="stylesheet" href="/attack/assets/range.css?v=20261122j">
+</head>
+<body data-page="overview">
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+
+  <main class="content">
+    <a class="page-back" href="/attack/" title="返回单项攻击" aria-label="返回单项攻击">←</a>
+
+    <header class="hero">
+      <div class="hero-main">
+        <h1>直连源站</h1>
+      </div>
+    </header>
+    <section class="knowledge">
+      <h2>场景</h2>
+      <p class="scene-row"><b>起因</b>后端本应只经网关访问。</p>
+      <p class="scene-row"><b>攻击者</b>黑客尝试绕过网关直连后端。</p>
+      <p class="scene-row"><b>结果</b>后端端口未发布，连接失败。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>演示</h2>
+      <div class="next-bar">
+        <a class="btn btn-primary" id="enterDemo" href="/attack/gateway/direct-origin/demo.html">进入演示页</a>
+        <a class="btn btn-blue" href="/attack/deploy.html?level=direct-origin&name=%E7%9B%B4%E8%BF%9E%E6%BA%90%E7%AB%99&back=%2Fattack%2Fgateway%2Fdirect-origin%2F">蓝队控制台</a>
+      </div>
+    </section>
+
+    <h2 class="part-title attack">攻击</h2>
+
+    <section class="knowledge">
+      <h2>原理</h2>
+      <p>源站直连指后端端口直接暴露在宿主机，绕过网关的 TLS、限流与访问控制，任何能连端口的人都能打。</p>
+      <p>现在后端只在靶标段的容器网络里，宿主机没有端口可连，直连这条路不存在。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>前提</h2>
+      <p>后端端口发布到宿主机，攻击段能连到 8000。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>证据</h2>
+      <p class="demo-target">演示对象：宿主机终端（端口 18081）</p>
+      <p>实测：docker port range-backend 输出为空，宿主机连 18081 超时；后端只在靶标段内部，只能走网关。</p>
+    </section>
+
+    <h2 class="part-title defense">防守</h2>
+
+    <section class="knowledge defense">
+      <h2>措施</h2>
+      <p>后端只绑容器网络或 127.0.0.1，宿主机不发布端口；对外只留网关一个入口。</p>
+    </section>
+
+    <section class="knowledge defense">
+      <h2>验证</h2>
+      <p>从宿主机连 18081 超时，docker port range-backend 输出为空。</p>
+    </section>
+    <section class="knowledge">
+      <h2>告警与得分点</h2>
+      <p class="hint"><b>告警</b>：端口扫描结果，输出为空，说明没有对外发布。看法：docker port range-backend</p>
+      <p class="hint"><b>得分点</b>：连接结果，连接被拒绝。核对：curl 127.0.0.1:18081/api/v1/health 连不上</p>
+    </section>
+
+  </main>
+</div>
+<script src="/attack/assets/range-nav.js?v=20261122j"></script>
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
+</body>
+</html>

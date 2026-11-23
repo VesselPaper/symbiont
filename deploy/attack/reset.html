@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重置靶场</title>
+<style>
+  body { margin:0; background:#0b0c0a; color:#cfd6e4;
+         font:16px/1.8 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; }
+</style>
+</head>
+<body>
+<script src="/attack/assets/progress.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var level = params.get('level') || '';
+  var back = params.get('back') || '/attack/';
+
+  var ui = window.RangeProgress
+    ? window.RangeProgress.start('正在重置靶场环境', '还原代码、重建演示站、清空演示数据', 'green')
+    : null;
+
+  fetch('/attack/control-token.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) {
+      if (!r.ok) { throw new Error('控制服务未启动，请先运行「打开靶场.bat」'); }
+      return r.json();
+    })
+    .then(function (d) {
+      return fetch('http://127.0.0.1:18082/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Control-Token': d.token },
+        body: JSON.stringify({ level: level })
+      });
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d.ok) { throw new Error(d.output || '重置失败'); }
+      if (ui) { ui.done('环境已重置'); }
+      try { sessionStorage.setItem('range-reset-done', level); } catch (e) {}
+      setTimeout(function () { location.replace(back); }, 1300);
+    })
+    .catch(function (e) {
+      if (ui) { ui.fail('重置失败：' + e.message); }
+    });
+})();
+</script>
+</body>
+</html>

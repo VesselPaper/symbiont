@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>.env 明文密钥</title>
+<link rel="stylesheet" href="/attack/assets/scene.css?v=20261122j">
+</head>
+<body>
+<div class="s-bar">
+  <a class="s-back" href="/attack/ops/env-plain/">返回</a>
+</div>
+
+<main class="s-wrap">
+  <section class="s-stage" id="stage">
+<div class="s-browser">
+  <div class="s-urlbar"><span>deploy/.env · git check-ignore deploy/.env</span></div>
+  <div class="rawview">MYSQL_ROOT_PASSWORD = &lt;64 字符明文&gt;
+MYSQL_PASSWORD      = &lt;64 字符明文&gt;
+
+.gitignore:22:deploy/.env    deploy/.env
+（文件不进仓库，但本机可读）
+</div>
+</div>
+  </section>
+
+  <details class="s-raw" id="raw" hidden>
+    <summary>原始记录</summary>
+    <div class="s-term" id="rawBody"></div>
+  </details>
+</main>
+
+<script src="/attack/assets/scene.js?v=20261122j"></script>
+<script>
+  Scene.init({ id: 'env-plain' });
+</script>
+
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-button.js?v=20261122h"></script>
+</body>
+</html>

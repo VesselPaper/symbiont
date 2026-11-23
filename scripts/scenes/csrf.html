@@ -1,0 +1,103 @@
+<div class="site">
+  <style>
+    .site { margin: -18px -16px; padding: 0 0 48px; background: #e8dcc7; color: #2e2a22;
+            font: 16px/1.85 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+    .site .top { display: flex; justify-content: space-between; align-items: center;
+                 padding: 20px 34px 22px; background: #606c38; color: #f3eada;
+                 border-radius: 0 0 30px 30px; }
+    .site .top .brand { font: 19px/1.4 Georgia, "Songti SC", serif; letter-spacing: .06em; }
+    .site .top .who { font-size: 14px; color: #d7dcc3; }
+    .site .tabs { display: flex; gap: 10px; padding: 22px 34px 0; flex-wrap: wrap; }
+    .site .tabs button { font: inherit; font-size: 14px; padding: 10px 20px; cursor: pointer;
+                         border: 1px solid #cdb897; border-radius: 999px;
+                         background: #f3eada; color: #606c38; }
+    .site .tabs button.on { background: #606c38; border-color: #606c38; color: #f3eada; }
+    .site .page { max-width: 900px; margin: 0 auto; padding: 28px 26px 0; }
+    .site h1 { font: 600 30px/1.3 Georgia, "Songti SC", serif; margin: 0 0 22px; }
+    .site .card { background: #f3eada; border: 1px solid #dccdae; border-radius: 20px;
+                  padding: 22px 24px; margin: 16px 0; }
+    .site table { border-collapse: separate; border-spacing: 0; width: 100%;
+                  background: #f7f0e1; border: 1px solid #dccdae; border-radius: 16px; overflow: hidden; }
+    .site th, .site td { padding: 11px 14px; text-align: left; border-bottom: 1px solid #e4d7bd; }
+    .site th { background: #ede0c9; font-weight: 600; }
+    .site tr:last-child td { border-bottom: 0; }
+    .site .muted { color: #7d7364; }
+    .site input { font: inherit; padding: 12px 14px; width: 100%; max-width: 360px;
+                  border: 1px solid #cdb897; border-radius: 12px; background: #fbf5e9; color: #2e2a22; }
+    .site .btn { font: inherit; padding: 12px 22px; border: 0; border-radius: 999px;
+                 background: #c66b3d; color: #fdf7ec; cursor: pointer; }
+    .site .foot { max-width: 900px; margin: 40px auto 0; padding: 0 26px;
+                  color: #7d7364; font-size: 13px; }
+    .site .hide { display: none; }
+  </style>
+
+  <div class="top">
+    <span class="brand">共生之缚 · 云端存档</span>
+    <span class="who">设备 alice-0001</span>
+  </div>
+
+  <nav class="tabs">
+    <button data-page="rank" class="on">排行榜</button>
+    <button data-page="nickname">改昵称</button>
+    <button data-page="reward">补偿奖励</button>
+    <button data-page="saves">我的存档</button>
+  </nav>
+
+  <main class="page">
+    <section id="rank">
+      <h1>排行榜</h1>
+      <div class="card">
+        <table>
+          <tr><th>昵称</th><th>设备</th><th>分数</th></tr>
+          <tr><td>admin</td><td>admin-0003</td><td>5000</td></tr>
+          <tr><td>alice</td><td>alice-0001</td><td>1200</td></tr>
+          <tr><td>bob</td><td>bob-0002</td><td>900</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section id="nickname" class="hide">
+      <h1>改昵称</h1>
+      <p>当前昵称：alice</p>
+      <div class="card">
+        <p><input type="text" value="alice" aria-label="新昵称"></p>
+        <p><button class="btn" type="button">保存</button></p>
+      </div>
+    </section>
+
+    <section id="reward" class="hide">
+      <h1>补偿奖励</h1>
+      <p>上一轮存档维护期间，部分设备的数据写入出现延迟，受影响的设备可在本页领取一次补偿。</p>
+      <div class="card">
+        <p><button class="btn" type="button">领取补偿</button></p>
+        <p class="muted">尚未领取</p>
+      </div>
+    </section>
+
+    <section id="saves" class="hide">
+      <h1>我的存档</h1>
+      <div class="card">
+        <p class="muted">槽位 0 · 2026-11-22 13:30</p>
+        <p>生命 5 · 武器 断刃 · 章节 序章</p>
+      </div>
+    </section>
+  </main>
+
+  <div class="foot">共生之缚 · 云端存档</div>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.site .tabs button');
+      var pages = document.querySelectorAll('.site main section');
+      tabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          tabs.forEach(function (b) { b.classList.remove('on'); });
+          btn.classList.add('on');
+          pages.forEach(function (p) { p.classList.add('hide'); });
+          var target = document.getElementById(btn.getAttribute('data-page'));
+          if (target) { target.classList.remove('hide'); }
+        });
+      });
+    })();
+  </script>
+</div>

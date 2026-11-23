@@ -13,7 +13,7 @@ param(
 
 $Root = Split-Path -Parent $PSScriptRoot
 $EnvFile = Join-Path $Root 'deploy\.env'
-$compose = 'deploy/docker-compose.yml'
+$Container = 'range-db'
 
 if (-not (Test-Path $EnvFile)) { throw '缺少 deploy/.env' }
 
@@ -26,16 +26,14 @@ $db = if ($envMap['MYSQL_DATABASE']) { $envMap['MYSQL_DATABASE'] } else { 'symbi
 $tmp = [System.IO.Path]::GetTempFileName()
 try {
     [System.IO.File]::WriteAllText($tmp, $Sql + "`n", (New-Object System.Text.UTF8Encoding($false)))
-    docker cp $tmp 'symbiont-mysql-1:/tmp/q.sql' | Out-Null
+    docker cp $tmp ($Container + ':/tmp/q.sql') | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'docker cp 失败' }
 
-    Push-Location $Root
-    docker compose -f $compose exec -T -e "MYSQL_PWD=$($envMap['MYSQL_ROOT_PASSWORD'])" mysql `
+    docker exec -e "MYSQL_PWD=$($envMap['MYSQL_ROOT_PASSWORD'])" $Container `
         sh -c "mysql -uroot -N -B --default-character-set=utf8mb4 $db < /tmp/q.sql"
     $code = $LASTEXITCODE
-    Pop-Location
 
-    docker compose -f $compose exec -T mysql rm -f /tmp/q.sql | Out-Null
+    docker exec $Container rm -f /tmp/q.sql | Out-Null
     exit $code
 }
 finally {

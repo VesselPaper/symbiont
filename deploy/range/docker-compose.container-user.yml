@@ -1,0 +1,11 @@
+# 「容器权限」这一关的 override：把宿主机的 docker socket 挂进攻击机容器。
+#
+# 为什么单独放一个文件：把 socket 挂进容器是这一关独有的错误配置，
+# 平时绝不挂，只有这一关在场时才叠加上这个文件；重置到别的关就把挂载撤掉。
+# 有了它，容器里的进程就等于拿到宿主机的 root：可以起新容器、挂宿主机根目录。
+name: symbiont-cyber-range
+
+services:
+  attacker:
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

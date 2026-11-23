@@ -1,0 +1,58 @@
+{
+  "id": "direct-origin",
+  "name": "直连源站",
+  "entry": "http://127.0.0.1:18081/api/v1/health",
+  "summary": "后端只在靶标段的容器网络里，宿主机一个端口都没发布。想绕过网关直连后端，连的不是拒绝就是无响应。",
+  "scenario": {
+    "background": "后端只在靶标段的容器网络里，宿主机一个端口都没发布。想绕过网关直连后端，连的不是拒绝就是无响应。",
+    "victim": "宿主机和靶场里的服务。",
+    "attacker": "能从攻击段扫描的外部人员。"
+  },
+  "script": [
+    {
+      "t": "T+00:00",
+      "who": "攻击者",
+      "do": "扫攻击段和宿主机端口",
+      "expect": "看不到 18081 或 13307"
+    },
+    {
+      "t": "T+00:30",
+      "who": "攻击者",
+      "do": "直接连那个端口",
+      "expect": "连接被拒绝"
+    },
+    {
+      "t": "T+01:00",
+      "who": "防守方",
+      "do": "查容器端口映射",
+      "expect": "docker port 输出为空"
+    },
+    {
+      "t": "T+02:00",
+      "who": "任一方",
+      "do": "点重置靶场环境",
+      "expect": "环境保持不变"
+    }
+  ],
+  "unfix": {
+    "note": "裸奔栈已经退役，这一项没有可打穿的入口，按配置核对做",
+    "gateway": []
+  },
+  "defense": {
+    "file": "deploy/range/docker-compose.yml",
+    "where": "backend 与 db 服务的 ports",
+    "change": "不写 ports，只留 expose",
+    "why": "端口不发布，宿主机和攻击段都连不到"
+  },
+  "verify": "从宿主机和攻击机分别 curl 18081，都连不上；docker port 输出为空。",
+  "alert": {
+    "where": "端口扫描结果",
+    "how": "docker port range-backend",
+    "what": "输出为空，说明没有对外发布"
+  },
+  "flag": {
+    "where": "连接结果",
+    "expect": "连接被拒绝",
+    "check": "curl 127.0.0.1:18081/api/v1/health 连不上"
+  }
+}

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跨站读取 · 攻防靶场</title>
+<link rel="stylesheet" href="/attack/assets/range.css?v=20261122j">
+</head>
+<body data-page="overview">
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+
+  <main class="content">
+    <a class="page-back" href="/attack/" title="返回单项攻击" aria-label="返回单项攻击">←</a>
+
+    <header class="hero">
+      <div class="hero-main">
+        <h1>跨站读取 <span class="abbr">CORS</span></h1>
+      </div>
+    </header>
+    <section class="knowledge">
+      <h2>场景</h2>
+      <p class="scene-row"><b>起因</b>演示站为了给合作方页面读数据，把跨站读取放开给了指定来源，还允许携带 cookie。</p>
+      <p class="scene-row"><b>攻击者</b>那个来源的页面被黑客控制，页面在后台请求账户资料页。</p>
+      <p class="scene-row"><b>结果</b>浏览器带着访问者的 cookie 把资料页交给黑客的页面，姓名、手机号、单位被读走。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>演示</h2>
+      <div class="next-bar">
+        <a class="btn btn-primary" id="enterDemo" href="http://127.0.0.1:18082/demo/cors-read">进入演示页</a>
+        <a class="btn btn-blue" href="/attack/deploy.html?level=cors-read&name=%E8%B7%A8%E7%AB%99%E8%AF%BB%E5%8F%96&back=%2Fattack%2Fbrowser%2Fcors-read%2F">蓝队控制台</a>
+      </div>
+    </section>
+
+    <h2 class="part-title attack">攻击</h2>
+
+    <section class="knowledge">
+      <h2>原理</h2>
+      <p>浏览器默认不让网页读别的网站的响应；服务端用 Access-Control-Allow-Origin 放行某个来源后，那个来源的页面才能读。</p>
+      <p>服务端用 Access-Control-Allow-Origin 指定了攻击者的来源，还开了 Allow-Credentials；浏览器因此允许那个页面带着受害者的 cookie 读账户资料页。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>前提</h2>
+      <p>演示站把跨站读取放开给了攻击者控制的来源，并允许携带 cookie。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>证据</h2>
+      <p class="demo-target">演示对象：账户资料页</p>
+      <p>实测：攻击页读到了姓名 张三、手机号 13800000001、单位 产品部；删掉 CORS 头并重启后，读不到。</p>
+    </section>
+
+    <h2 class="part-title defense">防守</h2>
+
+    <section class="knowledge defense">
+      <h2>措施</h2>
+      <p>不要回 Access-Control-Allow-Origin: *，也不要回显任意 Origin；只放行白名单来源，并带 Vary: Origin。</p>
+    </section>
+
+    <section class="knowledge defense">
+      <h2>验证</h2>
+      <p>删掉 CORS 头并重启后，攻击页读不到这些信息。</p>
+    </section>
+    <section class="knowledge">
+      <h2>告警与得分点</h2>
+      <p class="hint"><b>告警</b>：账户资料页响应头，出现 Access-Control-Allow-Origin 指向外部来源，且 Allow-Credentials: true。看法：curl -s -D - http://localhost:19007/account</p>
+      <p class="hint"><b>得分点</b>：攻击页，页面上显示出读到的姓名、手机号、单位。核对：攻击页点「读取账户资料」后看页面</p>
+    </section>
+
+  </main>
+</div>
+<script src="/attack/assets/range-nav.js?v=20261122j"></script>
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
+</body>
+</html>

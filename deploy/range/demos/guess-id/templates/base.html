@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}活动{% endblock %} · 云聚报名</title>
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header>
+  <span class="brand">云聚 · 活动报名</span>
+  <nav>
+    <a href="/">活动</a>
+    <a href="/my">我的报名</a>
+  </nav>
+</header>
+
+<main>{% block content %}{% endblock %}</main>
+
+<div class="demobar">
+  <a href="{{ back }}">退出靶场</a>
+  <button type="button" data-steps-trigger>攻击步骤</button>
+  <button type="button" data-defense-trigger>防守步骤</button>
+  <a id="demoResetLink" data-level="{{ level }}"
+     href="http://127.0.0.1:18080/attack/reset.html?level={{ level }}&back={{ back|urlencode }}">重置靶场环境</a>
+</div>
+<script>
+(function () {
+  var link = document.getElementById('demoResetLink');
+  if (!link) { return; }
+  var base = 'http://127.0.0.1:18080/attack/reset.html?level='
+    + encodeURIComponent(link.dataset.level) + '&back=';
+  link.href = base + encodeURIComponent(location.href);
+})();
+</script>
+<script>window.RANGE_LEVEL = "{{ level }}";</script>
+<script src="http://127.0.0.1:18080/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="http://127.0.0.1:18080/attack/assets/steps-drawer.js"></script>
+</body>
+</html>

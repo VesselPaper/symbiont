@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>猜测设备 id 读取报名 · 攻防靶场</title>
+<link rel="stylesheet" href="/attack/assets/range.css?v=20261122j">
+</head>
+<body data-page="overview">
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+
+  <main class="content">
+    <a class="page-back" href="/attack/" title="返回单项攻击" aria-label="返回单项攻击">←</a>
+
+    <header class="hero">
+      <div class="hero-main">
+        <h1>猜测设备 id 读取报名 <span class="abbr">IDOR</span></h1>
+      </div>
+    </header>
+    <section class="knowledge">
+      <h2>场景</h2>
+      <p class="scene-row"><b>起因</b>报名详情信任地址里的 device，没有校验归属。</p>
+      <p class="scene-row"><b>攻击者</b>黑客把 device 换成别人的 id。</p>
+      <p class="scene-row"><b>结果</b>页面返回了别人的姓名和手机号。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>演示</h2>
+      <div class="next-bar">
+        <a class="btn btn-primary" id="enterDemo" href="http://127.0.0.1:18082/demo/guess-id">进入演示页</a>
+        <a class="btn btn-blue" href="/attack/deploy.html?level=guess-id&name=%E7%8C%9C%E6%B5%8B%E8%AE%BE%E5%A4%87%20id%20%E8%AF%BB%E5%8F%96%E6%8A%A5%E5%90%8D&back=%2Fattack%2Fapp%2Fguess-id%2F">蓝队控制台</a>
+      </div>
+    </section>
+
+    <h2 class="part-title attack">攻击</h2>
+
+    <section class="knowledge">
+      <h2>原理</h2>
+      <p>报名详情信任地址里的 device，不校验归属。</p>
+      <p>地址里的 device 谁都能改，服务端不校验归属。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>前提</h2>
+      <p>/my 认地址里的 device 参数。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>证据</h2>
+      <p class="demo-target">演示对象：我的报名页</p>
+      <p>实测：/my?device=bob-0002 返回李四和 13800000002。</p>
+    </section>
+
+    <h2 class="part-title defense">防守</h2>
+
+    <section class="knowledge defense">
+      <h2>措施</h2>
+      <p>读存档时按当前会话的身份取，不要只信 URL 或请求体里的 device；设备 id 和设备所有权要在服务端绑定。</p>
+    </section>
+
+    <section class="knowledge defense">
+      <h2>验证</h2>
+      <p>device 只从 cookie 取之后，换 device 没用。</p>
+    </section>
+    <section class="knowledge">
+      <h2>告警与得分点</h2>
+      <p class="hint"><b>告警</b>：/my 请求，地址里带 device，返回别人的姓名和手机号。看法：看地址栏</p>
+      <p class="hint"><b>得分点</b>：我的报名，显示李四的姓名和手机号。核对：换 device 后看页面</p>
+    </section>
+
+  </main>
+</div>
+<script src="/attack/assets/range-nav.js?v=20261122j"></script>
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
+</body>
+</html>

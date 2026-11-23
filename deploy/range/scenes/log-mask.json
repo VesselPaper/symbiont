@@ -1,0 +1,40 @@
+{
+  "id": "log-mask",
+  "name": "日志脱敏",
+  "entry": "https://localhost",
+  "summary": "网关日志把整个请求行原样记下来，查询串里的令牌、设备号、邮箱都会跟着进日志。",
+  "scenario": {
+    "background": "网关的访问日志格式记来源、请求行、状态码、请求长度、Referer 和上游地址。",
+    "victim": "日志本身，以及能读日志的人。",
+    "attacker": "拿到日志读取权限或日志外泄的人。"
+  },
+  "script": [
+    {"t": "T+00:00", "who": "受害者", "do": "正常调用接口", "expect": "日志里一行正常记录"},
+    {"t": "T+00:30", "who": "攻击者", "do": "发一个查询串里带 token 的请求", "expect": "接口照常回 200"},
+    {"t": "T+01:00", "who": "攻击者", "do": "翻网关日志", "expect": "token 明文出现在请求行里"},
+    {"t": "T+02:00", "who": "防守方", "do": "改日志格式，只记方法和路径", "expect": "查询串不再进日志"},
+    {"t": "T+03:00", "who": "攻击者", "do": "换一个 token 再发一次", "expect": "日志里只有路径，没有 token"},
+    {"t": "T+04:00", "who": "任一方", "do": "点重置靶场环境", "expect": "回到 T+00:00 的状态"}
+  ],
+  "unfix": {
+    "note": "日志格式用 $request 记整个请求行，查询串里的敏感内容会原样落进去",
+    "gateway": []
+  },
+  "defense": {
+    "file": "deploy/range/nginx/default.conf",
+    "where": "log_format range 那一行",
+    "change": "把 \"$request\" 换成 \"$request_method $uri\"，只记方法和路径",
+    "why": "查询串经常带令牌和标识，路径够排查用了"
+  },
+  "verify": "换一个 token 再发，日志里只有路径，没有 token",
+  "alert": {
+    "where": "网关日志",
+    "how": "docker logs range-gateway --tail 20",
+    "what": "请求行里出现 token=、email=、device= 这类字段"
+  },
+  "flag": {
+    "where": "网关日志",
+    "check": "发 /api/v1/health?token=supersecret-123 后看日志",
+    "expect": "日志里出现 token=supersecret-123"
+  }
+}

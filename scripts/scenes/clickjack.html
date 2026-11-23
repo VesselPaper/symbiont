@@ -1,0 +1,36 @@
+<div class="s-browser">
+  <div class="s-urlbar"><span id="siteUrl">http://127.0.0.1:18090/reward</span></div>
+
+  <div class="s-page" id="normalPage">
+    <div class="s-brandline">共生之缚 · 云端存档</div>
+    <h2 class="s-page-title">补偿奖励</h2>
+    <p class="s-page-text">上一轮存档维护期间，部分设备的数据写入出现延迟，受影响的设备可在本页领取一次补偿。</p>
+    <button class="s-btn s-wide" id="normalBtn">领取补偿</button>
+  </div>
+
+  <div class="cj-stage" id="hijackStage" hidden>
+    <iframe id="victimFrame" src="http://127.0.0.1:18090/reward" title="补偿奖励"></iframe>
+    <div class="cj-lure">
+      <button class="cj-lure-btn">点这里领限定礼包</button>
+    </div>
+  </div>
+  <div class="s-page s-alert" id="attackedPage" hidden>
+    <div class="s-alert-mark">已被攻击</div>
+    <h2 class="s-page-title">服务端的领取记录被写进去了</h2>
+    <p class="s-page-text" id="attackedText"></p>
+    <div id="claimBox"></div>
+  </div>
+</div>
+
+<p class="s-page-note" id="claimState">服务端领取次数：读取中……</p>
+
+<div class="s-corner">
+  <button class="s-btn" id="toggle">开启劫持</button>
+  <button class="s-btn ghost" id="openReal" hidden>查看领取记录</button>
+  <button class="s-btn ghost" id="reset">重新演示</button>
+</div>
+
+<div class="s-explain" id="explain" hidden>
+  <h3>原因分析</h3>
+  <p>攻击者用 iframe 把真实的补偿奖励页套在自己页面里，再在最上层放一个透明按钮，位置与「领取补偿」重合。用户看到的是存档站，点击却落进 iframe 里真正的按钮，于是服务端收到了一次领取提交，claims 表多一条记录。昵称在这个演示里没有任何变化，改昵称是另一个演示的事。存档站附加 X-Frame-Options: SAMEORIGIN 之后，iframe 会被浏览器拒绝加载，这一手法随之失效。</p>
+</div>

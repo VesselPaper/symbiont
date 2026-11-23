@@ -1,0 +1,58 @@
+{
+  "id": "enum-users",
+  "name": "枚举 users 表",
+  "entry": "http://127.0.0.1:13307/",
+  "summary": "登录进库以后能列出全部用户名，配合明文口令表就是整批账号。",
+  "scenario": {
+    "background": "用户表里存着所有账号，只读账号对整库有 SELECT 权限，等于把用户清单交出去。",
+    "victim": "宿主机和靶场里的服务。",
+    "attacker": "能从攻击段扫描的外部人员。"
+  },
+  "script": [
+    {
+      "t": "T+00:00",
+      "who": "攻击者",
+      "do": "扫攻击段和宿主机端口",
+      "expect": "看不到 18081 或 13307"
+    },
+    {
+      "t": "T+00:30",
+      "who": "攻击者",
+      "do": "直接连那个端口",
+      "expect": "连接被拒绝"
+    },
+    {
+      "t": "T+01:00",
+      "who": "防守方",
+      "do": "查容器端口映射",
+      "expect": "docker port 输出为空"
+    },
+    {
+      "t": "T+02:00",
+      "who": "任一方",
+      "do": "点重置靶场环境",
+      "expect": "环境保持不变"
+    }
+  ],
+  "unfix": {
+    "note": "数据库暴露在攻击段，只读账号能查 users 全表",
+    "gateway": []
+  },
+  "defense": {
+    "file": "mysql",
+    "where": "range 账号的授权",
+    "change": "先摘掉攻击段网络，再把授权收窄到具体表",
+    "why": "能连上不等于能看全部；权限最小化能把损失压到最小"
+  },
+  "verify": "登录被拒，或查不到 users 表",
+  "alert": {
+    "where": "数据库查询日志",
+    "how": "开启 general log 后看 select，或看连接来源",
+    "what": "整表 select users"
+  },
+  "flag": {
+    "where": "用户表",
+    "check": "mysql --ssl=0 -h 10.20.10.41 -u range -prange123 symbiont -e \"select username from users;\"",
+    "expect": "全部用户名可读"
+  }
+}

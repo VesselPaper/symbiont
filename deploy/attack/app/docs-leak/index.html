@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接口文档泄漏 · 攻防靶场</title>
+<link rel="stylesheet" href="/attack/assets/range.css?v=20261122j">
+</head>
+<body data-page="overview">
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+
+  <main class="content">
+    <a class="page-back" href="/attack/" title="返回单项攻击" aria-label="返回单项攻击">←</a>
+
+    <header class="hero">
+      <div class="hero-main">
+        <h1>接口文档泄漏</h1>
+      </div>
+    </header>
+    <section class="knowledge">
+      <h2>场景</h2>
+      <p class="scene-row"><b>起因</b>网关拦截了 /docs，后端自身的文档入口仍然开启。</p>
+      <p class="scene-row"><b>攻击者</b>黑客在靶标段内直接请求后端文档。</p>
+      <p class="scene-row"><b>结果</b>接口清单被读取。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>演示</h2>
+      <div class="next-bar">
+        <a class="btn btn-primary" id="enterDemo" href="/attack/app/docs-leak/demo.html">进入演示页</a>
+        <a class="btn btn-blue" href="/attack/deploy.html?level=docs-leak&name=%E6%8E%A5%E5%8F%A3%E6%96%87%E6%A1%A3%E6%B3%84%E6%BC%8F&back=%2Fattack%2Fapp%2Fdocs-leak%2F">蓝队控制台</a>
+      </div>
+    </section>
+
+    <h2 class="part-title attack">攻击</h2>
+
+    <section class="knowledge">
+      <h2>原理</h2>
+      <p>接口文档对外暴露会给出完整路径、参数与字段，攻击者不必再猜接口，攻击成本大幅下降。</p>
+      <p>根因是只在网关挡、后端自己没关；纵深防御少了一层，换个入口就漏。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>前提</h2>
+      <p>生产环境把 /docs 和 /openapi.json 开着，只在前面某一层挡住。</p>
+    </section>
+
+    <section class="knowledge">
+      <h2>证据</h2>
+      <p class="demo-target">演示对象：文档入口 /docs（入口 https://localhost）</p>
+      <p>实测：网关 /docs 回 404，但靶标段里后端自己的 /docs 回 200。</p>
+    </section>
+
+    <h2 class="part-title defense">防守</h2>
+
+    <section class="knowledge defense">
+      <h2>措施</h2>
+      <p>生产关闭 /docs、/redoc 和 /openapi.json，或只在内网、鉴权后开放；网关和后端各关一层，别只挡前面。</p>
+    </section>
+
+    <section class="knowledge defense">
+      <h2>验证</h2>
+      <p>后端也关掉文档后，后端自己的 /docs 回 404，网关仍回 404。</p>
+    </section>
+    <section class="knowledge">
+      <h2>告警与得分点</h2>
+      <p class="hint"><b>告警</b>：网关访问日志，有外部来源请求 /openapi.json，返回 200。看法：docker logs range-gateway --tail 20 | grep openapi</p>
+      <p class="hint"><b>得分点</b>：接口清单，200，接口、参数、字段全部可见。核对：https://10.20.10.10:8443/openapi.json 里出现 /api/v1/saves/{slot}</p>
+    </section>
+
+  </main>
+</div>
+<script src="/attack/assets/range-nav.js?v=20261122j"></script>
+<script src="/attack/assets/steps-data.js?v=20261123r"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123r"></script>
+<script src="/attack/assets/progress.js?v=20261122h"></script>
+<script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
+</body>
+</html>

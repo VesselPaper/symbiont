@@ -1,0 +1,97 @@
+{
+  "id": "csrf",
+  "name": "跨站请求伪造",
+  "entry": "https://localhost",
+  "attacker_site": "http://127.0.0.1:18081",
+  "summary": "受害者已经在存档站有身份，攻击者只要让他点一条链接，浏览器就会带着 cookie 把昵称改掉。",
+  "unfix": {
+    "note": "靶站改昵称是 GET、不校验来源，device cookie 是默认的 SameSite=Lax",
+    "gateway": []
+  },
+  "defense": {
+    "file": "deploy/range/lab/app.py",
+    "where": "cancel 处理",
+    "change": "取消报名改成 POST 提交，并校验 Origin 或 Referer",
+    "why": "GET 会被别的页面直接触发，浏览器还会自动带上 cookie"
+  },
+  "verify": "改完后重放同一条链接，返回 403，报名还在",
+  "scenario": {
+    "background": "存档站「共生之缚 · 云端存档」已经上线，玩家用设备 id 就能读写自己的存档和昵称。改昵称被做成了一个带参数的 GET 接口，没有做来源校验。",
+    "victim": "alice-0001，普通玩家，浏览器里已经持有存档站的设备 cookie。",
+    "attacker": "外部人员，手里有一台攻击机，知道存档站地址，不需要账号。"
+  },
+  "script": [
+    {
+      "t": "T+00:00",
+      "who": "受害者",
+      "do": "正常打开排行榜看分数",
+      "expect": "页面 200，alice-0001 的昵称还是 alice"
+    },
+    {
+      "t": "T+00:30",
+      "who": "攻击者",
+      "do": "打开改昵称页，按 F12 看「网络」：GET /nickname?name=、无令牌、cookie 是 Lax",
+      "expect": "地址栏 /nickname?name= 带上参数就能改"
+    },
+    {
+      "t": "T+01:00",
+      "who": "攻击者",
+      "do": "写 evil.html，在攻击机起 http.server",
+      "expect": "http://127.0.0.1:18081/evil.html 能打开"
+    },
+    {
+      "t": "T+01:40",
+      "who": "攻击者",
+      "do": "把链接发给受害者",
+      "expect": "受害者收到一条看起来是领奖的链接"
+    },
+    {
+      "t": "T+02:00",
+      "who": "受害者",
+      "do": "点链接",
+      "expect": "浏览器带着 cookie 请求 /nickname?name=hacked-by-attacker"
+    },
+    {
+      "t": "T+02:10",
+      "who": "攻击者",
+      "do": "回排行榜看结果",
+      "expect": "alice-0001 的昵称变成 hacked-by-attacker"
+    },
+    {
+      "t": "T+02:20",
+      "who": "防守方",
+      "do": "翻网关访问日志",
+      "expect": "出现一条 ref=\"http://127.0.0.1:18081/evil.html\" 的 /nickname 请求"
+    },
+    {
+      "t": "T+03:00",
+      "who": "防守方",
+      "do": "在 nickname() 里加来源校验并重启靶站",
+      "expect": "改昵称只允许本站发起的请求"
+    },
+    {
+      "t": "T+04:00",
+      "who": "攻击者",
+      "do": "换一个昵称再点一次",
+      "expect": "403，昵称没有变化"
+    },
+    {
+      "t": "T+05:00",
+      "who": "任一方",
+      "do": "点重置靶场环境",
+      "expect": "回到 T+00:00 的状态"
+    }
+  ],
+  "alert": {
+    "where": "演示站访问日志",
+    "how": "看演示站容器的访问日志",
+    "what": "出现 GET /cancel 请求，来源是别的站点"
+  },
+  "flag": {
+    "where": "我的报名",
+    "expect": "页面上的报名没了",
+    "check": "刷新演示页看"
+  },
+  "demo_url": "http://localhost:19001/my",
+  "demo_service": "demo-csrf"
+}

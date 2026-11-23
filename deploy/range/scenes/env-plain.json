@@ -1,0 +1,39 @@
+{
+  "id": "env-plain",
+  "name": ".env 明文密钥",
+  "entry": "https://localhost",
+  "summary": "数据库口令以明文写在部署的 .env 里。文件没进仓库，但本机任何能读这个目录的进程都能拿到它。",
+  "scenario": {
+    "background": "部署口令放在 deploy/.env 里，compose 从它读；.gitignore 挡住了进仓库，文件权限没额外收紧。",
+    "victim": "数据库凭据，以及任何能读到这个文件的本机进程。",
+    "attacker": "已经能在本机跑代码的人，或者拿到这台机器备份的人。"
+  },
+  "script": [
+    {"t": "T+00:00", "who": "受害方", "do": "看部署目录", "expect": "deploy/.env 存在"},
+    {"t": "T+00:30", "who": "攻击者", "do": "读这个文件里的口令行", "expect": "两个 64 字符的明文口令"},
+    {"t": "T+01:00", "who": "攻击者", "do": "看它有没有进仓库", "expect": "被 .gitignore 挡住，仓库里没有"},
+    {"t": "T+02:00", "who": "防守方", "do": "核对密钥管理方式", "expect": "靠 gitignore 挡仓库，文件本身没有额外保护"},
+    {"t": "T+03:00", "who": "任一方", "do": "点重置靶场环境", "expect": "文件不变，这一项检查的是密钥存放方式"}
+  ],
+  "unfix": {
+    "note": "这一项没有打穿状态：口令是明文，但没进仓库；检查的是密钥存放方式",
+    "gateway": []
+  },
+  "defense": {
+    "file": "deploy/.env",
+    "where": "MYSQL_PASSWORD 与 MYSQL_ROOT_PASSWORD",
+    "change": "口令交给 secret manager 或至少收紧文件权限，并定期轮换",
+    "why": "gitignore 只挡住进仓库，挡不住本机进程和备份"
+  },
+  "verify": "仓库里没有 .env；本机能读到它，所以需要额外一层权限或密钥托管",
+  "alert": {
+    "where": "部署目录",
+    "how": "git check-ignore -v deploy/.env 与文件权限",
+    "what": ".env 在仓库外，但本机可读"
+  },
+  "flag": {
+    "where": "deploy/.env",
+    "check": "读文件里的口令行",
+    "expect": "两个 64 字符的明文口令"
+  }
+}

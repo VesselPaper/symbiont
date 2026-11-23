@@ -1,0 +1,71 @@
+{
+  "name": "共生之缚攻防靶场",
+  "description": "教学型靶场：每关一个知识点，场景固定，剧本按时间线走。",
+  "entry": {
+    "victim": "https://localhost",
+    "attacker": "https://10.20.10.10:8443",
+    "attacker_site": "http://127.0.0.1:18081"
+  },
+  "networks": [
+    {
+      "name": "range_attack",
+      "cidr": "10.20.10.0/24",
+      "role": "攻击方网段"
+    },
+    {
+      "name": "range_target",
+      "cidr": "10.20.20.0/24",
+      "role": "靶标网段"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "range-attacker",
+      "ip": "10.20.10.20",
+      "role": "攻击机",
+      "detail": "nmap、curl、sqlmap、python3；攻击者的网页服务器也跑在这里"
+    },
+    {
+      "name": "range-gateway",
+      "ip": "10.20.10.10 / 10.20.20.10",
+      "role": "网关",
+      "detail": "唯一同时接两张网的机器；HTTPS 8443，HTTP 8080 只做跳转"
+    },
+    {
+      "name": "range-victim-site",
+      "ip": "10.20.20.20",
+      "role": "靶站",
+      "detail": "故意留洞的受害网站，uvicorn lab.app:app"
+    },
+    {
+      "name": "range-backend",
+      "ip": "10.20.20.30",
+      "role": "后端",
+      "detail": "项目接口服务，只在靶标段"
+    },
+    {
+      "name": "range-db",
+      "ip": "10.20.20.40",
+      "role": "数据库",
+      "detail": "MySQL，只在靶标段，宿主机和攻击机都直连不到"
+    }
+  ],
+  "host_ports": [
+    {
+      "port": "127.0.0.1:80",
+      "for": "网关明文入口，只跳转"
+    },
+    {
+      "port": "127.0.0.1:443",
+      "for": "受害者浏览器入口"
+    },
+    {
+      "port": "127.0.0.1:18081",
+      "for": "攻击者站点，恶意页面从这里发出去"
+    },
+    {
+      "port": "127.0.0.1:18080",
+      "for": "靶场讲解页面"
+    }
+  ]
+}
