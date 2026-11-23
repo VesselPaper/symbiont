@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}后台{% endblock %}
+{% block content %}
+<h1>后台 · 账号与报名</h1>
+
+<h2>账号</h2>
+<div class="card">
+  <p class="muted">共 {{ users|length }} 个账号</p>
+  <table>
+    <tr><th>设备号</th><th>姓名</th><th>手机号</th></tr>
+    {% for u in users %}
+    <tr><td>{{ u.device_id }}</td><td>{{ u.name }}</td><td>{{ u.phone }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<h2>报名记录</h2>
+<div class="card">
+  <table>
+    <tr><th>设备号</th><th>姓名</th><th>活动</th><th>备注</th></tr>
+    {% for r in signups %}
+    <tr><td>{{ r.device_id }}</td><td>{{ r.name }}</td><td>{{ r.title }}</td><td>{{ r.note }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

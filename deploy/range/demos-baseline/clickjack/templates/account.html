@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}账户{% endblock %}
+{% block content %}
+<h1>账户资料</h1>
+<div class="card">
+  <p class="muted">姓名</p><p>{{ row.name if row else "" }}</p>
+  <p class="muted">手机号</p><p>{{ row.phone if row else "" }}</p>
+  <p class="muted">身份证号</p><p>{{ id_card }}</p>
+  <p class="muted">单位</p><p>{{ row.org if row else "" }}</p>
+</div>
+
+<h2>危险操作</h2>
+<div class="card">
+  <p class="muted">注销后姓名、手机号、全部报名记录一起清空，不能恢复。</p>
+  <form method="post" action="/account/delete">
+    <button class="dangerbtn" type="submit">注销账户</button>
+  </form>
+</div>
+{% endblock %}

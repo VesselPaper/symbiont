@@ -13,7 +13,7 @@
   <p>身份证号：{{ id_card }}</p>
   <p>单位：{{ user.org }}</p>
   <p class="muted">当前状态：{{ status }}</p>
-  <p><a href="/cancel?event={{ eid }}">取消报名</a></p>
+  <p><a href="/event/{{ eid }}/edit">修改报名</a>　<a href="/cancel?event={{ eid }}">取消报名</a></p>
 </div>
 {% elif user %}
 <div class="card">
@@ -25,8 +25,6 @@
   <p class="muted">资料取自账户，无需重复填写。</p>
   <form method="post" action="/signup">
     <input type="hidden" name="event" value="{{ eid }}">
-    <!-- 审核状态由页面带上，服务端照收 -->
-    <input type="hidden" name="status" value="待审核">
     <p><button type="submit">报名</button></p>
   </form>
 </div>
@@ -35,7 +33,6 @@
   <h2>填写报名资料</h2>
   <form method="post" action="/signup">
     <input type="hidden" name="event" value="{{ eid }}">
-    <input type="hidden" name="status" value="待审核">
     <p class="muted">姓名</p>
     <p><input type="text" name="name" required></p>
     <p class="muted">手机号</p>

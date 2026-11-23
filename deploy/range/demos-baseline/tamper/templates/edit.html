@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}修改报名{% endblock %}
+{% block content %}
+<h1>修改报名 · {{ event.title }}</h1>
+
+<div class="card">
+  <form method="post" action="/signup">
+    <input type="hidden" name="event" value="{{ eid }}">
+    <input type="hidden" name="status" value="{{ signup.status }}">
+    <input type="hidden" name="created_at" value="{{ signup.created_at }}">
+    <p class="muted">姓名</p>
+    <p><input type="text" name="name" value="{{ user.name }}" required></p>
+    <p class="muted">手机号</p>
+    <p><input type="tel" name="phone" value="{{ user.phone }}" required></p>
+    <p class="muted">单位</p>
+    <p><input type="text" name="org" value="{{ user.org }}"></p>
+    <p><button type="submit">保存修改</button></p>
+  </form>
+</div>
+
+<p><a href="/event/{{ eid }}">返回活动</a></p>
+{% endblock %}

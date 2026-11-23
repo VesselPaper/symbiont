@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}我的报名{% endblock %}
+{% block content %}
+<h1>我的报名</h1>
+
+{% for r in rows %}
+<div class="card">
+  <h2>{{ r.title }}</h2>
+  <p class="muted">{{ r.when_text }} · {{ r.place }}</p>
+  <p>姓名：{{ r.name }}</p>
+  <p>手机号：{{ r.phone }}</p>
+  <p class="muted">备注：{{ r.note }}</p>
+  <p><a href="/cancel?event={{ r.event_id }}">取消报名</a></p>
+</div>
+{% else %}
+<p class="muted">还没有报名。</p>
+<p><a href="/">去报名</a></p>
+{% endfor %}
+
+<p><a href="/list">报名名单</a></p>
+{% endblock %}

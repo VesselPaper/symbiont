@@ -2,9 +2,9 @@
   "id": "cors-read",
   "name": "跨站读取",
   "entry": "https://localhost",
-  "summary": "演示站为了给合作方页面读数据，把跨站读取放开给了指定来源，还允许携带 cookie；那个来源的页面被利用，就能读走访问者的姓名、手机号、单位。",
+  "summary": "演示站把请求里的 Origin 原样写回响应头，还允许带 cookie。任何来源的页面都能读走账户资料。",
   "scenario": {
-    "background": "网关按同源策略只给自己的页面读接口正文；CORS 头一个都没加。",
+    "background": "前端有好几个端在联调，白名单一直加不齐，后端干脆把请求带来的 Origin 原样回写，并允许携带凭证。",
     "victim": "网关接口的响应内容。",
     "attacker": "攻击者页面，跑在另一个源上，想把接口正文读走。"
   },
@@ -47,25 +47,25 @@
     }
   ],
   "unfix": {
-    "note": "演示站的代码里放开了跨站读取（LAB_CORS_ORIGIN 指定来源），并允许带 cookie",
+    "note": "服务端把请求的 Origin 原样回写，并允许带 cookie",
     "gateway": []
   },
   "defense": {
-    "file": "deploy/range/lab/app.py",
+    "file": "deploy/range/demos/cors-read/app.py",
     "where": "add_cors_headers 中间件",
-    "change": "删掉设置 Access-Control-Allow-Origin / Allow-Credentials 的三行，重启演示站",
-    "why": "跨站读取只该放给真正可信的来源，而且不该带 cookie"
+    "change": "改成固定白名单，只对需要的接口开，并且不再允许携带凭证",
+    "why": "反射来源等于对所有站点开放，白名单才能收住范围"
   },
-  "verify": "删掉 CORS 头并重启后，攻击页读不到这些信息",
+  "verify": "换一个来源请求，响应头里不再回显它",
   "alert": {
     "where": "账户资料页响应头",
     "how": "curl -s -D - http://localhost:19007/account",
     "what": "出现 Access-Control-Allow-Origin 指向外部来源，且 Allow-Credentials: true"
   },
   "flag": {
-    "where": "攻击页",
-    "expect": "页面上显示出读到的姓名、手机号、单位",
-    "check": "攻击页点「读取账户资料」后看页面"
+    "where": "账户页",
+    "expect": "页面上显示出读取到的完整资料",
+    "check": "从攻击页点「读取账户资料」"
   },
   "demo_url": "http://localhost:19007/account",
   "demo_service": "demo-cors"

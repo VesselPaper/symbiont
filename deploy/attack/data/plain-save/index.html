@@ -65,15 +65,15 @@
     </section>
     <section class="knowledge">
       <h2>告警与得分点</h2>
-      <p class="hint"><b>告警</b>：数据库，口令字段是可直接登录的明文。看法：select * from legacy_credentials</p>
-      <p class="hint"><b>得分点</b>：明文口令表，alice/alice123、admin/admin888 直接可见。核对：select username,password from legacy_credentials;</p>
+      <p class="hint"><b>告警</b>：数据库查询日志，有外部来源整表读取个人信息。看法：看连接来源和 select range_users 的记录</p>
+      <p class="hint"><b>得分点</b>：报名表，身份证号和手机号都是明文，直接可读。核对：select device_id,name,phone,id_card from range_users;</p>
     </section>
 
   </main>
 </div>
 <script src="/attack/assets/range-nav.js?v=20261122j"></script>
-<script src="/attack/assets/steps-data.js?v=20261123s"></script>
-<script src="/attack/assets/steps-drawer.js?v=20261123s"></script>
+<script src="/attack/assets/steps-data.js?v=20261123x"></script>
+<script src="/attack/assets/steps-drawer.js?v=20261123x"></script>
 <script src="/attack/assets/progress.js?v=20261122h"></script>
 <script src="/attack/assets/reset-prompt.js?v=20261122h"></script>
 </body>

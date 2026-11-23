@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}报名名单{% endblock %}
+{% block content %}
+<h1>报名名单</h1>
+<div class="card">
+  <table>
+    <tr><th>姓名</th><th>单位</th><th>活动</th><th>备注</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.name }}</td>
+      <td>{{ r.org }}</td>
+      <td>{{ r.title }}</td>
+      <td>{{ r.note | safe }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

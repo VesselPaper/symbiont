@@ -224,10 +224,18 @@ button:hover { background: #ad5730; }
 
 /* 注销按钮做成卡片里的普通按钮：诱饵照这个尺寸盖上去，位置按页面坐标测量 */
 .dangerbtn {
-  padding: 10px 24px;
+  /* 宽高写死成整数 108×48：靠内边距撑会得到 107.98×47.74，步骤里的数字就对不上 */
+  width: 108px;
+  height: 48px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   background: #a63d3d;
   color: #fdf7ec;
   font-size: 15px;
   border-radius: 10px;
+}
 }
 .dangerbtn:hover { background: #8f3030; }

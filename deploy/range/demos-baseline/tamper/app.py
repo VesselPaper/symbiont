@@ -87,10 +87,14 @@ def init_db() -> None:
         create table if not exists signups (
             device_id text, event_id integer,
             status text default '待审核',
+            created_at text default (datetime('now', 'localtime')),
             primary key (device_id, event_id)
         );
         """
     )
+    # 老库没有 created_at 列，补上，编辑页要把报名时间一起回传
+    if "created_at" not in {row[1] for row in conn.execute("pragma table_info(signups)")}:
+        conn.execute("alter table signups add column created_at text default ''")
     conn.executemany(
         "insert or ignore into users (device_id, name, phone, org, id_card) "
         "values (?, ?, ?, ?, ?)", SEED_USERS)
@@ -179,6 +183,22 @@ def event_detail(request: Request, eid: int) -> HTMLResponse:
     resp = render(request, "event.html", event=event, eid=eid, user=user,
                   signed=bool(signed), status=status,
                   id_card=mask_id_card(user["id_card"]) if user else "")
+    resp.set_cookie("device", device, httponly=False, samesite="lax")
+    return resp
+
+
+@app.get("/event/{eid}/edit", response_class=HTMLResponse)
+def event_edit(request: Request, eid: int) -> HTMLResponse:
+    device = device_of(request)
+    conn = db()
+    event = conn.execute("select id, title from events where id = ?", (eid,)).fetchone()
+    signup = conn.execute("select status, created_at from signups where device_id = ? and event_id = ?",
+                          (device, eid)).fetchone()
+    user = conn.execute("select name, phone, org from users where device_id = ?", (device,)).fetchone()
+    conn.close()
+    if not event or not signup:
+        return render(request, "event_missing.html")
+    resp = render(request, "edit.html", event=event, eid=eid, signup=signup, user=user)
     resp.set_cookie("device", device, httponly=False, samesite="lax")
     return resp
 

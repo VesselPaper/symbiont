@@ -142,18 +142,22 @@ try {
         }
     }
 
-    # 3.3 演示站代码还原。防守方现场改的是 deploy/range/demos/<关卡>/app.py，
-    #     和靶站一样得留一份基线，重置时盖回去，否则下一场进来看的就是已经修好的站。
+    # 3.3 演示站代码还原。防守方现场改的是 deploy/range/demos/<关卡>/ 下的 app.py、templates、static，
+    #     和靶站一样留一份基线，重置时按基线整个盖回去；
+    #     否则下一场进来看的就是已经修好的站，演示不出漏洞。
     $DemoBaseline = Join-Path $Root 'deploy\range\demos-baseline'
-    if (Test-Path $DemoBaseline) {
+    $DemoLive = Join-Path $Root 'deploy\range\demos'
+    if ((Test-Path $DemoBaseline) -and (Test-Path $DemoLive)) {
         $restored = @()
-        foreach ($baselineLevel in Get-ChildItem $DemoBaseline -Directory) {
-            $baselineApp = Join-Path $baselineLevel.FullName 'app.py'
-            $liveApp = Join-Path $Root ('deploy\range\demos\' + $baselineLevel.Name + '\app.py')
-            if (-not (Test-Path $baselineApp) -or -not (Test-Path $liveApp)) { continue }
-            if ((Get-FileHash $baselineApp).Hash -ne (Get-FileHash $liveApp).Hash) {
-                Copy-Item $baselineApp $liveApp -Force
-                $restored += $baselineLevel.Name
+        foreach ($file in Get-ChildItem $DemoBaseline -Recurse -File) {
+            $rel = $file.FullName.Substring($DemoBaseline.Length).TrimStart('\')
+            $live = Join-Path $DemoLive $rel
+            $same = (Test-Path $live) -and ((Get-FileHash $live).Hash -eq (Get-FileHash $file.FullName).Hash)
+            if (-not $same) {
+                $parent = Split-Path $live -Parent
+                if (-not (Test-Path $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+                Copy-Item $file.FullName $live -Force
+                $restored += $rel
             }
         }
         if ($restored.Count -gt 0) { Say ('演示站代码已还原：' + ($restored -join '、')) }
@@ -323,12 +327,19 @@ try {
     }
 
     $state = Run 'docker exec range-victim-site python -c "import urllib.request;print(urllib.request.urlopen(''http://127.0.0.1:8000/reward/state'',timeout=3).read().decode())"'
-    # 7. 演示站一律停掉：重置意味着回到干净起点，台面上不留任何一关的演示页。
-    #    演示时再从知识点页点「部署」，一次只开一个。
+    # 7. 演示站：先全部停掉，再把本关这一台重新拉起来。
+    #    先停再起是必须的：停掉保证别的关不会留在台面上，重起保证正在看的页面还能打开，
+    #    而且起来的是刚还原好的代码，不是重置前那个进程。
     $leftovers = docker ps --filter name=range-demo- --format "{{.Names}}"
-    if ($leftovers) {
-        foreach ($name in $leftovers) { Run ('docker stop ' + $name) | Out-Null }
-        Say ('已停掉残留演示站：' + ($leftovers -join '、'))
+    $stopped = @()
+    foreach ($name in $leftovers) {
+        if ($name) { Run ('docker stop ' + $name) | Out-Null; $stopped += $name }
+    }
+    if ($stopped.Count -gt 0) { Say ('已停掉演示站：' + ($stopped -join '、')) }
+    if ($demoService) {
+        $restart = Run ('docker compose --env-file "{0}" -f "{1}" --profile demo up -d --force-recreate {2}' -f $EnvFile, $Compose, $demoService)
+        if ($restart.Code -eq 0) { Say ('演示站已按还原后的代码重新启动：' + $demoService) }
+        else { Say ('演示站重启失败：' + $restart.Out) }
     }
 
     Say ''

@@ -10,36 +10,36 @@
 
 ## 二、目录
 
-| 目录 | 放什么 |
-|---|---|
-| `client/` | Godot 4.7 游戏本体 |
-| `client/scenes/` | `.tscn`：main（主菜单）、world（序章+三层）、player、entities、items、ui、audio |
-| `client/scripts/` | `.gd` 逻辑，按归属分：world、player、entities、items、ui、audio |
-| `client/components/` | 跨场景复用的零件：对话、交互提示、美术底座、教程、魂模型、粒子 |
-| `client/autoload/` | 全局单例：EventBus、GameManager、DataDB、SaveSystem、Settings、Network |
-| `client/data/` | 生成物（SQL 导出的 JSON），**禁止手改** |
-| `client/assets/` | `art/player`（主角 7 张分层图）、audio（63 个 wav）、fonts、shaders |
-| `client/tests/` | `*_test.gd` 无头回归；`*_shots.gd` 截图探针（不进回归） |
-| `client/shots/` | 开发期截图 |
-| `server/` | FastAPI 后端：app/（main/models/db/config）、tests/ |
-| `database/` | game_data（schema.sql + seed.sql，**数值唯一真源**）、migrations（服务端迁移） |
-| `tools/` | data（数据管道）、audio（音频生成与体检）、report（文档转换）、tests |
-| `doc/` | 交付文档 00–07、需求分析文档、class1/2/3、CHANGELOG |
-| `share/` | 技术分享材料 |
-| `deploy/` | docker-compose、Dockerfile、nginx、证书 |
-| `scripts/` | 本机脚本：test_all.ps1、setup、run_server、导出与备份 |
-| `art/` `backups/` `tmp/` | 美术源文件占位 / 数据库备份 / 临时产物（tmp 不进库） |
+| 目录                     | 放什么                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `client/`                | Godot 4.7 游戏本体                                                              |
+| `client/scenes/`         | `.tscn`：main（主菜单）、world（序章+三层）、player、entities、items、ui、audio |
+| `client/scripts/`        | `.gd` 逻辑，按归属分：world、player、entities、items、ui、audio                 |
+| `client/components/`     | 跨场景复用的零件：对话、交互提示、美术底座、教程、魂模型、粒子                  |
+| `client/autoload/`       | 全局单例：EventBus、GameManager、DataDB、SaveSystem、Settings、Network          |
+| `client/data/`           | 生成物（SQL 导出的 JSON），**禁止手改**                                         |
+| `client/assets/`         | `art/player`（主角 7 张分层图）、audio（63 个 wav）、fonts、shaders             |
+| `client/tests/`          | `*_test.gd` 无头回归；`*_shots.gd` 截图探针（不进回归）                         |
+| `client/shots/`          | 开发期截图                                                                      |
+| `server/`                | FastAPI 后端：app/（main/models/db/config）、tests/                             |
+| `database/`              | game_data（schema.sql + seed.sql，**数值唯一真源**）、migrations（服务端迁移）  |
+| `tools/`                 | data（数据管道）、audio（音频生成与体检）、report（文档转换）、tests            |
+| `doc/`                   | 交付文档 00–07、需求分析文档、class1/2/3、CHANGELOG                             |
+| `share/`                 | 技术分享材料                                                                    |
+| `deploy/`                | docker-compose、Dockerfile、nginx、证书                                         |
+| `scripts/`               | 本机脚本：test_all.ps1、setup、run_server、导出与备份                           |
+| `art/` `backups/` `tmp/` | 美术源文件占位 / 数据库备份 / 临时产物（tmp 不进库）                            |
 
 ## 三、代码分类
 
-| 类型 | 特征 | 放哪 |
-|---|---|---|
-| 单例 | 全场唯一、大家都要用 | `autoload/` |
-| 关卡 | 一场景一主脚本，搭地形、放怪、串剧情 | `scripts/world/` |
-| 实体 | 会动、会挨打、会掉东西 | `scripts/entities/` |
-| 道具 | 摆着不动、交互才响应 | `scripts/items/` |
-| 界面 | 只画不改状态 | `scripts/ui/` |
-| 组件 | 多场景复用的零件 | `components/` |
+| 类型 | 特征                                 | 放哪                |
+| ---- | ------------------------------------ | ------------------- |
+| 单例 | 全场唯一、大家都要用                 | `autoload/`         |
+| 关卡 | 一场景一主脚本，搭地形、放怪、串剧情 | `scripts/world/`    |
+| 实体 | 会动、会挨打、会掉东西               | `scripts/entities/` |
+| 道具 | 摆着不动、交互才响应                 | `scripts/items/`    |
+| 界面 | 只画不改状态                         | `scripts/ui/`       |
+| 组件 | 多场景复用的零件                     | `components/`       |
 
 判断标准：只有一关用 → 进那个关卡的脚本；两关以上用 → 抽到 `components/`。
 
@@ -73,7 +73,7 @@
 - 视觉断言查节点状态（z_index、visible、坐标、常量），不查像素。
 - 量坐标、算亮度这类数值探针比读截图快，也别靠眼睛猜。
 
-## 七、坑
+## 七、遇到过的问题
 
 1. `.gd` 别用 PowerShell 的 `Get-Content | Set-Content` 改，中文会变乱码；用编辑工具或 Python。
 2. `.ps1` 必须是 UTF-8 **带 BOM**，否则 PowerShell 5.1 按 ANSI 读，中文注释变乱码、整个脚本语法错。
@@ -91,4 +91,3 @@
 - 尽量不用表格。用列表、阶梯、对照行、大数字，靠字号和留白分层。
 - 白底深字，只用一个主色做竖线和强调，不加投影、渐变、第二种装饰色。
 - 数字必须来自实测或仓库里的配置，不编。每句话要么是事实，要么是能对着代码指出来的做法。
-
