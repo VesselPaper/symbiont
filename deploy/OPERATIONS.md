@@ -1,7 +1,5 @@
 # 运维手册
 
-这份文档只写"出事时怎么办"和"要改东西时怎么改"，原理见 `README.md`，接口见 `doc/02`。
-
 ## 一、首次部署
 
 ```powershell
@@ -10,7 +8,7 @@ scripts/make_ca.ps1        # 生成本地 CA 与服务端证书
 scripts/trust_ca.ps1       # 把根证书装进当前用户（不需要管理员）
 scripts/build_images.ps1   # 按 git 短 sha 构建两个镜像
 docker compose -f deploy/docker-compose.yml up -d
-scripts/smoke_test.ps1     # 七项检查，全绿才算部署成功
+scripts/smoke_test.ps1     # 七项检查，全部通过方视为部署成功
 ```
 
 ## 二、证书
@@ -58,7 +56,7 @@ docker compose -f deploy/docker-compose.yml up -d
 scripts/smoke_test.ps1
 ```
 
-数据库结构变更不走这条路：先跑 `scripts/db_backup.ps1`，再回滚，再按需恢复数据。
+数据库结构变更不走这条路：先执行 `scripts/db_backup.ps1`，再回滚，再按需恢复数据。
 
 ## 六、扩容
 
@@ -73,7 +71,7 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.scale.yml u
 docker compose -f deploy/docker-compose.yml up -d --remove-orphans
 ```
 
-**什么时候该扩容**：单台 CPU 打满或连接被占满，且压测确认瓶颈在应用层而不是数据库。
+**什么时候该扩容**：单台 CPU 或连接占满，且压测确认瓶颈在应用层而不是数据库。
 本项目目前不需要，这条路径是可用的预留，不是常开配置。
 
 ## 七、备份与恢复
@@ -85,29 +83,28 @@ scripts/db_restore.ps1 -File backups\symbiont-20261115-185033.sql.gz
 
 恢复会覆盖整个库，脚本会先要求输入 `yes` 确认；`-Force` 跳过确认。
 
-**演练记录（2026-11-15）**：写入一条标记事件 → 备份 → 删掉标记（计数 0）→ 恢复 → 计数回到 1。
-备份文件约 1.3 KB（当前数据量）。
+恢复后数据与备份时点一致，备份文件约 1.3 KB。
 
 ## 八、故障处置
 
 | 现象 | 先看 | 处理 |
 |---|---|---|
-| 浏览器打不开 | `docker compose ps` | 网关没起来 → `up -d`；证书报错 → 重跑 `make_ca.ps1` |
-| 浏览器一片黑 | 浏览器 F12 的 Console / 网关访问日志 | 先看 `/game/index.js`、`index.pck` 是不是 404：根路径必须跳到 `/game/`，不能把 `index.html` 的内容直接吐在 `/`（相对路径会全崩） |
+| 浏览器打不开 | `docker compose ps` | 网关没起来 → `up -d`；证书报错 → 重新执行 `make_ca.ps1` |
+| 浏览器一片黑 | 浏览器 F12 的 Console / 网关访问日志 | 先看 `/game/index.js`、`index.pck` 是不是 404：根路径必须跳转到 `/game/`，不得让 `/` 直接输出 `index.html` 内容，否则相对路径全部失效 |
 | `/api` 全 429 | 网关日志 | 限流触发。临时放宽 `SYMBIONT_RATE_LIMIT` 后 `up -d` |
 | `/api` 502 | `logs server-1` | 后端崩了或健康检查失败；看 uvicorn 报错 |
 | `/api` 504 | 网关日志里的 `urt` | 后端慢；先看数据库慢查询 |
 | 只有一个副本在工作 | `nginx-scale.conf` 是否挂上 | 叠加层没加 `-f deploy/docker-compose.scale.yml` |
-| 数据库连不上 | `logs mysql` | 密码与 `.env` 不一致（换过 `.env` 但没重建卷） |
+| 数据库连不上 | `logs mysql` | 密码与 `.env` 不一致，通常是修改 `.env` 后未重建数据卷 |
 | 80/443 被占用 | `Get-NetTCPConnection -LocalPort 80` | 改 compose 的 `ports` 映射 |
-| 证书过期 | `openssl x509 -in deploy/certs/server.crt -noout -dates` | 重跑 `make_ca.ps1` |
+| 证书过期 | `openssl x509 -in deploy/certs/server.crt -noout -dates` | 重新执行 `make_ca.ps1` |
 
 ## 九、已知限制
 
-1. 代理自身是单点：只有一台网关，它挂了服务就断。要消除得在外层再做一次均衡，未做。
+1. 代理自身为单点，仅有一台网关，该网关故障将导致服务中断。消除单点需在外层再做一次均衡，尚未实现。
 2. 内网 CA 没有 CRL，Windows 命令行客户端需要 `--ssl-no-revoke`。
 3. Web 版导出：需要先装与引擎同版本的导出模板（编辑器 → 管理导出模板）。
    注意模板目录名是 `4.7.2.stable`，**不带** `.official.<commit>` 那一段——
    `--version` 会打出带哈希的完整串，脚本已经按短版本号解析。
    装好模板后 `scripts/export_web.ps1` 一条命令导出（本次约 100 MB：wasm 38 MB + pck 59 MB）。
-4. 没有监控面板：靠日志、`smoke_test.ps1` 和 `ops/bench.py` 手工验。
+4. 没有监控面板，依靠日志与 `smoke_test.ps1` 手工核验。

@@ -1,4 +1,4 @@
-extends CharacterBody2D
+extends "res://components/enemy_base.gd"
 ## 巡逻史莱姆（M1-02）—— 第一个真实敌人
 ##
 ## 行为：地面左右巡逻（碰墙 / 前方无地面掉头）；玩家进入水平追击距离后
@@ -60,7 +60,6 @@ const PHASE_AIR := 2
 const LIMB_PICKUP_SCENE := preload("res://scenes/items/limb_pickup.tscn")
 const CORPSE_SCENE := preload("res://scenes/entities/slime_corpse.tscn")
 
-var hp: int
 var speed: float
 var attack_damage: int
 ## 击退重量：小史莱姆轻，被打退得远；boss/重甲怪在各自脚本里给更大值。
@@ -74,7 +73,6 @@ var _contact_cooldown := 0.0
 var _stun_timer := 0.0
 var _flash_timer := 0.0
 var _base_color: Color
-var _is_dying := false
 var _death_timer := 0.0
 var _anim_time := 0.0
 var _blink_timer := 2.8      # 下次眨眼倒计时
@@ -97,6 +95,8 @@ func _ready() -> void:
 	add_to_group("damageable")
 	# 对话组件按 enemy 分组冻结敌人，避免剧情播放时被巡逻怪贴脸扣血
 	add_to_group("enemy")
+	gravity = GRAVITY
+	max_fall_speed = MAX_FALL_SPEED
 	_load_stats()
 	_base_color = _body.color
 	_contact_area.body_entered.connect(_on_contact_area_body_entered)
@@ -128,7 +128,7 @@ func _physics_process(delta: float) -> void:
 	_maybe_voice()
 
 func _maybe_voice() -> void:
-	if _is_dying or _voice_cd > 0.0 or not _is_chasing:
+	if is_dying or _voice_cd > 0.0 or not _is_chasing:
 		return
 	var player := _get_player()
 	if player == null or not _player_in_range(player, CHASE_DISTANCE):
@@ -143,7 +143,7 @@ func _process(delta: float) -> void:
 ## 软体表现：移动时挤压 / 拉伸，偶尔眨眼；死亡时压扁淡出再掉肢体
 func _update_visual(delta: float) -> void:
 	_anim_time += delta
-	if _is_dying:
+	if is_dying:
 		if _death_timer > 0.0:
 			_death_timer -= delta
 			var p := 1.0 - maxf(_death_timer, 0.0) / DEATH_ANIM_TIME
@@ -199,10 +199,6 @@ func _load_stats() -> void:
 	attack_damage = int(data.get("attack_damage", DEFAULT_ATTACK_DAMAGE))
 
 # ---- 移动 ----
-
-func _apply_gravity(delta: float) -> void:
-	if not is_on_floor():
-		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 
 ## 只负责“要不要追”，不直接写 velocity：真正移动交给 _update_hop。
 ## 带滞回：进圈用 CHASE_DISTANCE，出圈用 LOST_DISTANCE，防止在边界来回抽搐。
@@ -309,10 +305,6 @@ func _player_in_range(player: Node2D, distance: float) -> bool:
 	var vertical_dist := absf(player.global_position.y - global_position.y)
 	return horizontal_dist <= distance and vertical_dist <= SAME_FLOOR_TOLERANCE
 
-func _get_player() -> Node2D:
-	# 玩家节点归入 "player" 分组（M1-02 在 player.tscn 上补的分组，仅用于查找，未改行为）
-	return get_tree().get_first_node_in_group("player")
-
 ## 巡逻状态下碰墙或前方无地面 → 掉头；追击状态下不主动掉头（保持朝玩家）。
 ## 只在落地且没在空中时判断，免得腾空中被墙判定打断整段跳跃。
 func _handle_patrol_turn() -> void:
@@ -328,8 +320,13 @@ func _aim_edge_ray() -> void:
 
 # ---- 接触伤害 ----
 
+func _flash_hit() -> void:
+	_body.color = HIT_FLASH_COLOR
+	_flash_timer = FLASH_TIME
+
+
 func _on_contact_area_body_entered(body: Node2D) -> void:
-	if _contact_cooldown > 0.0 or _is_dying:
+	if _contact_cooldown > 0.0 or is_dying:
 		return
 	if not body.has_method("take_damage"):
 		return
@@ -342,7 +339,7 @@ func _on_contact_area_body_entered(body: Node2D) -> void:
 ## 被玩家攻击判定框命中时调用（见 player.gd _apply_hit）。
 ## 被推开：由玩家攻击命中时调用；strength 已按目标重量除过。
 func apply_knockback(source_pos: Vector2, strength: float) -> void:
-	if hp <= 0 or _is_dying:
+	if hp <= 0 or is_dying:
 		return
 	var dir := signf(global_position.x - source_pos.x)
 	if dir == 0.0:
@@ -355,16 +352,6 @@ func apply_knockback(source_pos: Vector2, strength: float) -> void:
 	_hop_phase = PHASE_REST
 	_hop_timer = HOP_REST_CHASE
 
-func take_damage(amount: int) -> void:
-	if hp <= 0 or _is_dying:
-		return
-	hp = maxi(hp - amount, 0)
-	_body.color = HIT_FLASH_COLOR
-	_flash_timer = FLASH_TIME
-	GameManager.play_sfx("enemy_hit", -2.0)
-	if hp <= 0:
-		_die()
-
 func _update_flash(delta: float) -> void:
 	if _flash_timer <= 0.0:
 		return
@@ -373,9 +360,9 @@ func _update_flash(delta: float) -> void:
 		_body.color = _base_color
 
 func _die() -> void:
-	if _is_dying:
+	if is_dying:
 		return
-	_is_dying = true
+	is_dying = true
 	_death_timer = DEATH_ANIM_TIME
 	var bus := _event_bus()
 	if bus != null:

@@ -1,4 +1,6 @@
-extends Area2D
+extends "res://components/interactable.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 可重复调查点（M2-05）
 ##
 ## 第一层原来的剧情是 Area2D 一次性触发：走进去播一次，之后再也看不到。
@@ -21,15 +23,12 @@ const PROMPT_OFFSET := Vector2(0, -54)
 ## 对话组件；不配则退化为找场景里第一个有 play() 的 Dialogue 节点
 @export var dialogue_path: NodePath
 
-var _player_in_range := false
 var _dialogue: Node
-var _prompt: Label
 var _visual: Node2D
 var _time := 0.0
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	_connect_player_sensor()
 	_dialogue = DialogueLocator.resolve(self, null, dialogue_path)
 	_build_visual()
 	_build_prompt()
@@ -40,7 +39,7 @@ func _build_visual() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 	var glow := Sprite2D.new()
-	glow.texture = _radial_texture()
+	glow.texture = ArtUtil.radial_texture(64)
 	glow.modulate = Color(0.55, 0.86, 0.82, 0.10)
 	glow.scale = Vector2(0.75, 0.75)
 	_visual.add_child(glow)
@@ -74,10 +73,10 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _visual != null:
 		_visual.modulate.a = 0.78 + sin(_time * 2.2) * 0.12
-	_prompt.visible = _player_in_range and not DialogueLocator.is_playing(_dialogue)
+	_prompt.visible = _player_near and not DialogueLocator.is_playing(_dialogue)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _player_in_range or not DialogueLocator.is_dialogue(_dialogue):
+	if not _player_near or not DialogueLocator.is_dialogue(_dialogue):
 		return
 	# 反向测试：只认 K 的按下沿，抬起 / 长按 echo / 其它键都不触发
 	var key := event as InputEventKey
@@ -89,27 +88,3 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	_dialogue.call("play", dialogue_id)
 	_prompt.visible = false
-
-func _on_body_entered(body: Node2D) -> void:
-	# collision_mask=2 只探测玩家；用分组兜底，避免把尸体/肢体当玩家
-	if body.is_in_group("player"):
-		_player_in_range = true
-
-func _on_body_exited(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_player_in_range = false
-		if _prompt != null:
-			_prompt.visible = false
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 64
-	tex.height = 64
-	return tex

@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://components/interactable.gd"
 ## 锈钟绳（M2-06）
 ##
 ## 钟厅的机关入口：靠近按 K 拉绳，由 floor1.gd 统一执行 ring_bell()
@@ -17,9 +17,7 @@ const REACH_Y := 170.0
 
 var controller: Node
 var _dialogue: Node
-var _in_range := false
 var _rung := false
-var _prompt: Label
 var _visual: Node2D
 var _rope: Line2D
 var _handle: Polygon2D
@@ -31,8 +29,7 @@ const TALKED_FLAG := "floor1_watchman_talked"
 func _ready() -> void:
 	# 显式开输入，别依赖节点默认状态；F6 直开场景时也要能收到 F3/K
 	set_process_input(true)
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	_connect_player_sensor()
 	if controller_path != NodePath(""):
 		controller = get_node_or_null(controller_path)
 	if controller == null:
@@ -94,7 +91,7 @@ func _process(delta: float) -> void:
 	_update_nearby_player()
 	# 钟绳只负责“拉钟”这一件事（M4-18 组长反馈：别把翻旁白的提示挂在绳子上）。
 	# 旁白在播时 K 归对话，绳子的提示就收起来，免得两处提示各说一句。
-	_prompt.visible = _in_range and not _rung and not DialogueLocator.is_playing(_dialogue)
+	_prompt.visible = _player_near and not _rung and not DialogueLocator.is_playing(_dialogue)
 	# 还没跟守钟人说过话：提示改成"先去聊"，别让人以为是绳子坏了
 	if _prompt.visible:
 		_prompt.text = "K 拉钟绳" if _can_ring() else "先跟守钟人说话"
@@ -112,7 +109,7 @@ func _update_nearby_player() -> void:
 	var dx := player.global_position.x - global_position.x
 	var dy := absf(player.global_position.y - global_position.y)
 	var near := dx >= -REACH_LEFT and dx <= REACH_RIGHT and dy <= REACH_Y
-	_in_range = near
+	_player_near = near
 
 ## 优先认控制器场景里的 Player，别被切场景时残留的 player 分组节点带偏
 func _resolve_player() -> Node2D:
@@ -126,7 +123,7 @@ func _resolve_player() -> Node2D:
 ## （对话/调查点/UI）先吃掉。对话播放中仍然让 K 归对话，不抢。
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if not _in_range or _rung or controller == null:
+	if not _player_near or _rung or controller == null:
 		return
 	if key == null or not key.pressed or key.is_echo():
 		return
@@ -151,13 +148,3 @@ func _is_already_rung() -> bool:
 	if controller != null and controller.has_method("has_flag"):
 		return bool(controller.call("has_flag", "floor1_bell_rung"))
 	return false
-
-func _on_body_entered(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_in_range = true
-
-func _on_body_exited(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_in_range = false
-		if _prompt != null:
-			_prompt.visible = false

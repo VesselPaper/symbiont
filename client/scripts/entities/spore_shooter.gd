@@ -1,4 +1,4 @@
-extends CharacterBody2D
+extends "res://components/enemy_base.gd"
 ## 孢子射手（M2-07）—— 第二个真正的敌人
 ##
 ## 行为：扎在遗物廊高处的孢子囊，不巡逻；玩家进入射程且在同一层时，
@@ -30,7 +30,6 @@ const PROJECTILE_SCENE := preload("res://scenes/entities/spore_projectile.tscn")
 const LIMB_PICKUP_SCENE := preload("res://scenes/items/limb_pickup.tscn")
 const CORPSE_SCENE := preload("res://scenes/entities/slime_corpse.tscn")
 
-var hp: int
 var attack_damage: int
 ## 孢子囊扎根在地里，不能整体位移；重量用于玩家反作用力计算，受击只做视觉后仰。
 var knockback_weight := 2.0
@@ -41,7 +40,6 @@ var _telegraph := 0.0
 var _flashing := 0.0
 var _contact_cd := 0.0
 var _voice_cd := 2.0
-var _is_dying := false
 var _anim_time := 0.0
 var _base_color := Color(0.56, 0.72, 0.46, 1.0)
 var _visual: Node2D
@@ -53,6 +51,8 @@ var _push_tween: Tween
 func _ready() -> void:
 	add_to_group("damageable")
 	add_to_group("enemy")
+	gravity = GRAVITY
+	max_fall_speed = MAX_FALL_SPEED
 	_load_stats()
 	_build_visual()
 	_build_contact()
@@ -164,7 +164,7 @@ func _build_contact() -> void:
 	add_child(_contact)
 
 func _physics_process(delta: float) -> void:
-	if _is_dying:
+	if is_dying:
 		velocity.x = 0.0
 		return
 	_contact_cd = maxf(_contact_cd - delta, 0.0)
@@ -203,7 +203,7 @@ func _begin_telegraph(player: Node2D) -> void:
 	tween.tween_callback(_fire_at_player.bind(player))
 
 func _fire_at_player(player: Node2D) -> void:
-	if _is_dying or player == null or not is_instance_valid(player):
+	if is_dying or player == null or not is_instance_valid(player):
 		return
 	var projectile := PROJECTILE_SCENE.instantiate()
 	var parent := get_parent()
@@ -220,7 +220,7 @@ func _fire_at_player(player: Node2D) -> void:
 
 func _process(delta: float) -> void:
 	_anim_time += delta
-	if _is_dying:
+	if is_dying:
 		return
 	var pulse := sin(_anim_time * 2.2) * 0.015
 	_visual.scale.y = 1.0 + pulse
@@ -236,7 +236,7 @@ func _process(delta: float) -> void:
 		_visual.position.x = 0.0
 
 func _on_contact_body_entered(body: Node2D) -> void:
-	if _contact_cd > 0.0 or _is_dying:
+	if _contact_cd > 0.0 or is_dying:
 		return
 	if body.has_method("take_damage"):
 		body.take_damage(attack_damage, self)
@@ -244,7 +244,7 @@ func _on_contact_body_entered(body: Node2D) -> void:
 
 ## 扎根怪不能整体击退，做一次短促后仰再回正，仍然能看出“被打退”。
 func apply_knockback(source_pos: Vector2, strength: float) -> void:
-	if _is_dying:
+	if is_dying:
 		return
 	var dir := signf(global_position.x - source_pos.x)
 	if dir == 0.0:
@@ -256,20 +256,14 @@ func apply_knockback(source_pos: Vector2, strength: float) -> void:
 	_push_tween = create_tween()
 	_push_tween.tween_property(_visual, "position:x", 0.0, 0.18).set_trans(Tween.TRANS_QUAD)
 
-func take_damage(amount: int) -> void:
-	if hp <= 0 or _is_dying:
-		return
-	hp = maxi(hp - amount, 0)
+func _flash_hit() -> void:
 	_cap.color = HIT_FLASH_COLOR
 	_flashing = FLASH_TIME
-	GameManager.play_sfx("enemy_hit", -2.0)
-	if hp <= 0:
-		_die()
 
 func _die() -> void:
-	if _is_dying:
+	if is_dying:
 		return
-	_is_dying = true
+	is_dying = true
 	_telegraph = 0.0
 	_contact.set_deferred("monitoring", false)
 	var bus := _event_bus()
@@ -332,6 +326,3 @@ func _spawn_death_burst() -> void:
 	parent.add_child(p)
 	p.emitting = true
 	get_tree().create_timer(0.7).timeout.connect(p.queue_free)
-
-func _get_player() -> Node2D:
-	return get_tree().get_first_node_in_group("player")

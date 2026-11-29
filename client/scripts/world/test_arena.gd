@@ -1,4 +1,6 @@
-extends Node2D
+extends "res://scripts/world/floor_base.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 测试竞技场（M1-01 / M1-12 布局重排）
 ##
 ## 教学关：平地 + 左右边界墙，从左到右是
@@ -100,7 +102,6 @@ const TALL_GRASS_SCRIPT := preload("res://components/tall_grass.gd")
 const TUTORIAL_GATE_SCENE := preload("res://scenes/world/tutorial_gate.tscn")
 const ORIGIN_RELIC_SCENE := preload("res://scenes/items/origin_relic.tscn")
 const ENDING_SCENE := preload("res://scenes/ui/ending_screen.tscn")
-const GAME_HUD_SCENE := preload("res://scenes/ui/game_hud.tscn")
 const TRUE_HE_RETURN_DIALOGUE := "true_he_return"
 const TRUE_HE_RELIC_POS := Vector2(430, 628)
 
@@ -173,7 +174,7 @@ func _ready() -> void:
 	# 注意判断用 _drop_in 而不是旗标：旗标在上面 _apply_stage 里已经被消费掉了，
 	# 用旗标判断会在这里又叠一层 1.65 秒的黑幕，开局就会先黑两秒（踩过）。
 	if not _drop_in:
-		_build_fade_in()
+		_build_arena_fade()
 	# 演出要等遮罩建好才能演（_void_arrival 会去动 _fade_rect），所以挪到这里再启动
 	if _drop_in:
 		_void_arrival(STAGE["spawn"])
@@ -389,7 +390,7 @@ func _build_intro_blackout() -> void:
 	# 用加色而不是普通精灵，是因为它只是"照亮"，不该盖住地面和背景。
 	var spot := Sprite2D.new()
 	spot.name = "IntroSpot"
-	spot.texture = _radial_texture()
+	spot.texture = ArtUtil.radial_texture(256)
 	spot.z_index = -1
 	spot.modulate = Color(0.62, 0.78, 0.86, INTRO_SPOT_ALPHA)
 	add_child(spot)
@@ -820,7 +821,7 @@ func _build_next_floor_door() -> void:
 
 	# 门后透出来的光：没开门时是一层很暗的冷光，开关门会调它
 	_door_glow = Sprite2D.new()
-	_door_glow.texture = _radial_texture()
+	_door_glow.texture = ArtUtil.radial_texture(256)
 	_door_glow.modulate = Color(0.35, 0.80, 0.82, 0.06)
 	_door_glow.scale = Vector2(1.6, 1.6)
 	_door_glow.position = Vector2(0, -80)
@@ -1050,13 +1051,6 @@ func _build_next_floor_door() -> void:
 ## 供台、烛台、断柱、瓦砾、门楣旧布 —— 都画在 z=-1，和门框同层，不挡人也不参与碰撞。
 
 ## 一个椭圆的多边形顶点（门前圣所的烛光晕用；arena_art 里那个 _ellipse 是它的私有函数）
-func _ring_points(center: Vector2, radii: Vector2, steps: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(steps):
-		var a := TAU * float(i) / float(steps)
-		pts.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y))
-	return pts
-
 ## 高草丛（M5-37）：一片一片种在地面和台面上，玩家走过去会被拨动。
 ## 每片草的 y 按它所在的地形给（跳台面 571，普通地面 659，右岸台地 572）。
 const GRASS_PATCHES := [
@@ -1199,7 +1193,7 @@ func _build_door_shrine() -> void:
 		holder.add_child(flame)
 		var halo := Polygon2D.new()
 		halo.color = Color(1.0, 0.70, 0.34, 0.10)
-		halo.polygon = _ring_points(Vector2(0, -h - 9), Vector2(11, 14), 12)
+		halo.polygon = ArtUtil.ellipse_at(Vector2(0, -h - 9), Vector2(11, 14), 12)
 		holder.add_child(halo)
 
 	# ③ 断柱两根：一高一矮，柱口不平，柱身带裂缝
@@ -1317,13 +1311,6 @@ func _change_to_floor1() -> void:
 	get_tree().change_scene_to_file(FLOOR1_SCENE)
 
 ## 黑场 + 层名：不靠图片，纯 CanvasLayer；黑场到 1 后换场景，floor1 自己再做淡入
-func _build_hud() -> void:
-	if get_node_or_null("GameHUD") != null:
-		return
-	var hud := GAME_HUD_SCENE.instantiate()
-	hud.name = "GameHUD"
-	add_child(hud)
-
 ## 篝火：放在祭坛之后、长廊台阶之前的地面中段，打完浅坑能补给一次再走
 ## 等一个物理帧再校准：`_apply_stage()` 是刚改完碰撞盒尺寸的，物理服务器还没刷新，
 ## 这时候打射线量到的是旧形状（祭坛那条射线会穿过平台直接打到 659 的地面，把祭坛按下去 85px）。
@@ -1560,7 +1547,7 @@ func _on_beast_gone() -> void:
 	_beast_hint = label
 
 ## 从序章的黑场接进来：整屏先黑，再慢慢亮起（序章结尾已渐黑，这里保证两幕之间没有硬切）
-func _build_fade_in() -> void:
+func _build_arena_fade() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "FadeIn"
 	layer.layer = 4
@@ -1608,19 +1595,6 @@ func _build_fade_overlay() -> void:
 	if font != null:
 		_fade_label.add_theme_font_override("font", font)
 	_fade_layer.add_child(_fade_label)
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
-	return tex
 
 ## 生成史莱姆（教程战斗步骤调用；可重复调用会叠加，调用方保证只调一次）
 func spawn_enemies() -> void:

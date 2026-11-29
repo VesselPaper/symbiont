@@ -1,4 +1,6 @@
-extends Area2D
+extends "res://components/interactable.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 第二层阵营 NPC（M3-01）
 ##
 ## 两个人各说各的：第一次按 K 听提议，第二次按 K 才算把命押在一边。
@@ -17,18 +19,15 @@ const InteractionPrompt := preload("res://components/interaction_prompt.gd")
 var controller: Node
 
 var _dialogue: Node
-var _in_range := false
 var _heard := false
 var _confirm_ready := false
 var _choice := ""
-var _prompt: Label
 var _visual: Node2D
 var _time := 0.0
 
 func _ready() -> void:
 	add_to_group("faction_npc")
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	_connect_player_sensor()
 	_dialogue = DialogueLocator.resolve(self, controller)
 	EventBus.dialogue_finished.connect(_on_dialogue_finished)
 	_build_visual()
@@ -130,7 +129,7 @@ func _build_engineer() -> void:
 	var valve := Polygon2D.new()
 	valve.color = Color(0.48, 0.36, 0.22, 1)
 	valve.position = Vector2(-18, -36)
-	valve.polygon = _ring_points(5.0, 8)
+	valve.polygon = ArtUtil.ring_points(5.0, 8)
 	_visual.add_child(valve)
 	# 机械右臂：比左臂粗一圈，末端握扳手
 	var arm := Polygon2D.new()
@@ -215,13 +214,6 @@ func _build_heretic() -> void:
 	staff_ring.points = ring
 	_visual.add_child(staff_ring)
 
-func _ring_points(radius: float, steps: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(steps):
-		var a := TAU * float(i) / float(steps)
-		pts.append(Vector2(cos(a) * radius, sin(a) * radius))
-	return pts
-
 func _build_prompt() -> void:
 	_prompt = InteractionPrompt.create(
 		self, "K 交谈 · " + display_name, Vector2(-80, -78), Vector2(160, 24),
@@ -237,7 +229,7 @@ func _process(delta: float) -> void:
 	if _choice != "" and _choice != faction:
 		_prompt.visible = false
 		return
-	_prompt.visible = _in_range and not DialogueLocator.is_playing(_dialogue)
+	_prompt.visible = _player_near and not DialogueLocator.is_playing(_dialogue)
 	if _choice == faction and _heard:
 		_prompt.text = "K 对话 · %s" % display_name
 	elif _choice == "" and _confirm_ready:
@@ -246,7 +238,7 @@ func _process(delta: float) -> void:
 		_prompt.text = "K 交谈 · %s" % display_name
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _in_range:
+	if not _player_near:
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.is_echo():
@@ -292,13 +284,3 @@ func _current_faction() -> String:
 	if controller != null and controller.has_method("get_faction"):
 		return str(controller.call("get_faction"))
 	return ""
-
-func _on_body_entered(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_in_range = true
-
-func _on_body_exited(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_in_range = false
-		if _prompt != null:
-			_prompt.visible = false

@@ -1,4 +1,6 @@
 extends Node2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 序章 · 虚无里的苏醒（M4-24 / M4-25）
 ##
 ## 剧情：没有视觉、没有听觉、没有身体的一小团灰白，浮在无边的黑里。
@@ -211,7 +213,7 @@ func _build_void() -> void:
 	]:
 		var glow := Sprite2D.new()
 		glow.z_index = -19
-		glow.texture = _radial_texture()
+		glow.texture = ArtUtil.radial_texture(256)
 		glow.position = spec["pos"]
 		glow.scale = Vector2(float(spec["scale"]), float(spec["scale"]))
 		glow.modulate = Color(0.52, 0.66, 0.82, float(spec["a"]))
@@ -227,7 +229,7 @@ func _build_void() -> void:
 		col.z_index = -17
 		var x := 160.0 + float(i) * 240.0
 		var w := 90.0 + float(i % 3) * 40.0
-		col.texture = _radial_texture()
+		col.texture = ArtUtil.radial_texture(256)
 		col.position = Vector2(x, 350.0)
 		col.scale = Vector2(w / 256.0, 940.0 / 256.0)
 		col.modulate = Color(0.34, 0.44, 0.56, 0.055 + float(i % 3) * 0.018)
@@ -243,7 +245,7 @@ func _build_void() -> void:
 		shard.z_index = -18
 		var x := 120.0 + float(i) * 210.0
 		var h := 120.0 + float(i % 3) * 70.0
-		shard.texture = _radial_texture()
+		shard.texture = ArtUtil.radial_texture(256)
 		shard.position = Vector2(x, 760.0 - h * 0.5)
 		shard.scale = Vector2(46.0 / 256.0, h / 256.0)
 		shard.modulate = Color(0.028, 0.034, 0.046, 0.62)
@@ -262,7 +264,7 @@ func _build_void() -> void:
 	_pulse = Sprite2D.new()
 	_pulse.name = "Pulse"
 	_pulse.z_index = -15
-	_pulse.texture = _radial_texture()
+	_pulse.texture = ArtUtil.radial_texture(256)
 	_pulse.position = Vector2(760, 470)
 	_pulse.modulate = Color(0.42, 0.52, 0.60, 0.0)
 	_pulse.scale = Vector2(6.0, 6.0)
@@ -310,7 +312,7 @@ func _build_soul() -> void:
 	_soul_reflection = Polygon2D.new()
 	_soul_reflection.name = "Reflection"
 	_soul_reflection.color = Color(0.62, 0.70, 0.80, 0.10)
-	_soul_reflection.polygon = _ellipse(38.0, 7.0, 20)
+	_soul_reflection.polygon = ArtUtil.ellipse_points(38.0, 7.0, 20)
 	_soul_reflection.position = Vector2(0, 96)
 	_soul.add_child(_soul_reflection)
 
@@ -341,7 +343,7 @@ func _build_soul() -> void:
 
 	_soul_glow = PointLight2D.new()
 	_soul_glow.name = "SoulGlow"
-	_soul_glow.texture = _radial_texture()
+	_soul_glow.texture = ArtUtil.radial_texture(256)
 	_soul_glow.texture_scale = 2.1
 	_soul_glow.energy = 1.15
 	_soul_glow.color = Color(0.86, 0.92, 1.0)
@@ -400,7 +402,7 @@ func _build_soul() -> void:
 	# 魂光褪下去以后，光要跟着身体走，否则"长出来"这件事根本看不见（M4-55）。
 	var body_glow := PointLight2D.new()
 	body_glow.name = "BodyGlow"
-	body_glow.texture = _radial_texture()
+	body_glow.texture = ArtUtil.radial_texture(256)
 	body_glow.texture_scale = 1.8
 	body_glow.color = Color(0.72, 0.82, 0.98)
 	body_glow.energy = 0.0
@@ -440,7 +442,7 @@ func _build_heart() -> void:
 	# 凹坑半径约 24px、核心约 8px（贴图 256px，scale = 半径/128）
 	var cavity := Sprite2D.new()
 	cavity.name = "Cavity"
-	cavity.texture = _radial_texture()
+	cavity.texture = ArtUtil.radial_texture(256)
 	cavity.position = Vector2(0, -18)
 	cavity.scale = CAVITY_BASE
 	cavity.modulate = Color(0.020, 0.014, 0.026, 0.95)
@@ -450,7 +452,7 @@ func _build_heart() -> void:
 	# 这两个常量就是"默认大小"，动画只写乘数，不去动 scale 本身。
 	_heart_core = Sprite2D.new()
 	_heart_core.name = "Core"
-	_heart_core.texture = _radial_texture()
+	_heart_core.texture = ArtUtil.radial_texture(256)
 	_heart_core.position = Vector2(0, -18)
 	_heart_core.scale = CORE_BASE
 	_heart_core.modulate = Color(0.66, 0.50, 0.78, 0.62)
@@ -467,7 +469,7 @@ func _build_ui() -> void:
 
 	_vignette = TextureRect.new()
 	_vignette.name = "Vignette"
-	_vignette.texture = _radial_texture(false)
+	_vignette.texture = ArtUtil.radial_texture_inverted(256)
 	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
 	_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_vignette.size = Vector2(1280, 720)
@@ -1237,34 +1239,10 @@ func _make_dark_shader() -> Shader:
 	shader.code = DARK_SHADER
 	return shader
 
-func _radial_texture(soft: bool = true) -> GradientTexture2D:
-	var gradient := Gradient.new()
-	if soft:
-		gradient.set_color(0, Color(1, 1, 1, 1))
-		gradient.set_color(1, Color(1, 1, 1, 0))
-	else:
-		gradient.set_color(0, Color(1, 1, 1, 0))
-		gradient.set_color(1, Color(1, 1, 1, 1))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
-	return tex
-
 func _blob_points(radius: float, steps: int, wobble: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in range(steps):
 		var a := TAU * float(i) / float(steps)
 		var r := radius * (1.0 + sin(a * 3.0) * wobble + sin(a * 5.0 + 1.2) * wobble * 0.6)
 		pts.append(Vector2(cos(a) * r, sin(a) * r * 1.18))
-	return pts
-
-func _ellipse(rx: float, ry: float, segments: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(segments):
-		var a := TAU * float(i) / float(segments)
-		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
 	return pts

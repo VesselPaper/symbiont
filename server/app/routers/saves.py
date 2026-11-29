@@ -11,16 +11,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import SaveData, User
+from ..deps import MAX_SLOT_INDEX, check_slot, require_device, user_for_device
+from ..models import SaveData
 
 router = APIRouter(tags=["saves"])
-
-# 与客户端 MAX_SLOTS=3 对齐
-MAX_SLOT_INDEX = 2
-
-DEVICE_ID_MIN = 8
-DEVICE_ID_MAX = 64
-ANONYMOUS_PREFIX = "device:"
 
 
 def _rev_of(row: SaveData) -> int:
@@ -35,33 +29,6 @@ class SavePayload(BaseModel):
     base_rev: int | None = None
 
 
-def _require_device(x_device_id: str | None) -> str:
-    if not x_device_id:
-        raise HTTPException(status_code=400, detail="缺少 X-Device-Id")
-    cleaned = x_device_id.strip()
-    if not (DEVICE_ID_MIN <= len(cleaned) <= DEVICE_ID_MAX):
-        raise HTTPException(status_code=400, detail="X-Device-Id 长度不合法")
-    return cleaned
-
-
-def _check_slot(slot: int) -> int:
-    if slot < 0 or slot > MAX_SLOT_INDEX:
-        raise HTTPException(status_code=422, detail=f"槽位必须在 0..{MAX_SLOT_INDEX} 之间")
-    return slot
-
-
-def _user_for_device(db: Session, device_id: str) -> User:
-    username = ANONYMOUS_PREFIX + device_id
-    user = db.query(User).filter(User.username == username).one_or_none()
-    if user is None:
-        # 密码占位：匿名设备没有密码，账号体系接上时由用户主动绑定
-        user = User(username=username, password_hash="!")
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    return user
-
-
 @router.get("/saves/{slot}")
 def read_save(
     slot: int,
@@ -69,9 +36,9 @@ def read_save(
     db: Session = Depends(get_db),
 ) -> dict:
     """读云端存档。没有就返回 404，客户端据此保留本地存档。"""
-    _check_slot(slot)
-    device_id = _require_device(x_device_id)
-    user = _user_for_device(db, device_id)
+    check_slot(slot)
+    device_id = require_device(x_device_id)
+    user = user_for_device(db, device_id)
 
     row = (
         db.query(SaveData)
@@ -97,9 +64,9 @@ def write_save(
     db: Session = Depends(get_db),
 ) -> dict:
     """写云端存档。同一 (设备, 槽位) 覆盖写，不堆历史版本。"""
-    _check_slot(slot)
-    device_id = _require_device(x_device_id)
-    user = _user_for_device(db, device_id)
+    check_slot(slot)
+    device_id = require_device(x_device_id)
+    user = user_for_device(db, device_id)
 
     row = (
         db.query(SaveData)

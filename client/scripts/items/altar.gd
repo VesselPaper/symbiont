@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://components/interactable.gd"
 ## 祭坛（M1-04）
 ##
 ## 玩家把"怪物肢体"拿到祭坛按 K 献祭：消耗 GameManager.monster_limb_count 一个，
@@ -32,7 +32,6 @@ var allow_refuse := false
 @onready var _flame_left: Polygon2D = $Visual/FlameLeft
 @onready var _flame_right: Polygon2D = $Visual/FlameRight
 
-var _player_in_range := false
 var _feedback_timer := 0.0
 var _anim_time := 0.0
 var _sequence_active := false
@@ -42,8 +41,7 @@ var _sequence_active := false
 var _hint_enabled := true
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	_connect_player_sensor()
 	# 中文必须用 Noto Sans CJK，否则渲染成方块（同 dialogue_box / tutorial_bubble 的写法）
 	var font := load(FONT_PATH) as Font
 	if font == null:
@@ -70,7 +68,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# 反向测试（规范第 6 条）：只有 interact(K) 的按下沿才触发献祭，
 	# 抬起 / 长按重复(echo) / 其它按键一律忽略，防止自动献祭
-	if not _player_in_range:
+	if not _player_near:
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.is_echo():
@@ -314,19 +312,6 @@ func _update_hint_after_delay() -> void:
 	if _feedback_timer <= 0.0:
 		_update_hint()
 
-func _on_body_entered(body: Node2D) -> void:
-	# mask=2 只探测玩家；has_method 兜底防御（只有玩家挂 take_damage，同 limb_pickup）
-	if not body.has_method("take_damage"):
-		return
-	_player_in_range = true
-	_update_hint()
-
-func _on_body_exited(body: Node2D) -> void:
-	if not body.has_method("take_damage"):
-		return
-	_player_in_range = false
-	_update_hint()
-
 ## 对话期间锁输入：duck typing 读玩家 _input_locked（没有该属性视为未锁）
 func _player_input_locked() -> bool:
 	var player := get_tree().get_first_node_in_group("player")
@@ -346,7 +331,7 @@ func _show_feedback(text: String) -> void:
 
 ## 基准提示：玩家在范围内显示"按 K 献祭"，离开隐藏
 func _update_hint() -> void:
-	if not _player_in_range or not _hint_enabled:
+	if not _player_near or not _hint_enabled:
 		_hide_hint()
 		return
 	if GameManager.has_flag("true_he_relic"):

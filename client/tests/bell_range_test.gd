@@ -1,7 +1,7 @@
 extends SceneTree
 ## 钟绳物理范围回归（M4-12，M4-18 钟厅重排后重写）
 ##
-## 旧测试直接 bell.set("_in_range", true)，把“玩家到底站不站得进范围”绕过去了。
+## 旧测试直接 bell.set("_player_near", true)，把“玩家到底站不站得进范围”绕过去了。
 ## 这里把玩家真的放到钟下，验证钟体左右都能提示/按 K；同时验证 M4-18 的改动：
 ##   1. 旁白在播时，绳子上不再显示“继续旁白/跳过本句”，只写“K 拉钟绳”；
 ##   2. 旁白在播时 K 归对话，绳子不许抢（不拉响、不挡按键）；
@@ -58,7 +58,7 @@ func _process(_delta: float) -> bool:
 		# 反向：走到守钟人脚下时不能被钟绳抢 K（他站在钟左边 300px）
 		_player.global_position = Vector2(_watchman_x, 730)
 		_bell.call("_process", 0.0)
-		_check(not bool(_bell.get("_in_range")), "站在守钟人位置仍被钟绳判定区覆盖")
+		_check(not bool(_bell.get("_player_near")), "站在守钟人位置仍被钟绳判定区覆盖")
 		_place_player(_bell_x + 150.0)
 		_bell.call("_process", 0.0)
 		_finish_dialogue()
@@ -169,7 +169,7 @@ func _place_player(x: float) -> void:
 	_player.set("velocity", Vector2.ZERO)
 
 func _check_in_range(label: String, x: float) -> void:
-	_check(bool(_bell.get("_in_range")), "玩家站在 %s（x=%.0f），钟绳没有进入范围" % [label, x])
+	_check(bool(_bell.get("_player_near")), "玩家站在 %s（x=%.0f），钟绳没有进入范围" % [label, x])
 
 func _finish_dialogue() -> void:
 	if _dialogue != null and bool(_dialogue.call("is_playing")):

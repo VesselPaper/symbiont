@@ -3,7 +3,7 @@ extends Node
 ##
 ## 离线优先：所有上报先进内存队列，可联网时批量 POST。
 ## 服务器不可用 / 无网络时游戏完全可玩（演示兜底）。
-## REST API 定义见 docs/02-系统接口设计文档.md。
+## REST API 定义见 doc/系统接口设计文档.md。
 ##
 ## 地址与证书：
 ##   默认打到 Web 入口网关 https://localhost/api/v1（走 TLS、限流与转发）。

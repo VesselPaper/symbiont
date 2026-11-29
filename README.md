@@ -1,10 +1,8 @@
 # 共生之缚 Symbiont
 
-类恶魔城（Metroidvania）2D 游戏 —— 软件工程课程设计项目（2 组，自主选题）。
+类恶魔城（Metroidvania）2D 游戏，软件工程课程设计项目，第 2 组自主选题。
 
-无魔法、蒸汽时代、神明存在的深渊地牢里，一名普通骑士在"献祭获得力量"与"守住人性"之间抉择。
-自下而上探索固定三层地牢：献祭流（收集怪物肢体 → 祭坛献祭 → 部位改造）与探索流（钩锁、二段跳、武器升级）双路线并存；
-第二层在异教徒与工程师之间二选一，决定成长分支；结局按献祭次数结算（人类 / 异化 / 真结局 HE）。
+游戏设定在无魔法、蒸汽时代、神明尚存的深渊地牢。玩家扮演一名普通骑士，在献祭获取力量与守住人性之间抉择。地牢固定为三层，自下而上探索，献祭流与探索流两条成长路线并存：献祭流收集怪物肢体，经祭坛献祭改造部位；探索流依靠钩锁、二段跳、武器升级。第二层需在异教徒与工程师之间二选一，决定后续成长分支。结局按献祭次数结算，分为人类、异化、真结局三种。
 
 ## 一、目录
 
@@ -39,119 +37,99 @@
 └─────────────────────────┘      └──────────────────────────┘
 ```
 
-**数据驱动**：游戏静态数据源在 `database/game_data`（SQLite，schema+seed 即课程"数据库脚本文件"），
-经 `tools/data/db_export.py` 导出为 `client/data/*.json`，运行时由 `DataDB` 单例加载。改数据 = 改 SQL → 重新导出，不碰代码。
+游戏静态数据源位于 `database/game_data`，为 SQLite 库，其中 schema 与 seed 即课程要求提交的数据库脚本文件。数据经 `tools/data/db_export.py` 导出为 `client/data/*.json`，运行时由 `DataDB` 单例加载。修改数据的方式为修改 SQL 后重新导出，不直接改动代码。
 
-**课程交付**：`doc/` 下 00–07 七份文档对齐老师要求（功能分析/接口设计/详细设计/部署文档/操作说明/源文件说明/数据库脚本）。
+课程交付文档位于 `doc` 根目录，共七份，对齐老师要求的功能分析、接口设计、详细设计、部署文档、操作说明、源文件说明、数据库脚本。文件名不带序号，交付编号与文件的对应关系维护在 `doc/项目计划与流程.md` 的映射表。
 
 ## 三、快速开始
 
-怎么打开游戏玩：
+运行游戏共三步：
 
-1. 打开 Godot 软件（如果电脑上没装，见下面"团队协作"一节的第 1 步，运行一次 `scripts\setup.ps1` 就会自动装好）
-2. 在 Godot 的项目管理器里点"导入"，找到项目里的 `client\project.godot` 文件，点确定
-3. 点运行按钮（▶，在窗口上方），或直接按 **F5**，游戏就启动了
+1. 打开 Godot。若本机未安装，先运行一次 `scripts\setup.ps1`，脚本会完成环境初始化并安装对应版本。
+2. 在 Godot 项目管理器中点击导入，选择 `client\project.godot`。
+3. 点击运行按钮或按 F5，游戏启动。
 
-就这 3 步，其他都不用管。
+回归测试需在项目根目录执行：
 
-想跑回归测试：在项目根目录运行 `scripts\test_all.ps1`（72 张 Godot 无头测试 + 后端 pytest + 数据管道）。
+```powershell
+scripts\test_all.ps1   # 依次运行数据管道、后端 pytest、Godot 无头回归
+```
 
-当前可玩内容：新手教学（八环：移动 → 跳跃 → 拿剑 → 攻击 → 下劈 → 战斗 → 拾取肢体 → 献祭）→ 第一层「锈钟回廊」（入口 / 钟厅 / 台阶 / 祭坛厅 / 层门）→ 第二层（铸炉与圣坛，NPC 二选一、封印门）→ 第三层（守门者之厅，Boss 与两种结局；入口旧货梯可回起点走真 HE）。只想看第一层，在教学关里按 F2 直接跳过去。角色有待机/走路/跳跃/挥砍/下劈/受击/倒地/复活动作；史莱姆、木桩、祭坛、铁剑、尸体和关卡装饰都是代码建模，音频由 `tools/audio/audio_synth.py` 合成。教学提示是刻在地图上的路标，做完会变暗留在原地。
+新手教学共八个环节，依次为移动、跳跃、拾剑、攻击、下劈、战斗、拾取肢体、献祭；第一层锈钟回廊包含入口、钟厅、台阶、祭坛厅、层门；第二层铸炉与圣坛包含 NPC 二选一与封印门；第三层守门者之厅包含 Boss 与两种结局，入口旧货梯可返回起点进入真结局路线。若仅需查看第一层，可在教学关内按 F2 跳转。角色具备待机、走路、跳跃、挥砍、下劈、受击、倒地、复活动作；史莱姆、木桩、祭坛、铁剑、尸体与关卡装饰均由代码建模，音频由 `tools/audio/audio_synth.py` 合成。教学提示刻在地图上，完成后变暗并保留在原位。
 
 ## 四、团队协作：成员同步与提交指南
 
-代码都放在 GitHub 上。组员只需要记住两句话：**开工前先更新本地，干完活提交上去**。照着下面的步骤复制命令就行。
+代码托管于 GitHub。协作遵循两条原则：开工前更新本地仓库，完成后提交并推送。
 
-> 小组约定：**小改动可以直接推 main**（main 没有分支保护，方便大家随时看到最新版本）。美术重做、动画系统、存档格式、剧情大段重写这类大改，先开分支或备份分支，跑完全量回归再合回 main。规矩写在根目录 [`AGENTS.md`](AGENTS.md)。
+> 小组约定：小改动直接推送 main，main 未设置分支保护。美术重做、动画系统、存档格式、剧情大段重写等大范围改动，先建立分支，执行完整回归后再合回 main。
 
-### 第一次（每人只做一次）：把项目下载到电脑
-
-1. 打开电脑上的"命令提示符"（开始菜单搜 cmd）或 PowerShell
-2. 运行下面这行命令，回车（会自动把整个项目下载到当前文件夹）：
+### 首次获取仓库
 
 ```
-git clone https://github.com/VesselPaper/symbiont.git
+git clone https://github.com/VesselPaper/symbiont.git   # 下载仓库到当前目录
+cd symbiont                                             # 进入项目目录
+scripts\setup.ps1                                       # 初始化开发环境，安装依赖与对应版本 Godot
 ```
 
-3. 如果提示"git 不是内部或外部命令"：先到 https://git-scm.com 下载安装 Git（一直点下一步装完），再重开一个窗口重新运行
-4. 进入项目文件夹并初始化环境：
+环境初始化完成后即可运行游戏。若本机已存在旧版本目录，先删除再重新克隆；未安装 Git 时先访问 https://git-scm.com 安装。
+
+### 每次开工前更新本地仓库
 
 ```
-cd symbiont
-scripts\setup.ps1
+git pull   # 拉取远端最新提交
 ```
 
-5. 打开 `client/project.godot`，按 F5 就能运行游戏
+### 完成后提交
 
-⚠️ 如果你的电脑上**已经有一个旧版本的 symbiont 文件夹**：不要在里面改东西，直接删掉它，再按上面第 1 步重新 clone 一份新的。
-
-### 每次开工前：更新本地仓库（把线上最新代码拉到电脑）
-
-在项目文件夹里运行：
+小范围改动，包括修改数值、修正提示、补充台词：
 
 ```
-git pull
+git checkout main                      # 切换到 main 分支
+git pull                               # 拉取远端最新提交
+git add .                             # 暂存全部改动
+git commit -m "fix: 具体修改内容"       # 提交并写明改动
+git push                              # 推送到远端
 ```
 
-看到 `Already up to date` 就是已经最新，看到 `Updating` 就是在更新。
-
-### 干完活：提交
-
-小改动（改个数值、修个提示、补一句台词）：直接在 main 上提交推送就行。
+大范围改动，包括美术重做、动画系统、存档格式、剧情重写。先建立备份分支留出回退路径，再在任务分支上提交：
 
 ```
-git checkout main
-git pull
-git add .
-git commit -m "fix: 写一句话：你这次改了啥，比如：改了火堆回血提示"
-git push
+git branch backup/local-日期                    # 建立备份分支，日期按当天填写
+git push -u origin backup/local-日期            # 推送备份分支
+git checkout -b feature/任务编号-简述           # 建立任务分支
+git add .                                       # 暂存全部改动
+git commit -m "feat: 具体新增内容"              # 提交并写明新增内容
+git push -u origin feature/任务编号-简述        # 推送任务分支并建立远端跟踪
 ```
 
-大改动（美术重做、动画系统、存档格式、剧情大段重写）：先开分支，推上去让别人也能看，确认没问题再合回 main。
+### 协作规范
 
-```
-git checkout -b feature/你的任务
-git add .
-git commit -m "feat: 干了啥"
-git push -u origin feature/你的任务
-```
-
-- 分支名：`feature/<任务卡编号>-<简述>`、`fix/<简述>`、`docs/<简述>`、`chore/<简述>`
-- 提交信息：`类型: 干了啥`，类型用 feat / fix / docs / chore
-- 一次只做一张任务卡，小步提交，方便随时回退
-- 动大手术之前先留退路：`git branch backup/local-日期`，再 `git push -u origin backup/local-日期`
-- 推之前本地跑一遍 `scripts/test_all.ps1`（要全绿）；组里的规范细节见根目录 [`AGENTS.md`](AGENTS.md)
-
-### 出问题了怎么办
-
-- **`git push` 报错**（提示 fetch first / non-fast-forward）：说明 main 上有了新东西。先 `git checkout main` 再 `git pull`，回到你的分支后 `git rebase main`（或 `git merge main`），再 push。
-- **文件里出现 `<<<<<<<` 和 `>>>>>>>` 符号**：说明你和别人改了同一个地方（这叫冲突）。**不要乱删**，把这个文件截图发群里，组长来帮你合并。
-- **忘了自己改过哪些文件**：运行 `git status` 会列出来。
-
-### 千万别做
-
-- ❌ 不要运行 `git push -f`（会直接把别人的代码覆盖掉）
-- ❌ 不要删掉别人的文件再提交
-- ❌ 提交信息不要只写"更新""修改"，写清楚具体改了啥
-- ⚠️ 要动大手术（美术、动画、存档格式）先开一个备份分支再动手：`git branch backup/local-日期`，并推上去
+- 分支命名采用 `feature/<任务卡编号>-<简述>`、`fix/<简述>`、`docs/<简述>`、`chore/<简述>`。
+- 提交信息格式为 `类型: 具体内容`，类型取 feat、fix、docs、chore。
+- 一次只处理一张任务卡，小步提交，便于回退。
+- 推送前执行 `scripts/test_all.ps1`，确认全部通过。
+- 不得使用强制推送，该操作会覆盖远端他人提交。
 
 ## 五、项目结构
 
-每个目录放什么、代码怎么分类、怎么写、怎么验，全部写在 [`AGENTS.md`](AGENTS.md)。这里只列一层：
+```
+client/      # Godot 4.7 客户端
+server/      # FastAPI 后端
+database/    # 数据库工程
+tools/       # 工具脚本
+deploy/      # docker 部署
+art/         # 美术源文件
+doc/         # 课程文档与课堂作业，根目录放老师要求的文件，doc/doc 放仓库自有文档
+share/       # 技术分享材料
+scripts/     # 构建与发布脚本
+lab/         # 课堂演示用的存档服务
+.github/     # CI 与仓库模板
+同步文件夹/   # 供新会话了解项目的同步文档
+```
 
-```
-client/     Godot 4.7 工程（autoload/scenes/scripts/components/data/assets/tests）
-server/     FastAPI 后端（账号/存档/埋点/排行榜）
-database/   数据库工程（服务器 MySQL schema + 游戏内容库 SQLite）
-tools/      工具（build_game_data.py / db_export.py 及测试）
-deploy/     docker 部署（mysql8 + server + game-web nginx）
-art/        建模库源文件（概念图/精灵源/瓦片源/UI 源/音频源）
-doc/        课程文档（00-07）+ 课堂作业 + 需求分析文档 + 玩法变更记录
-scripts/    构建与发布脚本
-```
+client 下八个子文件夹依次为 assets 运行时素材、autoload 全局单例、components 跨场景零件、data 导出的 JSON、scenes 场景、scripts 逻辑、shots 开发期截图、tests 无头测试。server 下为 app 与 tests，deploy 下为 nginx、html、web-shell，详见各目录 readme。
 
 ## 六、致谢（第三方资产）
 
 - [Noto Sans CJK](https://github.com/googlefonts/noto-cjk)（SIL OFL，中文字体）
-- 早期规划用过 [Kenney](https://kenney.nl) 的 CC0 素材，实际没接进游戏，2026-11-16 已从仓库删掉（详见 `client/assets/CREDITS.md`）
 - [Godot Engine](https://godotengine.org)（MIT）

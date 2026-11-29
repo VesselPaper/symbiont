@@ -1,4 +1,6 @@
-extends CharacterBody2D
+extends "res://components/enemy_base.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 第一层关底 · 魂史莱姆（Soul Slime）
 ##
 ## 由无数游魂黏成的巨型史莱姆：比主角大四到五倍，半透明的魂体里浮着一张模糊的人脸。
@@ -31,13 +33,11 @@ const DEATH_TIME := 1.2
 
 enum State { IDLE, CROUCH, RISE, HOVER, SLAM, SPIT_WINDUP, DEAD }
 
-var hp := MAX_HP
 
 var _state: State = State.IDLE
 var _timer := IDLE_TIME
 var _hover_timer := 0.0
 var _contact_cd := 0.0
-var _is_dead := false
 var _death_timer := 0.0
 var _shockwave_done := false
 var _anim_time := 0.0
@@ -54,6 +54,10 @@ func _ready() -> void:
 	add_to_group("damageable")
 	add_to_group("enemy")
 	add_to_group("boss")
+	hp = MAX_HP
+	max_hp = MAX_HP
+	gravity = GRAVITY
+	max_fall_speed = MAX_FALL
 	collision_layer = 4
 	collision_mask = 1
 	_build_body()
@@ -201,7 +205,7 @@ func _build_body() -> void:
 
 	var glow := PointLight2D.new()
 	glow.name = "Glow"
-	glow.texture = _radial_texture()
+	glow.texture = ArtUtil.radial_texture(256)
 	glow.texture_scale = 2.4
 	glow.energy = 0.8
 	glow.color = Color(0.70, 0.86, 1.0)
@@ -225,7 +229,7 @@ func _build_contact_area() -> void:
 func _physics_process(delta: float) -> void:
 	_contact_cd = maxf(_contact_cd - delta, 0.0)
 	_anim_time += delta
-	if _is_dead:
+	if is_dying:
 		_update_death(delta)
 		return
 	match _state:
@@ -268,10 +272,6 @@ func _physics_process(delta: float) -> void:
 		State.DEAD:
 			pass
 	_update_visual()
-
-func _apply_gravity(delta: float) -> void:
-	if not is_on_floor():
-		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
 
 var _arena_floor_y := 600.0
 
@@ -421,7 +421,7 @@ func _blob_polygon(rx: float, ry: float, steps: int, seed: int) -> PackedVector2
 	return pts
 
 func _on_contact(body: Node2D) -> void:
-	if _is_dead or _contact_cd > 0.0:
+	if is_dying or _contact_cd > 0.0:
 		return
 	if not body.has_method("take_damage"):
 		return
@@ -430,7 +430,7 @@ func _on_contact(body: Node2D) -> void:
 
 ## 给关卡的 Boss 血条用
 func is_dead() -> bool:
-	return _is_dead
+	return is_dying
 
 func get_hp() -> int:
 	return hp
@@ -439,7 +439,7 @@ func get_max_hp() -> int:
 	return MAX_HP
 
 func take_damage(amount: int) -> void:
-	if _is_dead:
+	if is_dying:
 		return
 	hp = maxi(hp - amount, 0)
 	GameManager.play_sfx("enemy_hit", -2.0)
@@ -451,9 +451,9 @@ func take_damage(amount: int) -> void:
 		_die()
 
 func _die() -> void:
-	if _is_dead:
+	if is_dying:
 		return
-	_is_dead = true
+	is_dying = true
 	_state = State.DEAD
 	_death_timer = DEATH_TIME
 	_contact_area.set_deferred("monitoring", false)
@@ -472,19 +472,3 @@ func _update_death(delta: float) -> void:
 	_visual.scale = Vector2.ONE * (1.0 + (1.0 - _death_timer / DEATH_TIME) * 0.35)
 	if _death_timer <= 0.0:
 		queue_free()
-
-func _get_player() -> Node2D:
-	return get_tree().get_first_node_in_group("player")
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
-	return tex

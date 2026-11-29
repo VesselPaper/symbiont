@@ -1,4 +1,6 @@
 extends Area2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 起点骨片（M3-03）
 ##
 ## 只在该周目从第三层回头时生成。碰到就收进身上；之后拿去祭坛“归还”，
@@ -28,7 +30,7 @@ func _build_visual() -> void:
 	add_child(shadow)
 	var halo := Sprite2D.new()
 	halo.name = "Halo"
-	halo.texture = _radial_texture()
+	halo.texture = ArtUtil.radial_texture(96)
 	halo.position = Vector2(0, -2)
 	halo.scale = Vector2(0.9, 0.9)
 	halo.modulate = Color(0.82, 0.95, 0.84, 0.30)
@@ -80,19 +82,6 @@ func _build_visual() -> void:
 	tex.fill_to = Vector2(1.0, 0.5)
 	spark.texture = tex
 	add_child(spark)
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 96
-	tex.height = 96
-	return tex
 
 func _process(delta: float) -> void:
 	if _picked:

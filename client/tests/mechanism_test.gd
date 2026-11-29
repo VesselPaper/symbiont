@@ -58,7 +58,7 @@ func _run_checks() -> void:
 	_check(not gate.call("is_open"), "骨门初始不应是打开的")
 
 	# 守钟人：第一次 K 开 floor1_watchman，结束之后再按还能开（关键提示可重复）
-	watchman.set("_in_range", true)
+	watchman.set("_player_near", true)
 	watchman.call("_unhandled_input", _make_k())
 	_check(dialogue != null and bool(dialogue.call("is_playing")), "守钟人第一次对话没有打开")
 	if dialogue != null:
@@ -69,7 +69,7 @@ func _run_checks() -> void:
 		dialogue.call("_finish")
 
 	# 钟绳：K 只应触发一次 ring_bell；骨门打开，旗标记住
-	bell.set("_in_range", true)
+	bell.set("_player_near", true)
 	bell.call("_input", _make_k())
 	_check(gate.collision_layer == 0, "拉钟后骨门碰撞没有关闭")
 	_check(bool(gate.call("is_open")), "拉钟后骨门没有进入打开状态")

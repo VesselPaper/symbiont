@@ -1,4 +1,6 @@
-extends Area2D
+extends "res://components/interactable.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 篝火（休息点）
 ##
 ## 每张地图中段放一座：走累了在火边歇一会儿，回 1 颗心。
@@ -23,13 +25,11 @@ const REST_HEAL := 1
 ## 熄火用多久：慢慢暗下去，不是"啪"一下就没了
 const DIE_TIME := 4.0
 
-var _prompt: Label
 var _glow: PointLight2D
 var _flames: Array[Polygon2D] = []
 var _embers: CPUParticles2D
 var _logs: Node2D
 var _time := 0.0
-var _player_near := false
 var _feedback_timer := 0.0
 var _flare := 0.0
 ## 火还剩多少（1 = 烧着，0 = 熄了）。休息一次从 1 掉到 0。
@@ -41,8 +41,7 @@ func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 2
 	z_index = 1
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	_connect_player_sensor()
 	var shape := CircleShape2D.new()
 	shape.radius = 78.0
 	var col := CollisionShape2D.new()
@@ -171,7 +170,7 @@ func _build_embers() -> void:
 func _build_light() -> void:
 	_glow = PointLight2D.new()
 	_glow.name = "Glow"
-	_glow.texture = _radial_texture()
+	_glow.texture = ArtUtil.radial_texture(256)
 	_glow.texture_scale = 1.6
 	_glow.energy = 1.15
 	_glow.color = Color(1.0, 0.62, 0.30)
@@ -195,6 +194,11 @@ func _process(delta: float) -> void:
 		_feedback_timer -= delta
 		if _feedback_timer <= 0.0 and _player_near:
 			_prompt.text = DEAD_TEXT if _rested else PROMPT_TEXT
+
+func _on_player_near_changed(near: bool) -> void:
+	if near:
+		_prompt.text = DEAD_TEXT if _rested else PROMPT_TEXT
+		_prompt.visible = true
 
 func _update_flames(delta: float) -> void:
 	for flame in _flames:
@@ -255,34 +259,8 @@ func _rest() -> void:
 		if _embers != null and is_instance_valid(_embers):
 			_embers.emitting = false)
 
-func _on_body_entered(body: Node2D) -> void:
-	if not body.is_in_group("player"):
-		return
-	_player_near = true
-	_prompt.text = DEAD_TEXT if _rested else PROMPT_TEXT
-	_prompt.visible = true
-
-func _on_body_exited(body: Node2D) -> void:
-	if not body.is_in_group("player"):
-		return
-	_player_near = false
-	_prompt.visible = false
-
 func _player_input_locked() -> bool:
 	var player := get_tree().get_first_node_in_group("player")
 	if player == null:
 		return false
 	return bool(player.get("_input_locked"))
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
-	return tex

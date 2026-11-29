@@ -10,7 +10,7 @@
 --           └─ Godot DataDB 运行时加载
 --
 -- 约定: 表结构变化会改变导出的 JSON 结构，必须同步更新
---   docs/02-系统接口设计文档.md 与 client/scripts/autoload/data_db.gd。
+--   doc/系统接口设计文档.md 与 client/scripts/autoload/data_db.gd。
 -- ============================================================
 
 PRAGMA foreign_keys = ON;

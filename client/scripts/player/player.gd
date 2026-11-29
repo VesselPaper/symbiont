@@ -1,4 +1,6 @@
 extends CharacterBody2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 玩家控制器（M1-01）
 ##
 ## 职责：水平移动、跳跃（coyote time + jump buffer，固定跳高）、
@@ -6,7 +8,7 @@ extends CharacterBody2D
 ## 视觉是代码拼的兜帽剪影（Polygon2D 分件 + 一点眼光），不依赖贴图；
 ## 待机时轻微上下起伏、移动时颤步，朝向靠 Body.scale.x 翻转。
 ##
-## 数值先用脚本顶部常量占位，M2 迁入数据文件（见 docs/02 §2.3）。
+## 数值先用脚本顶部常量占位，M2 迁入数据文件（见 doc/系统接口设计文档.md §2.3）。
 
 # ---- 水平移动 ----
 const RUN_SPEED := 250.0        # 最大跑速 px/s
@@ -1012,18 +1014,9 @@ func _make_burst(color: Color, amount: int, lifetime: float, speed: float, sprea
 	p.scale_amount_min = scale_min
 	p.scale_amount_max = scale_max
 	p.color = color
-	p.texture = _dot_texture()
+	p.texture = ArtUtil.dot_texture()
 	p.local_coords = false
 	return p
-
-func _dot_texture() -> ImageTexture:
-	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
-	for y in range(4):
-		for x in range(4):
-			var d := Vector2(x - 1.5, y - 1.5).length() / 2.0
-			var a := clampf(1.0 - d, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(img)
 
 ## 生成一条弧线（残影用）：圆心 + 半径 + 起止角 + 分段数
 func _make_arc(center: Vector2, radius: float, width: float, from_angle: float, to_angle: float, steps: int) -> PackedVector2Array:

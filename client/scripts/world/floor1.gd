@@ -1,4 +1,6 @@
-extends Node2D
+extends "res://scripts/world/floor_base.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 第一层 · 锈钟回廊（M2 关卡）
 ##
 ## 教学关之后的第一张正式地图。地形全部由本脚本按 PLATFORMS 数据生成，
@@ -99,7 +101,6 @@ const INTRO_ID := "floor1_enter"
 ## M3-01：层门后接真正的第二层；走近门缝先等层门对话念完，再黑场过去
 const FLOOR2_SCENE := "res://scenes/world/floor2.tscn"
 const FLOOR2_NAME := "第二层 · 铸炉与圣坛"
-const GAME_HUD_SCENE := preload("res://scenes/ui/game_hud.tscn")
 
 const STONE_COLOR := Color(0.165, 0.190, 0.210)
 const STONE_DARK := Color(0.075, 0.090, 0.105)
@@ -144,7 +145,7 @@ func _ready() -> void:
 	_build_kill_zone()
 	_spawn_enemies()
 	_camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
-	_build_fade_in()
+	_build_fade_in("第一层 · 锈钟回廊", Color(0.015, 0.020, 0.024, 1.0), Color(0.72, 0.88, 0.86, 0.0), -150.0, 300.0, 0.6)
 	_build_floor2_transition()
 	_build_hud()
 	SaveSystem.apply_pending_player(_player)
@@ -155,43 +156,6 @@ func _ready() -> void:
 	timer.timeout.connect(_play_intro)
 
 ## 从教学关黑场进来：第一层先全黑，再淡入层名，别让转场像硬切。
-func _build_hud() -> void:
-	if get_node_or_null("GameHUD") != null:
-		return
-	var hud := GAME_HUD_SCENE.instantiate()
-	hud.name = "GameHUD"
-	add_child(hud)
-
-func _build_fade_in() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "FloorTransitionIn"
-	layer.layer = 4
-	add_child(layer)
-	var rect := ColorRect.new()
-	rect.color = Color(0.015, 0.020, 0.024, 1.0)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(rect)
-	var label := Label.new()
-	label.text = "第一层 · 锈钟回廊"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.modulate = Color(0.72, 0.88, 0.86, 0.0)
-	label.add_theme_font_size_override("font_size", 22)
-	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	label.position = Vector2(-150, -20)
-	label.size = Vector2(300, 40)
-	var font := load("res://assets/fonts/NotoSansCJKsc-Regular.otf") as Font
-	if font != null:
-		label.add_theme_font_override("font", font)
-	layer.add_child(label)
-	var tw := create_tween()
-	tw.tween_interval(0.10)
-	tw.tween_property(rect, "color:a", 0.0, 0.55)
-	tw.parallel().tween_property(label, "modulate:a", 0.6, 0.28)
-	tw.tween_property(label, "modulate:a", 0.0, 0.35)
-	tw.tween_callback(layer.queue_free)
-
 func _process(_delta: float) -> void:
 	_update_boss_hud()
 	# 打倒关底：围栏升起，通往第二层的路才通
@@ -533,7 +497,7 @@ func _build_ruin_props(parent: Node) -> void:
 		# 断口底部淡紫雾，提示下面是空的
 		var mist := Polygon2D.new()
 		mist.color = Color(0.16, 0.12, 0.20, 0.10)
-		mist.polygon = _ellipse(Vector2((x1 + x2) * 0.5, y + 70.0), Vector2(52.0, 18.0), 20)
+		mist.polygon = ArtUtil.ellipse_at(Vector2((x1 + x2) * 0.5, y + 70.0), Vector2(52.0, 18.0), 20)
 		zone.add_child(mist)
 
 	# 遗物廊：三座壁龛，中间放石棺；暗示这里曾经是收殓尸骨的地方
@@ -611,7 +575,7 @@ func _build_ruin_props(parent: Node) -> void:
 		_add_broken_pillar(zone, float(spec["x"]), 600.0, float(spec["h"]), float(spec["lean"]))
 	var mist := Polygon2D.new()
 	mist.color = Color(0.16, 0.24, 0.26, 0.08)
-	mist.polygon = _ellipse(Vector2(4780, 570), Vector2(190, 46), 24)
+	mist.polygon = ArtUtil.ellipse_at(Vector2(4780, 570), Vector2(190, 46), 24)
 	zone.add_child(mist)
 	_add_light(zone, Vector2(4780, 540), Color(0.50, 0.78, 0.84), 0.30, 2.2)
 
@@ -683,7 +647,7 @@ func _build_bell_hall(parent: Node) -> void:
 	for dx in [-150.0, 150.0]:
 		var mist := Polygon2D.new()
 		mist.color = Color(0.16, 0.24, 0.26, 0.10)
-		mist.polygon = _ellipse(Vector2(BELL_X + dx, 744.0), Vector2(70.0, 20.0), 20)
+		mist.polygon = ArtUtil.ellipse_at(Vector2(BELL_X + dx, 744.0), Vector2(70.0, 20.0), 20)
 		hall.add_child(mist)
 	_add_light(hall, Vector2(BELL_X, 440), Color(0.50, 0.80, 0.86), 0.26, 2.0)
 
@@ -854,13 +818,13 @@ func _build_entry_props(parent: Node) -> void:
 	parent.add_child(lantern)
 	# PointLight2D 只照亮别的面，自己不会发光；这里额外贴一张径向渐变当可见光晕
 	var halo := Sprite2D.new()
-	halo.texture = _radial_texture()
+	halo.texture = ArtUtil.radial_texture(256)
 	halo.modulate = Color(1.0, 0.66, 0.34, 0.38)
 	halo.scale = Vector2(0.35, 0.35)
 	halo.position = Vector2(0, 18)
 	lantern.add_child(halo)
 	var outer_halo := Sprite2D.new()
-	outer_halo.texture = _radial_texture()
+	outer_halo.texture = ArtUtil.radial_texture(256)
 	outer_halo.modulate = Color(1.0, 0.60, 0.30, 0.08)
 	outer_halo.scale = Vector2(0.9, 0.9)
 	outer_halo.position = Vector2(0, 18)
@@ -895,35 +859,6 @@ func _build_entry_props(parent: Node) -> void:
 			Vector2(rx + 16.0, 615.0), Vector2(rx + 20.0, 620.0),
 		])
 		parent.add_child(rock)
-
-func _add_light(parent: Node, pos: Vector2, color: Color, energy: float, light_scale: float) -> void:
-	var light := PointLight2D.new()
-	light.position = pos
-	light.color = color
-	light.energy = energy
-	light.texture_scale = light_scale
-	light.texture = _radial_texture()
-	parent.add_child(light)
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
-	return tex
-
-func _ellipse(center: Vector2, radii: Vector2, steps: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(steps):
-		var a := TAU * float(i) / float(steps)
-		pts.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y))
-	return pts
 
 # ---------- 触发器 ----------
 
@@ -1039,24 +974,6 @@ func _build_triggers() -> void:
 	_add_trigger(holder, "BridgeTrigger", Rect2(3000 + HALL_SHIFT, 470, 160, 210), "bridge", "floor1_bridge")
 	_add_trigger(holder, "RelicTrigger", Rect2(3450 + HALL_SHIFT, 490, 220, 230), "relic", "floor1_relic")
 	_add_trigger(holder, "GateTrigger", Rect2(GATE_X - 90.0, 390, 150, 230), "gate", "floor1_gate")
-
-func _add_trigger(parent: Node, node_name: String, rect: Rect2, key: String, dialogue_id: String) -> void:
-	var area := Area2D.new()
-	area.name = node_name
-	area.collision_layer = 0
-	area.collision_mask = 2  # 只认玩家（player.tscn 的 collision_layer = 2）
-	area.position = rect.position + rect.size * 0.5
-	var col := CollisionShape2D.new()
-	var shape := RectangleShape2D.new()
-	shape.size = rect.size
-	col.shape = shape
-	area.add_child(col)
-	area.body_entered.connect(func(body: Node2D) -> void:
-		if not body.is_in_group("player"):
-			return
-		_play_once(key, dialogue_id)
-	)
-	parent.add_child(area)
 
 func _build_inspect_points() -> void:
 	# M2-05：剧情触发器只负责"第一次路过"，这里给玩家主动按 K 的重复调查入口。

@@ -27,7 +27,7 @@ func _process(_delta: float) -> bool:
 	if not _started and _frames >= 40:
 		_level.get_node("Dialogue").call("_finish")
 		var altar := _level.get_node("Altar")
-		altar.set("_player_in_range", true)
+		altar.set("_player_near", true)
 		var r := InputEventKey.new()
 		r.keycode = KEY_R
 		r.pressed = true

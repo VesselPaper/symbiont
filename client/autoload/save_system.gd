@@ -3,7 +3,7 @@ extends Node
 ##
 ## 本地存档：user://saves/slot_N.json（JSON，存档 Schema v1）。
 ## 可选：经 Network 同步到服务器（远程存档）。
-## 存档格式见 docs/02-系统接口设计文档.md。
+## 存档格式见 doc/系统接口设计文档.md。
 
 const SAVE_DIR := "user://saves"
 const SAVE_VERSION := 1

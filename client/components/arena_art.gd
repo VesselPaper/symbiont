@@ -1,4 +1,6 @@
 extends Node2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 教学关美术底座（M2 美术补齐）
 ##
 ## 只做“看得见的东西”，不碰碰撞、不移动任何平台：
@@ -1598,13 +1600,13 @@ func _add_lantern(parent: Node2D, pos: Vector2, chain_top: float, halo_strength:
 	glass.polygon = PackedVector2Array([Vector2(-4, -6), Vector2(4, -6), Vector2(3, 5), Vector2(-3, 5)])
 	lantern.add_child(glass)
 	var halo := Sprite2D.new()
-	halo.texture = _radial_texture()
+	halo.texture = ArtUtil.radial_texture(128)
 	halo.modulate = Color(1.0, 0.66, 0.34, halo_strength)
 	halo.scale = Vector2(0.38, 0.38)
 	halo.position = Vector2(0, 2)
 	lantern.add_child(halo)
 	var light := PointLight2D.new()
-	light.texture = _radial_texture()
+	light.texture = ArtUtil.radial_texture(128)
 	light.color = Color(1.0, 0.70, 0.44)
 	light.energy = light_energy
 	light.texture_scale = 1.3
@@ -1630,7 +1632,7 @@ func _add_broken_pillar(parent: Node2D, x: float, base_y: float, height: float, 
 	# 贴地暗影：柱子压在背景里，别让它像一块浮着的地形
 	var shadow := Polygon2D.new()
 	shadow.color = Color(0.0, 0.0, 0.0, 0.32)
-	shadow.polygon = _ellipse(half + 7.0, 4.5, 12)
+	shadow.polygon = ArtUtil.ellipse_points(half + 7.0, 4.5, 12)
 	shadow.position = Vector2(x, base_y - 3.0)
 	parent.add_child(shadow)
 	var rim := Line2D.new()
@@ -1652,24 +1654,3 @@ func _add_broken_pillar(parent: Node2D, x: float, base_y: float, height: float, 
 		])
 		rock.position = Vector2(x - half + 4.0 + 10.0 * i, base_y - 4.0)
 		parent.add_child(rock)
-
-func _ellipse(rx: float, ry: float, segments: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(segments):
-		var a := TAU * float(i) / float(segments)
-		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
-	return pts
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 128
-	tex.height = 128
-	return tex
-

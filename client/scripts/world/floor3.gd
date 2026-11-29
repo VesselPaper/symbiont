@@ -1,4 +1,6 @@
-﻿extends Node2D
+extends "res://scripts/world/floor_base.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 第三层 · 守门者之厅（M3-02）
 ##
 ## 路线：入口断梯 → 骑士像廊 → 上行台阶 → 守门者之厅。
@@ -25,7 +27,6 @@ const SLIME_SCENE := preload("res://scenes/entities/slime.tscn")
 const CAMPFIRE_SCENE := preload("res://scenes/world/campfire.tscn")
 const SPORE_SHOOTER_SCENE := preload("res://scenes/entities/spore_shooter.tscn")
 const ENDING_SCENE := preload("res://scenes/ui/ending_screen.tscn")
-const GAME_HUD_SCENE := preload("res://scenes/ui/game_hud.tscn")
 const TEST_ARENA := "res://scenes/world/test_arena.tscn"
 const ABYSS_SCENE := "res://scenes/world/abyss.tscn"
 const FLOOR3_NAME := "第三层 · 守门者之厅"
@@ -68,7 +69,7 @@ func _ready() -> void:
 	_build_kill_zone()
 	_spawn_enemies()
 	_build_boss_hud()
-	_build_fade_in()
+	_build_fade_in(FLOOR3_NAME, Color(0.012, 0.012, 0.014, 1.0), Color(0.78, 0.78, 0.72, 0.0), -190.0, 380.0)
 	_build_hud()
 	SaveSystem.apply_pending_player(_player)
 	_camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
@@ -447,28 +448,6 @@ func _build_boss_hall(parent: Node) -> void:
 	seam.points = PackedVector2Array([Vector2(0, -220), Vector2(0, -4)])
 	frame.add_child(seam)
 
-func _add_light(parent: Node, pos: Vector2, color: Color, energy: float, light_scale: float) -> void:
-	var light := PointLight2D.new()
-	light.position = pos
-	light.color = color
-	light.energy = energy
-	light.texture_scale = light_scale
-	light.texture = _radial_texture()
-	parent.add_child(light)
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
-	return tex
-
 # ---------- Boss / 出口 ----------
 
 func _build_exit_door() -> void:
@@ -755,40 +734,3 @@ func _restart_from_ending() -> void:
 	_ending_active = false
 	GameManager.start_new_game()
 	get_tree().change_scene_to_file(TEST_ARENA)
-
-func _build_hud() -> void:
-	if get_node_or_null("GameHUD") != null:
-		return
-	var hud := GAME_HUD_SCENE.instantiate()
-	hud.name = "GameHUD"
-	add_child(hud)
-
-func _build_fade_in() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "FloorTransitionIn"
-	layer.layer = 4
-	add_child(layer)
-	var rect := ColorRect.new()
-	rect.color = Color(0.012, 0.012, 0.014, 1.0)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(rect)
-	var label := Label.new()
-	label.text = FLOOR3_NAME
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.modulate = Color(0.78, 0.78, 0.72, 0.0)
-	label.add_theme_font_size_override("font_size", 22)
-	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	label.position = Vector2(-190, -20)
-	label.size = Vector2(380, 40)
-	var font := load("res://assets/fonts/NotoSansCJKsc-Regular.otf") as Font
-	if font != null:
-		label.add_theme_font_override("font", font)
-	layer.add_child(label)
-	var tween := create_tween()
-	tween.tween_interval(0.10)
-	tween.tween_property(rect, "color:a", 0.0, 0.55)
-	tween.parallel().tween_property(label, "modulate:a", 0.65, 0.28)
-	tween.tween_property(label, "modulate:a", 0.0, 0.35)
-	tween.tween_callback(layer.queue_free)

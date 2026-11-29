@@ -1,4 +1,4 @@
-extends CharacterBody2D
+extends "res://components/enemy_base.gd"
 ## 守门者 Boss（M3-02）
 ##
 ## 上一个走到这里的容器，被寄生体留在这里守门。平时缓慢逼近；
@@ -39,8 +39,6 @@ enum State { IDLE, TELEGRAPH_CHARGE, CHARGE, TELEGRAPH_SLAM, SLAM_AIR, RECOVER, 
 
 @export var activate_on_ready := false
 
-var hp := DEFAULT_HP
-var max_hp := DEFAULT_HP
 var attack_damage := DEFAULT_ATTACK_DAMAGE
 var _state := State.IDLE
 var _state_time := 0.0
@@ -53,7 +51,6 @@ var knockback_weight := 8.0
 ## 被打中时用什么材质声（player 按这个名字取 hit_<材质>）
 var hit_material := "metal"
 var _phase2 := false
-var _dead := false
 var _active := false
 var _facing := -1
 var _anim_time := 0.0
@@ -69,6 +66,10 @@ func _ready() -> void:
 	add_to_group("damageable")
 	add_to_group("enemy")
 	add_to_group("boss")
+	hp = DEFAULT_HP
+	max_hp = DEFAULT_HP
+	gravity = GRAVITY
+	max_fall_speed = MAX_FALL_SPEED
 	_load_stats()
 	_player = get_tree().get_first_node_in_group("player") as Node2D
 	_contact.body_entered.connect(_on_contact_body_entered)
@@ -108,7 +109,7 @@ func get_max_hp() -> int:
 	return max_hp
 
 func is_dead() -> bool:
-	return _dead
+	return is_dying
 
 func is_phase2() -> bool:
 	return _phase2
@@ -127,7 +128,7 @@ func _physics_process(delta: float) -> void:
 		_flash_timer = maxf(_flash_timer - delta, 0.0)
 	if _contact_cd > 0.0:
 		_contact_cd = maxf(_contact_cd - delta, 0.0)
-	if _dead:
+	if is_dying:
 		_apply_gravity(delta)
 		move_and_slide()
 		return
@@ -226,10 +227,6 @@ func _enter_recover() -> void:
 	_state_time = RECOVER_TIME
 	velocity.x = 0.0
 
-func _apply_gravity(delta: float) -> void:
-	if not is_on_floor():
-		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
-
 func _spawn_shockwaves() -> void:
 	var camera := get_tree().get_first_node_in_group("camera")
 	if camera != null and camera.has_method("shake"):
@@ -247,7 +244,7 @@ func _on_contact_body_entered(body: Node2D) -> void:
 	_try_contact_damage(body)
 
 func _try_contact_damage(body: Node2D) -> void:
-	if _dead or _contact_cd > 0.0:
+	if is_dying or _contact_cd > 0.0:
 		return
 	if not body.is_in_group("player"):
 		return
@@ -259,7 +256,7 @@ func _try_contact_damage(body: Node2D) -> void:
 
 ## 被推开：Boss 重量大，位移很短，但会中断当前动作并给玩家明显反作用力。
 func apply_knockback(source_pos: Vector2, strength: float) -> void:
-	if _dead or not _active:
+	if is_dying or not _active:
 		return
 	var dir := signf(global_position.x - source_pos.x)
 	if dir == 0.0:
@@ -272,7 +269,7 @@ func apply_knockback(source_pos: Vector2, strength: float) -> void:
 	_attack_cd = maxf(_attack_cd, 0.45)
 
 func take_damage(amount: int) -> void:
-	if _dead:
+	if is_dying:
 		return
 	hp = maxi(hp - amount, 0)
 	_flash_timer = FLASH_TIME
@@ -286,9 +283,9 @@ func take_damage(amount: int) -> void:
 		_die()
 
 func _die() -> void:
-	if _dead:
+	if is_dying:
 		return
-	_dead = true
+	is_dying = true
 	_active = false
 	_state = State.DEAD
 	velocity.x = 0.0

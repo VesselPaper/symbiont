@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://components/interactable.gd"
 ## 守钟人（M2-06）
 ##
 ## 设定：上一批献祭失败后被锁在钟下的容器，割断钟绳阻止钟声。
@@ -16,15 +16,12 @@ const TALKED_FLAG := "floor1_watchman_talked"
 @export var dialogue_path: NodePath
 
 var _dialogue: Node
-var _in_range := false
 var _after := false
-var _prompt: Label
 var _visual: Node2D
 var _time := 0.0
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	_connect_player_sensor()
 	_dialogue = DialogueLocator.resolve(self, null, dialogue_path)
 	_build_visual()
 	_build_prompt()
@@ -109,10 +106,10 @@ func _process(delta: float) -> void:
 	if _visual != null:
 		# 呼吸很轻：他是半死的，不是站着的活人
 		_visual.position.y = sin(_time * 1.3) * 0.7
-	_prompt.visible = _in_range and not DialogueLocator.is_playing(_dialogue)
+	_prompt.visible = _player_near and not DialogueLocator.is_playing(_dialogue)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _in_range or not DialogueLocator.is_dialogue(_dialogue):
+	if not _player_near or not DialogueLocator.is_dialogue(_dialogue):
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.is_echo():
@@ -129,13 +126,3 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func mark_bell_rung() -> void:
 	_after = true
-
-func _on_body_entered(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_in_range = true
-
-func _on_body_exited(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_in_range = false
-		if _prompt != null:
-			_prompt.visible = false

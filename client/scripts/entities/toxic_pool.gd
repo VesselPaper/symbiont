@@ -1,4 +1,6 @@
 extends Area2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 毒液地板（关底 Boss 的第二技能产物）
 ##
 ## 粘液弹落地后在地面铺开一滩：踩上去持续掉血，4 秒后慢慢淡去消失。
@@ -55,7 +57,7 @@ func _build_visual() -> void:
 		var bubble := Polygon2D.new()
 		bubble.color = Color(0.52, 0.78, 0.26, 0.55)
 		var bx := -34.0 + float(i) * 17.0
-		bubble.polygon = _ring_points(3.0 + float(i % 2) * 1.5, 8)
+		bubble.polygon = ArtUtil.ring_points(3.0 + float(i % 2) * 1.5, 8)
 		bubble.position = Vector2(bx, -6)
 		_visual.add_child(bubble)
 	var tw := create_tween()
@@ -77,10 +79,3 @@ func _process(delta: float) -> void:
 
 func _on_body_entered(_body: Node2D) -> void:
 	_tick = 0.0
-
-func _ring_points(radius: float, steps: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(steps):
-		var a := TAU * float(i) / float(steps)
-		pts.append(Vector2(cos(a) * radius, sin(a) * radius))
-	return pts

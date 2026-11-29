@@ -1,4 +1,6 @@
 extends Node2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 灵魂本体（M4-52）：虚空和教学关共用同一套造型与呼吸感。
 ## 亮核 + 雾体 + 径向光晕 + 三根飘带；带上下浮动、飘带摆动、光晕呼吸。
 
@@ -35,19 +37,19 @@ func _build() -> void:
 
 	_haze = Polygon2D.new()
 	_haze.color = Color(0.60, 0.73, 0.95, 0.16)
-	_haze.polygon = _ellipse(15.0, 21.0, 14)
+	_haze.polygon = ArtUtil.ellipse_points(15.0, 21.0, 14)
 	add_child(_haze)
 
 	# 外层倒影：比雾体更淡、更扁，给一点"魂不是实心"的层次
 	_reflection = Polygon2D.new()
 	_reflection.color = Color(0.45, 0.58, 0.82, 0.10)
-	_reflection.polygon = _ellipse(22.0, 30.0, 16)
+	_reflection.polygon = ArtUtil.ellipse_points(22.0, 30.0, 16)
 	_reflection.scale = Vector2(1.0, 0.9)
 	add_child(_reflection)
 
 	_core = Polygon2D.new()
 	_core.color = Color(0.94, 0.98, 1.0, 0.98)
-	_core.polygon = _ellipse(6.6, 9.2, 14)
+	_core.polygon = ArtUtil.ellipse_points(6.6, 9.2, 14)
 	add_child(_core)
 
 	for i in range(3):
@@ -81,10 +83,3 @@ func _process(delta: float) -> void:
 			Vector2((-5.0 + 5.0 * float(i)) * 1.5 + sway * 0.5, 26),
 			Vector2((-5.0 + 5.0 * float(i)) * 2.0 + sway, 44),
 		])
-
-func _ellipse(rx: float, ry: float, steps: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(steps):
-		var a := TAU * float(i) / float(steps)
-		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
-	return pts

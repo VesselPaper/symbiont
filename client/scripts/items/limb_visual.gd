@@ -1,4 +1,6 @@
 extends Node2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 怪物肢体拾取物的建模（M2-04）
 ##
 ## 之前只是一个 12×12 的绿色方块；这里用软体断肢的剪影：绿色胶质手臂、
@@ -30,7 +32,7 @@ func _build() -> void:
 	# 冷绿微光：和史莱姆死亡孢子同一色系
 	var glow := Sprite2D.new()
 	glow.name = "Glow"
-	glow.texture = _radial_texture()
+	glow.texture = ArtUtil.radial_texture(64)
 	glow.modulate = Color(0.36, 0.95, 0.54, 0.20)
 	glow.scale = Vector2(0.52, 0.38)
 	glow.position = Vector2(0, 1)
@@ -118,32 +120,12 @@ func _build() -> void:
 		var drop := Polygon2D.new()
 		drop.name = "Ichor"
 		drop.color = Color(0.30, 0.72, 0.36, 0.8)
-		drop.polygon = _ellipse(p, Vector2(2.2, 1.6), 8)
+		drop.polygon = ArtUtil.ellipse_at(p, Vector2(2.2, 1.6), 8)
 		add_child(drop)
 
 	# 表面斑点：避免整块纯色，空洞骑士式的小块面
 	for p in [Vector2(2, 1), Vector2(5, 3), Vector2(-3, 2)]:
 		var speck := Polygon2D.new()
 		speck.color = Color(0.12, 0.34, 0.18, 0.85)
-		speck.polygon = _ellipse(p, Vector2(1.8, 1.1), 6)
+		speck.polygon = ArtUtil.ellipse_at(p, Vector2(1.8, 1.1), 6)
 		add_child(speck)
-
-func _ellipse(center: Vector2, radii: Vector2, steps: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(steps):
-		var a := TAU * float(i) / float(steps)
-		pts.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y))
-	return pts
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 64
-	tex.height = 64
-	return tex

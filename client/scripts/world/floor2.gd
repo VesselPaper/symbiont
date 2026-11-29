@@ -1,4 +1,6 @@
-﻿extends Node2D
+extends "res://scripts/world/floor_base.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 第二层 · 铸炉与圣坛（M3-01）
 ##
 ## 第一层向上走就是这里：左边是工程师的锅炉房，右边是异教徒的圣坛廊。
@@ -33,7 +35,6 @@ const STEAM_BOOTS_CHEST_SCENE := preload("res://scenes/items/steam_boots_chest.t
 const FLOOR2_NAME := "第二层 · 铸炉与圣坛"
 const FLOOR3_SCENE := "res://scenes/world/floor3.tscn"
 const FLOOR3_NAME := "第三层 · 守门者之厅"
-const GAME_HUD_SCENE := preload("res://scenes/ui/game_hud.tscn")
 
 const VIEW_HEIGHT_IN_CHARACTERS := 12.0
 const PLAYER_CHARACTER_HEIGHT := 28.0
@@ -72,7 +73,7 @@ func _ready() -> void:
 	_build_kill_zone()
 	_spawn_enemies()
 	_camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
-	_build_fade_in()
+	_build_fade_in(FLOOR2_NAME, Color(0.018, 0.014, 0.012, 1.0), Color(0.88, 0.74, 0.56, 0.0), -180.0, 360.0)
 	_build_floor3_transition()
 	_build_hud()
 	SaveSystem.apply_pending_player(get_node("Player") as Node2D)
@@ -385,7 +386,7 @@ func _build_seal_corridor(parent: Node) -> void:
 	var mist := Polygon2D.new()
 	mist.color = Color(0.30, 0.44, 0.42, 0.13)
 	mist.position = Vector2(4620, 584)
-	mist.polygon = _ring_points(1.0, 18)
+	mist.polygon = ArtUtil.ring_points(1.0, 18)
 	mist.scale = Vector2(190, 26)
 	parent.add_child(mist)
 	_add_light(parent, Vector2(4620, 548), Color(0.50, 0.80, 0.78), 0.42, 1.9)
@@ -431,7 +432,7 @@ func _build_entry_lift(parent: Node) -> void:
 	cage.add_child(cage_rim)
 	# 货梯后面的冷光，和第一层层门的冷色接上
 	var glow := Sprite2D.new()
-	glow.texture = _radial_texture()
+	glow.texture = ArtUtil.radial_texture(256)
 	glow.modulate = Color(0.45, 0.75, 0.76, 0.25)
 	glow.scale = Vector2(1.5, 1.1)
 	glow.position = Vector2(280, 500)
@@ -467,12 +468,12 @@ func _build_forge(parent: Node) -> void:
 	var gauge := Polygon2D.new()
 	gauge.color = Color(0.78, 0.64, 0.36)
 	gauge.position = Vector2(0, -58)
-	gauge.polygon = _ring_points(13.0, 16)
+	gauge.polygon = ArtUtil.ring_points(13.0, 16)
 	boiler.add_child(gauge)
 	var gauge_core := Polygon2D.new()
 	gauge_core.color = Color(0.12, 0.10, 0.08)
 	gauge_core.position = Vector2(0, -58)
-	gauge_core.polygon = _ring_points(9.0, 16)
+	gauge_core.polygon = ArtUtil.ring_points(9.0, 16)
 	boiler.add_child(gauge_core)
 	var needle := Line2D.new()
 	needle.width = 1.6
@@ -500,7 +501,7 @@ func _build_forge(parent: Node) -> void:
 	smoke.scale_amount_max = 3.0
 	smoke.color = Color(0.38, 0.34, 0.30, 0.22)
 	smoke.position = Vector2(68, -205)
-	smoke.texture = _dot_texture()
+	smoke.texture = ArtUtil.dot_texture()
 	boiler.add_child(smoke)
 	# 从锅炉伸向天花板的蒸汽管，沿着背景横向排开
 	for spec in [
@@ -685,43 +686,6 @@ func _build_gate(parent: Node) -> void:
 		label.add_theme_font_override("font", font)
 	gate.add_child(label)
 
-func _add_light(parent: Node, pos: Vector2, color: Color, energy: float, light_scale: float) -> void:
-	var light := PointLight2D.new()
-	light.position = pos
-	light.color = color
-	light.energy = energy
-	light.texture_scale = light_scale
-	light.texture = _radial_texture()
-	parent.add_child(light)
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
-	return tex
-
-func _dot_texture() -> ImageTexture:
-	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
-	for y in range(4):
-		for x in range(4):
-			var d := Vector2(x - 1.5, y - 1.5).length() / 2.0
-			img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0)))
-	return ImageTexture.create_from_image(img)
-
-func _ring_points(radius: float, steps: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(steps):
-		var a := TAU * float(i) / float(steps)
-		pts.append(Vector2(cos(a) * radius, sin(a) * radius))
-	return pts
-
 # ---------- 触发器 / 调查 ----------
 
 func _build_triggers() -> void:
@@ -730,24 +694,6 @@ func _build_triggers() -> void:
 	add_child(holder)
 	# 层门前只播一次剧情；封印门没开之前玩家走不到这里
 	_add_trigger(holder, "GateTrigger", Rect2(4900, 430, 160, 130), "gate", "floor2_gate")
-
-func _add_trigger(parent: Node, node_name: String, rect: Rect2, key: String, dialogue_id: String) -> void:
-	var area := Area2D.new()
-	area.name = node_name
-	area.collision_layer = 0
-	area.collision_mask = 2
-	area.position = rect.position + rect.size * 0.5
-	var col := CollisionShape2D.new()
-	var shape := RectangleShape2D.new()
-	shape.size = rect.size
-	col.shape = shape
-	area.add_child(col)
-	area.body_entered.connect(func(body: Node2D) -> void:
-		if not body.is_in_group("player"):
-			return
-		_play_once(key, dialogue_id)
-	)
-	parent.add_child(area)
 
 func _build_inspect_points() -> void:
 	var holder := Node2D.new()
@@ -884,40 +830,3 @@ func _enter_floor3() -> void:
 
 func _change_to_floor3() -> void:
 	get_tree().change_scene_to_file(FLOOR3_SCENE)
-
-func _build_hud() -> void:
-	if get_node_or_null("GameHUD") != null:
-		return
-	var hud := GAME_HUD_SCENE.instantiate()
-	hud.name = "GameHUD"
-	add_child(hud)
-
-func _build_fade_in() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "FloorTransitionIn"
-	layer.layer = 4
-	add_child(layer)
-	var rect := ColorRect.new()
-	rect.color = Color(0.018, 0.014, 0.012, 1.0)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(rect)
-	var label := Label.new()
-	label.text = FLOOR2_NAME
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.modulate = Color(0.88, 0.74, 0.56, 0.0)
-	label.add_theme_font_size_override("font_size", 22)
-	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	label.position = Vector2(-180, -20)
-	label.size = Vector2(360, 40)
-	var font := load("res://assets/fonts/NotoSansCJKsc-Regular.otf") as Font
-	if font != null:
-		label.add_theme_font_override("font", font)
-	layer.add_child(label)
-	var tween := create_tween()
-	tween.tween_interval(0.10)
-	tween.tween_property(rect, "color:a", 0.0, 0.55)
-	tween.parallel().tween_property(label, "modulate:a", 0.65, 0.28)
-	tween.tween_property(label, "modulate:a", 0.0, 0.35)
-	tween.tween_callback(layer.queue_free)

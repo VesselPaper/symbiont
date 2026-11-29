@@ -1,4 +1,6 @@
-extends Area2D
+extends "res://components/interactable.gd"
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 第三层入口的旧货梯（M3-03）
 ##
 ## Boss 死后才亮，K 坐它回教学关起点，走真 HE 的回头路。
@@ -11,16 +13,13 @@ const InteractionPrompt := preload("res://components/interaction_prompt.gd")
 var controller: Node
 
 var _dialogue: Node
-var _in_range := false
-var _prompt: Label
 var _glow: Sprite2D
 var _cage: Node2D
 var _time := 0.0
 var _activated := false
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	_connect_player_sensor()
 	_dialogue = DialogueLocator.resolve(self, controller)
 	_build_visual()
 	_build_prompt()
@@ -73,24 +72,11 @@ func _build_visual() -> void:
 	# 井口冷光：没打 Boss 前是暗的，激活后变亮
 	_glow = Sprite2D.new()
 	_glow.name = "Glow"
-	_glow.texture = _radial_texture()
+	_glow.texture = ArtUtil.radial_texture(128)
 	_glow.position = Vector2(0, -36)
 	_glow.scale = Vector2(0.9, 1.3)
 	_glow.modulate = Color(0.38, 0.66, 0.68, 0.06)
 	cage.add_child(_glow)
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 128
-	tex.height = 128
-	return tex
 
 func _build_prompt() -> void:
 	_prompt = InteractionPrompt.create(
@@ -108,7 +94,7 @@ func _process(delta: float) -> void:
 		_glow.modulate.a = 0.035
 	if _prompt == null:
 		return
-	_prompt.visible = _in_range and _activated and not _dialogue_playing()
+	_prompt.visible = _player_near and _activated and not _dialogue_playing()
 	_prompt.text = "K 回起点"
 
 func _boss_is_dead() -> bool:
@@ -118,18 +104,8 @@ func _boss_is_dead() -> bool:
 func _dialogue_playing() -> bool:
 	return DialogueLocator.is_playing(_dialogue)
 
-func _on_body_entered(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_in_range = true
-
-func _on_body_exited(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_in_range = false
-		if _prompt != null:
-			_prompt.visible = false
-
 func _unhandled_input(event: InputEvent) -> void:
-	if not _in_range or not _activated:
+	if not _player_near or not _activated:
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.is_echo():

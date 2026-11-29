@@ -3,7 +3,7 @@ extends Node
 ##
 ## 所有跨模块通信通过这里广播，模块间不直接引用对方节点，避免硬耦合。
 ## 命名规范：<主体>_<过去式/完成式>，如 enemy_killed、sacrifice_done。
-## 新增信号请同步更新 docs/02-系统接口设计文档.md 的信号表。
+## 新增信号请同步更新 doc/系统接口设计文档.md 的信号表。
 
 # ---- 玩家 ----
 signal player_hurt(amount: int, source: Node)

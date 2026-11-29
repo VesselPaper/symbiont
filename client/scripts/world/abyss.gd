@@ -1,4 +1,6 @@
 extends Node2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 终章 · 深渊里的精神鏖战
 ##
 ## 剧情接在"异化结局"之后：你以为游戏结束了，可灵魂没有消散，
@@ -49,7 +51,7 @@ func _build_world() -> void:
 	_heart.position = Vector2(640, 360)
 	add_child(_heart)
 	var glow := PointLight2D.new()
-	glow.texture = _radial_texture()
+	glow.texture = ArtUtil.radial_texture(256)
 	glow.texture_scale = 4.2
 	glow.energy = 1.1
 	glow.color = Color(0.95, 0.42, 0.48)
@@ -240,19 +242,6 @@ func _show_ending(ending_id: String) -> void:
 		get_tree().change_scene_to_file("res://scenes/main/main.tscn")
 	)
 	screen.call("show_ending", ending_id)
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
-	return tex
 
 ## 解剖学心脏：不是"心形图标"。左心室为主块，右边贴着右心室，顶部是左右心房，
 ## 再往上接主动脉弓、肺动脉干与上腔静脉，表面画几条冠状血管。

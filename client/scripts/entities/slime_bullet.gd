@@ -1,4 +1,6 @@
 extends Area2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 粘液弹（关底 Boss 的第二技能）
 ##
 ## 从 Boss 嘴里朝玩家方向抛出，受重力走出抛物线；
@@ -43,7 +45,7 @@ func _build_visual() -> void:
 	])
 	add_child(gloss)
 	var glow := PointLight2D.new()
-	glow.texture = _radial_texture()
+	glow.texture = ArtUtil.radial_texture(64)
 	glow.texture_scale = 0.5
 	glow.energy = 0.7
 	glow.color = Color(0.55, 0.95, 0.35)
@@ -80,16 +82,3 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	body.take_damage(DAMAGE, self)
 	_splash(global_position)
-
-func _radial_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 64
-	tex.height = 64
-	return tex

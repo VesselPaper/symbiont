@@ -1,6 +1,6 @@
 # 数据库工程 database/
 
-本目录对应课程交付物 **7. 数据库脚本文件**，分两层：
+本目录分两层：服务器数据库脚本与游戏内容库脚本。
 
 | 子目录 / 文件 | 数据库 | 用途 | 交付定位 |
 |---|---|---|---|
@@ -21,16 +21,14 @@
 ## 常用命令
 
 ```powershell
-# 重建游戏内容库并导出
-python tools/data/build_game_data.py
-python tools/data/db_export.py
+python tools/data/build_game_data.py    # 按 schema 与 seed 重建游戏内容库 SQLite
+python tools/data/db_export.py          # 将 SQLite 内容导出为 client/data 下的 JSON
 
-# 初始化 MySQL（本地）
-mysql -u root -p < database/schema.sql
-mysql -u root -p < database/seed.sql
+mysql -u root -p < database/schema.sql  # 本地初始化 MySQL 表结构
+mysql -u root -p < database/seed.sql    # 写入服务器初始数据
 ```
 
 ## 约定
 
-- 表结构变更：改 schema.sql + 加 `migrations/` 增量 + 同步 `server/app/models.py` 或 `client/autoload/data_db.gd` + 更新 `docs/03-系统详细设计.md` 的 ER 图。
+- 表结构变更的步骤：修改 `schema.sql`，在 `migrations/` 增加增量脚本，同步 `server/app/models.py` 或 `client/autoload/data_db.gd`，并更新 `doc/系统详细设计.md` 的 ER 图。
 - 所有 SQL 文件保持 UTF-8 编码。

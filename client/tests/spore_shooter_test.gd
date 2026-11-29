@@ -53,4 +53,4 @@ func _run_checks() -> void:
 	# 反向：受击闪红，血量归零后走死亡流程；这里直接打满血
 	_shooter.call("take_damage", 99)
 	_check(_shooter.get("hp") == 0, "孢子射手受击后血量没有归零")
-	_check(_shooter.get("_is_dying") == true, "孢子射手没有进入死亡状态")
+	_check(_shooter.get("is_dying") == true, "孢子射手没有进入死亡状态")

@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://components/interactable.gd"
 ## 蒸汽靴宝箱（M4-06，方案 C 的最小实现）
 ##
 ## 位置放在教学关祭坛右侧长廊，不和祭坛的 K 献祭判定重叠。
@@ -13,9 +13,7 @@ const LID_HINGE := Vector2(-27.0, -24.0)
 const LID_OPEN_ANGLE := -1.35
 const InteractionPrompt := preload("res://components/interaction_prompt.gd")
 
-var _player_near := false
 var _opened := false
-var _prompt: Label
 var _lid: Node2D
 var _glow: Polygon2D
 var _steam: CPUParticles2D
@@ -24,8 +22,7 @@ func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 2
 	z_index = 1
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	_connect_player_sensor()
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(70, 64)
 	var col := CollisionShape2D.new()
@@ -139,17 +136,9 @@ func _build_prompt() -> void:
 		16, Color(0.92, 0.88, 0.68, 0.95), 4, 4
 	)
 
-func _on_body_entered(body: Node2D) -> void:
-	if not body.is_in_group("player"):
-		return
-	_player_near = true
-	_prompt.visible = not _opened
-
-func _on_body_exited(body: Node2D) -> void:
-	if not body.is_in_group("player"):
-		return
-	_player_near = false
-	_prompt.visible = false
+func _on_player_near_changed(near: bool) -> void:
+	if near:
+		_prompt.visible = not _opened
 
 func _unhandled_input(event: InputEvent) -> void:
 	# 反向输入：只认 K 按下沿，抬起/长按 echo/其它键不触发

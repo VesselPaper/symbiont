@@ -1,4 +1,6 @@
 extends Node2D
+
+const ArtUtil = preload("res://components/art_util.gd")
 ## 深渊背景（美术底座，所有层共用）
 ##
 ## 一套东西五层叠加，做出"深、冷、有空气"的纵深感：
@@ -331,7 +333,7 @@ func _build_fog() -> void:
 	for i in range(4):
 		var fog := Polygon2D.new()
 		fog.color = Color(0.16, 0.24, 0.27, 0.05 + i * 0.012)
-		fog.polygon = _ellipse(520.0 + i * 160.0, 120.0 + i * 40.0, 28)
+		fog.polygon = ArtUtil.ellipse_points(520.0 + i * 160.0, 120.0 + i * 40.0, 28)
 		var base := Vector2(world_width * (0.18 + 0.3 * i), world_bottom - 320.0 - i * 180.0)
 		fog.position = base
 		root.add_child(fog)
@@ -340,7 +342,7 @@ func _build_fog() -> void:
 	for i in range(2):
 		var mist := Polygon2D.new()
 		mist.color = Color(0.18, 0.28, 0.30, 0.06)
-		mist.polygon = _ellipse(620.0, 70.0, 24)
+		mist.polygon = ArtUtil.ellipse_points(620.0, 70.0, 24)
 		mist.position = Vector2(world_width * (0.25 + 0.4 * i), world_bottom - 60.0)
 		root.add_child(mist)
 
@@ -360,7 +362,7 @@ func _build_spores() -> void:
 	_spores.scale_amount_min = 0.5
 	_spores.scale_amount_max = 1.8
 	_spores.color = spore_color
-	_spores.texture = _dot_texture()
+	_spores.texture = ArtUtil.dot_texture()
 	# 加色混合：尘点叠在暗背景上会微微发光，比普通半透明更"空气"
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -382,20 +384,3 @@ func _build_vignette() -> void:
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 # ---------- 小工具 ----------
-
-func _ellipse(rx: float, ry: float, segments: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(segments):
-		var a := TAU * float(i) / float(segments)
-		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
-	return pts
-
-func _dot_texture() -> ImageTexture:
-	# 4x4 的软圆点，代码生成，避免为粒子单独存一张图
-	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
-	for y in range(4):
-		for x in range(4):
-			var d := Vector2(x - 1.5, y - 1.5).length() / 2.0
-			var a := clampf(1.0 - d, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(img)

@@ -16,7 +16,7 @@ from docx.shared import Cm, Pt
 
 ROOT = Path(__file__).resolve().parents[2]   # tools/report/ → 仓库根
 SHOTS = ROOT / "client" / "shots" / "doc"
-OUT = ROOT / "doc" / "共生之缚-场景文档.docx"
+OUT = ROOT / "doc" / "doc" / "共生之缚-场景文档.docx"
 
 SONG = "宋体"
 HEI = "黑体"
