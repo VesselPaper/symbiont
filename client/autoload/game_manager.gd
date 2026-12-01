@@ -18,6 +18,10 @@ var has_weapon: bool = false          # 跨层/复活保留铁剑；不能只存
 var has_steam_boots: bool = false     # 蒸汽靴（二段跳）；宝箱开启后跨层/复活保留
 var faction: String = ""              # "" / "heretic" / "engineer"（第二层抉择）
 var flags: Dictionary = {}            # 通用剧情旗标（flag_<名称> = true）
+## 章节选择重进某层时为 true：不写主存档，避免覆盖原进度
+var replay_mode: bool = false
+## 每层入口快照（章节选择用）：floor_id -> {"progress": {...}, "player": {...}}
+var floor_checkpoints: Dictionary = {}
 
 # ---- 节奏埋点（组长需要知道每层实际玩多久，才能在"20 分钟"上做校准）----
 ## 上一次进入某层的时间戳（毫秒）；换层时把上一层用时写进日志。
@@ -41,6 +45,7 @@ func mark_floor_start(floor_id: String) -> void:
 			print("[pacing] %s 用时 %.1f 秒（%.1f 分钟）" % [_pacing_floor, seconds, seconds / 60.0])
 	_pacing_floor = floor_id
 	_pacing_mark_ms = now
+	_record_floor_checkpoint(floor_id)
 
 ## 当前所在层的已用秒数（HUD / 结算可用）
 func current_floor_seconds() -> float:
@@ -57,7 +62,7 @@ func _process(delta: float) -> void:
 ## 自动存档：只在关卡里、玩家已存在时写本地 + 推云端
 ## 无头回归会设 SYMBIONT_NO_AUTOSAVE=1 关掉，避免测试互相覆盖存档
 func autosave() -> void:
-	if state != GameState.PLAYING:
+	if state != GameState.PLAYING or replay_mode:
 		return
 	if get_tree().get_first_node_in_group("player") == null:
 		return
@@ -107,6 +112,8 @@ func start_new_game() -> void:
 	has_steam_boots = false
 	faction = ""
 	flags.clear()
+	floor_checkpoints.clear()
+	replay_mode = false
 	_change_state(GameState.PLAYING)
 
 func record_sacrifice(sacrifice_id: String = "generic") -> void:
@@ -127,8 +134,17 @@ func _change_state(next: GameState) -> void:
 	state = next
 	EventBus.log_event("game_state", {"state": GameState.keys()[state]})
 
-# ---- 序列化（SaveSystem 调用） ----
-func to_dict() -> Dictionary:
+func _floor_key(floor_id: String) -> String:
+	match floor_id:
+		"floor1", "floor_1":
+			return "floor_1"
+		"floor2", "floor_2":
+			return "floor_2"
+		"floor3", "floor_3":
+			return "floor_3"
+	return floor_id
+
+func _progress_dict() -> Dictionary:
 	return {
 		"sacrifice_count": sacrifice_count,
 		"monster_limb_count": monster_limb_count,
@@ -136,8 +152,57 @@ func to_dict() -> Dictionary:
 		"has_weapon": has_weapon,
 		"has_steam_boots": has_steam_boots,
 		"faction": faction,
-		"flags": flags,
+		"flags": flags.duplicate(true),
 	}
+
+## 进入新一层时调用：记下这一层的入口快照（进度 + 玩家位置），供章节选择回跳。
+func _record_floor_checkpoint(floor_id: String) -> void:
+	var key := _floor_key(floor_id)
+	if not ["floor_1", "floor_2", "floor_3"].has(key):
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var player_data: Dictionary = {}
+	if player != null:
+		player_data = {
+			"position": [player.global_position.x, player.global_position.y],
+			"hp": int(player.get("hp")),
+			"has_weapon": bool(player.get("has_weapon")),
+			"has_steam_boots": bool(player.get("has_steam_boots")),
+		}
+	var snapshot := _progress_dict()
+	snapshot["current_floor"] = key
+	floor_checkpoints[key] = {"progress": snapshot, "player": player_data}
+
+## 章节选择用：把某一层的快照恢复进当前 GameManager，并返回该层的玩家数据。
+## 返回空字典表示这一层没有快照（旧存档），调用方按层入口重新开始。
+func restore_floor_checkpoint(floor_id: String) -> Dictionary:
+	var key := _floor_key(floor_id)
+	var raw = floor_checkpoints.get(key, {})
+	if not (raw is Dictionary):
+		return {}
+	var checkpoint: Dictionary = raw
+	var progress = checkpoint.get("progress", {})
+	if progress is Dictionary and not progress.is_empty():
+		var data: Dictionary = progress
+		sacrifice_count = int(data.get("sacrifice_count", sacrifice_count))
+		monster_limb_count = int(data.get("monster_limb_count", monster_limb_count))
+		has_weapon = bool(data.get("has_weapon", has_weapon))
+		has_steam_boots = bool(data.get("has_steam_boots", has_steam_boots))
+		faction = str(data.get("faction", faction))
+		var saved_flags = data.get("flags", {})
+		if saved_flags is Dictionary:
+			flags = saved_flags.duplicate(true)
+	current_floor = key
+	var player_data = checkpoint.get("player", {})
+	if player_data is Dictionary:
+		return player_data.duplicate(true)
+	return {}
+
+# ---- 序列化（SaveSystem 调用） ----
+func to_dict() -> Dictionary:
+	var data := _progress_dict()
+	data["floor_checkpoints"] = floor_checkpoints.duplicate(true)
+	return data
 
 func from_dict(data: Dictionary) -> void:
 	sacrifice_count = int(data.get("sacrifice_count", 0))
@@ -147,3 +212,8 @@ func from_dict(data: Dictionary) -> void:
 	has_steam_boots = bool(data.get("has_steam_boots", false))
 	faction = str(data.get("faction", ""))
 	flags = data.get("flags", {})
+	var saved_checkpoints = data.get("floor_checkpoints", {})
+	if saved_checkpoints is Dictionary:
+		floor_checkpoints = saved_checkpoints.duplicate(true)
+	else:
+		floor_checkpoints = {}

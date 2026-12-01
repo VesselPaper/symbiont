@@ -12,10 +12,20 @@ const FLOOR1 := "res://scenes/world/floor1.tscn"
 const FLOOR2 := "res://scenes/world/floor2.tscn"
 const FLOOR3 := "res://scenes/world/floor3.tscn"
 
+const CHAPTER_OPTIONS := [
+	{"id": "floor_1", "label": "第一层"},
+	{"id": "floor_2", "label": "第二层"},
+	{"id": "floor_3", "label": "第三层"},
+]
+
 var _leaving := false
 var _start_button: Button
 var _continue_button: Button
+var _chapter_button: Button
 var _quit_button: Button
+var _chapter_panel: Control
+var _chapter_back: Button
+var _chapter_buttons: Dictionary = {}
 var _title: Label
 var _subtitle: Label
 var _ui: CanvasLayer
@@ -162,6 +172,11 @@ func _build_ui() -> void:
 		SaveSystem.pull_remote(0, false)
 	vbox.add_child(_continue_button)
 
+	_chapter_button = _make_button("章节选择", "ChapterButton", false)
+	_chapter_button.tooltip_text = "进入过某层后可从章节选项重进该层"
+	_chapter_button.pressed.connect(_on_chapter_pressed)
+	vbox.add_child(_chapter_button)
+
 	_quit_button = _make_button("退出", "QuitButton", false)
 	_quit_button.pressed.connect(_on_quit_pressed)
 	vbox.add_child(_quit_button)
@@ -190,6 +205,8 @@ func _build_ui() -> void:
 		hint.add_theme_font_override("font", font)
 	_ui.add_child(hint)
 
+	_build_chapter_panel(font)
+	_refresh_chapter_ui()
 	_start_button.grab_focus()
 
 func _make_button(text: String, node_name: String, primary: bool) -> Button:
@@ -218,6 +235,57 @@ func _make_button(text: String, node_name: String, primary: bool) -> Button:
 	button.pressed.connect(func() -> void: GameManager.play_sfx("ui", -2.0))
 	return button
 
+func _build_chapter_panel(font: Font) -> void:
+	_chapter_panel = Control.new()
+	_chapter_panel.name = "ChapterPanel"
+	_chapter_panel.visible = false
+	_chapter_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_chapter_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.add_child(_chapter_panel)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.010, 0.014, 0.014, 0.86)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_chapter_panel.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_chapter_panel.add_child(center)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	center.add_child(box)
+
+	var title := Label.new()
+	title.text = "章节选择"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", Color(0.86, 0.84, 0.70, 1.0))
+	if font != null:
+		title.add_theme_font_override("font", font)
+	box.add_child(title)
+
+	var tip := Label.new()
+	tip.text = "进入过某层后解锁该层"
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_font_size_override("font_size", 13)
+	tip.add_theme_color_override("font_color", Color(0.50, 0.62, 0.57, 0.85))
+	if font != null:
+		tip.add_theme_font_override("font", font)
+	box.add_child(tip)
+
+	for option in CHAPTER_OPTIONS:
+		var floor_id := str(option["id"])
+		var button := _make_button(str(option["label"]), "Chapter_" + floor_id, false)
+		button.pressed.connect(_on_chapter_selected.bind(floor_id))
+		box.add_child(button)
+		_chapter_buttons[floor_id] = button
+
+	_chapter_back = _make_button("返回", "ChapterBack", false)
+	_chapter_back.pressed.connect(_close_chapter_panel)
+	box.add_child(_chapter_back)
+
 func _button_style(bg: Color, border: Color, width: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg
@@ -232,6 +300,7 @@ func _button_style(bg: Color, border: Color, width: int) -> StyleBoxFlat:
 
 func _on_remote_save_ready(_slot: int, _data: Dictionary) -> void:
 	_continue_button.visible = _latest_save_slot() >= 0
+	_refresh_chapter_ui()
 
 func _latest_save_slot() -> int:
 	# M5-06：单存档模式下只有一个槽，别再去扫 2/3 号（那里可能是上次开多存档留下的旧档）
@@ -272,6 +341,87 @@ func _scene_for_progress() -> String:
 			return TEST_ARENA
 	return TEST_ARENA
 
+func _scene_for_floor(floor_id: String) -> String:
+	match floor_id:
+		"floor_1":
+			return FLOOR1
+		"floor_2":
+			return FLOOR2
+		"floor_3":
+			return FLOOR3
+	return TEST_ARENA
+
+func _unlocked_chapters() -> Array:
+	var unlocked: Array = []
+	var slot := _latest_save_slot()
+	if slot < 0:
+		return unlocked
+	var progress := SaveSystem.peek_progress(slot)
+	var checkpoints = progress.get("floor_checkpoints", {})
+	if checkpoints is Dictionary:
+		for option in CHAPTER_OPTIONS:
+			var floor_id := str(option["id"])
+			if checkpoints.has(floor_id):
+				unlocked.append(floor_id)
+	var flags: Dictionary = progress.get("flags", {})
+	if bool(flags.get("floor1_unlocked", false)) and not unlocked.has("floor_1"):
+		unlocked.append("floor_1")
+	if bool(flags.get("floor2_unlocked", false)) and not unlocked.has("floor_2"):
+		unlocked.append("floor_2")
+	if bool(flags.get("floor3_unlocked", false)) and not unlocked.has("floor_3"):
+		unlocked.append("floor_3")
+	return unlocked
+
+func _refresh_chapter_ui() -> void:
+	if _chapter_button == null:
+		return
+	var unlocked := _unlocked_chapters()
+	_chapter_button.disabled = unlocked.is_empty()
+	for floor_id in _chapter_buttons:
+		var button := _chapter_buttons[floor_id] as Button
+		var opened := unlocked.has(floor_id)
+		button.disabled = not opened
+		button.modulate = Color(1, 1, 1, 1) if opened else Color(0.62, 0.62, 0.62, 0.55)
+
+func _on_chapter_pressed() -> void:
+	if _leaving:
+		return
+	_refresh_chapter_ui()
+	_chapter_panel.visible = true
+	var focus_target: Button = _chapter_back
+	for floor_id in _chapter_buttons:
+		var button := _chapter_buttons[floor_id] as Button
+		if not button.disabled:
+			focus_target = button
+			break
+	if focus_target != null:
+		focus_target.grab_focus()
+
+func _close_chapter_panel() -> void:
+	if _chapter_panel != null:
+		_chapter_panel.visible = false
+	if _chapter_button != null:
+		_chapter_button.grab_focus()
+
+func _on_chapter_selected(floor_id: String) -> void:
+	if _leaving or not _unlocked_chapters().has(floor_id):
+		return
+	var slot := _latest_save_slot()
+	if slot < 0:
+		return
+	GameManager.active_slot = slot
+	SaveSystem.load(slot)
+	var player_data := GameManager.restore_floor_checkpoint(floor_id)
+	SaveSystem.pending_player = player_data
+	GameManager.replay_mode = true
+	GameManager.state = GameManager.GameState.PLAYING
+	_enter_scene(_scene_for_floor(floor_id))
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _chapter_panel != null and _chapter_panel.visible and event.is_action_pressed("ui_cancel"):
+		_close_chapter_panel()
+		get_viewport().set_input_as_handled()
+
 func _on_quit_pressed() -> void:
 	get_tree().quit()
 
@@ -280,6 +430,10 @@ func _enter_scene(path: String) -> void:
 	_start_button.disabled = true
 	_continue_button.disabled = true
 	_quit_button.disabled = true
+	if _chapter_button != null:
+		_chapter_button.disabled = true
+	if _chapter_panel != null:
+		_chapter_panel.visible = false
 	var layer := CanvasLayer.new()
 	layer.name = "MenuTransition"
 	layer.layer = 4

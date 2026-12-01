@@ -125,6 +125,12 @@ func slot_summary(slot: int) -> String:
 		stamp = stamp.substr(0, 16)
 	return "%s  %s" % [slot_name(slot), stamp]
 
+## 主菜单章节选择用：只读游戏进度，不读档、不改 GameManager。
+func peek_progress(slot: int) -> Dictionary:
+	var data := _peek(slot)
+	var progress: Variant = data.get("game_progress", {})
+	return progress if progress is Dictionary else {}
+
 ## 原子写：先写 .tmp，落盘成功再改名成正式档；旧档先转成 .bak。
 ## 直接覆盖写在断电/关页面时会留下半个 JSON，读档就废了。
 func _write_atomic(path: String, text: String) -> bool:
@@ -165,6 +171,9 @@ func _read_slot(slot: int) -> Dictionary:
 func save(slot: int, display_name: String = "") -> void:
 	if slot < 0 or slot >= MAX_SLOTS:
 		EventBus.save_failed.emit(slot, "invalid_slot")
+		return
+	if GameManager.replay_mode:
+		save_completed.emit(slot)
 		return
 	var data := _collect()
 	data["version"] = SAVE_VERSION
@@ -210,6 +219,7 @@ func load(slot: int) -> void:
 	if parsed.is_empty():
 		EventBus.save_failed.emit(slot, "corrupted")
 		return
+	GameManager.replay_mode = false
 	_restore(parsed)
 	load_completed.emit(slot)
 	EventBus.save_loaded.emit(slot)
