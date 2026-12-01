@@ -31,6 +31,10 @@ const AIR_JUMP_VELOCITY := -640.0 # 二段跳略低于一段，避免拿靴后�
 const COYOTE_TIME := 0.1        # 离开平台边缘后仍可起跳的宽容时间
 const JUMP_BUFFER_TIME := 0.15  # 落地前提前按跳的输入缓冲
 
+# ---- 梯子 ----
+const LADDER_CLIMB_SPEED := 130.0
+const LADDER_SIDE_SPEED := 90.0
+
 # ---- 攻击 ----
 const ATTACK_DAMAGE := 1
 const ATTACK_COOLDOWN := 0.25
@@ -122,6 +126,8 @@ var _attack_dir := 1                        # 攻击锁定朝向：出手那一�
 var _is_dead := false
 var _coyote_timer := 0.0
 var _jump_buffer_timer := 0.0
+var _ladder: Node2D = null
+var _jump_boost := 1.0
 var _pogo_active := false
 var _pogo_end_lag_timer := 0.0  # 下砍后摇计时
 var _pogo_requested := false    # 下砍请求：按下 J 后从按下点下落超过阈值才真正触发（防贴地触发）
@@ -308,6 +314,12 @@ func _physics_process(delta: float) -> void:
 		_update_hitbox_pose()
 		_update_visual_anim(delta)
 		return
+	if _ladder != null:
+		_handle_ladder(delta)
+		_update_attack_state(delta)
+		_update_hitbox_pose()
+		_update_visual_anim(delta)
+		return
 	_handle_jump()
 	_try_start_attack()
 	_apply_horizontal_movement(delta)
@@ -320,6 +332,7 @@ func _physics_process(delta: float) -> void:
 
 func _on_dialogue_started(_dialogue_id: String) -> void:
 	_input_locked = true
+	exit_ladder(false)
 
 func _on_dialogue_finished(_dialogue_id: String) -> void:
 	_input_locked = false
@@ -1056,12 +1069,64 @@ func _handle_jump() -> void:
 			return
 	# coyote 与 buffer 同时满足才起跳，两者都是给操作留的宽容窗口
 	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
-		velocity.y = JUMP_VELOCITY
+		velocity.y = JUMP_VELOCITY * _jump_boost
+		_jump_boost = 1.0
 		_jump_buffer_timer = 0.0
 		_coyote_timer = 0.0
 		_air_jumps_left = 1 if has_steam_boots else 0
 		GameManager.play_sfx("jump", -3.0)
 	# 固定跳高：起跳速度与重力恒定，无论按多久，跳跃高度一致（见决策日志 D-008）
+
+func _handle_ladder(_delta: float) -> void:
+	if Input.is_action_just_pressed("jump"):
+		_jump_off_ladder()
+		return
+	var vertical := Input.get_axis("move_up", "move_down")
+	var horizontal := Input.get_axis("move_left", "move_right")
+	var climb := LADDER_CLIMB_SPEED
+	if _ladder != null:
+		var raw: Variant = _ladder.get("climb_speed")
+		if raw != null:
+			climb = float(raw)
+	velocity = Vector2(horizontal * LADDER_SIDE_SPEED, vertical * climb)
+	move_and_slide()
+	_update_facing()
+
+func enter_ladder(ladder: Node2D) -> void:
+	if _is_dead or _ladder != null:
+		return
+	_ladder = ladder
+	_jump_boost = 1.0
+	velocity = Vector2.ZERO
+	_pogo_active = false
+	_pogo_requested = false
+	_end_attack()
+
+func exit_ladder(snap_to_top: bool = false) -> void:
+	if _ladder == null:
+		return
+	var ladder := _ladder
+	_ladder = null
+	if snap_to_top and is_instance_valid(ladder) and ladder.has_method("get_exit_position"):
+		global_position = ladder.call("get_exit_position")
+	velocity = Vector2.ZERO
+	_coyote_timer = COYOTE_TIME
+	_jump_buffer_timer = 0.0
+
+func _jump_off_ladder() -> void:
+	_ladder = null
+	velocity.y = JUMP_VELOCITY * _jump_boost
+	_jump_boost = 1.0
+	_coyote_timer = 0.0
+	_jump_buffer_timer = 0.0
+	_air_jumps_left = 1 if has_steam_boots else 0
+	GameManager.play_sfx("jump", -3.0)
+
+func set_jump_boost(multiplier: float) -> void:
+	_jump_boost = maxf(multiplier, 1.0)
+
+func clear_jump_boost() -> void:
+	_jump_boost = 1.0
 
 ## 二段跳：有靴子且这次离地还没用过才生效；返回是否真的起跳，便于无头回归
 func try_air_jump() -> bool:
@@ -1531,6 +1596,8 @@ func _die() -> void:
 	# 死亡时眼睛要灭（组长要求），空盔里不该还亮着两粒
 	if _eyes != null:
 		_eyes.visible = false
+	_ladder = null
+	_jump_boost = 1.0
 	velocity = Vector2(0, -140.0)
 	_pogo_active = false
 	_pogo_requested = false
@@ -1548,6 +1615,8 @@ func _respawn() -> void:
 	velocity = Vector2.ZERO
 	hp = MAX_HP
 	_is_dead = false
+	_ladder = null
+	_jump_boost = 1.0
 	GameManager.play_sfx("heal", -3.0)
 	_attack_cooldown_timer = 0.0
 	_attack_active_timer = 0.0

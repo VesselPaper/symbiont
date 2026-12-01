@@ -1,0 +1,45 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/entities/spring.gd" id="1_spring"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_solid"]
+size = Vector2(44, 8)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_sensor"]
+size = Vector2(44, 10)
+
+[node name="Spring" type="StaticBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_spring")
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Base" type="Polygon2D" parent="Visual"]
+color = Color(0.24, 0.27, 0.31, 1)
+polygon = PackedVector2Array(-22, 0, 22, 0, 22, -8, -22, -8)
+
+[node name="Coil" type="Line2D" parent="Visual"]
+width = 4.0
+default_color = Color(0.62, 0.48, 0.26, 1)
+points = PackedVector2Array(-12, -8, 12, -11, -12, -14, 12, -17, -12, -20, 12, -23, 0, -24)
+
+[node name="Pad" type="Polygon2D" parent="Visual"]
+color = Color(0.72, 0.58, 0.34, 1)
+polygon = PackedVector2Array(-22, -16, 22, -16, 22, -24, -22, -24)
+
+[node name="PadTop" type="Polygon2D" parent="Visual"]
+color = Color(0.86, 0.72, 0.44, 1)
+polygon = PackedVector2Array(-22, -22, 22, -22, 22, -24, -22, -24)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -20)
+shape = SubResource("RectangleShape2D_solid")
+
+[node name="Sensor" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Sensor"]
+position = Vector2(0, -27)
+shape = SubResource("RectangleShape2D_sensor")

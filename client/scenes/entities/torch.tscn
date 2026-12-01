@@ -1,0 +1,41 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/entities/torch.gd" id="1_torch"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_flame"]
+radius = 22.0
+
+[node name="Torch" type="Area2D"]
+collision_layer = 0
+collision_mask = 7
+script = ExtResource("1_torch")
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Pole" type="Polygon2D" parent="Visual"]
+color = Color(0.30, 0.22, 0.14, 1)
+polygon = PackedVector2Array(-3, 0, 3, 0, 3, -38, -3, -38)
+
+[node name="Brazier" type="Polygon2D" parent="Visual"]
+color = Color(0.24, 0.22, 0.20, 1)
+polygon = PackedVector2Array(-12, -38, 12, -38, 8, -46, -8, -46)
+
+[node name="BrazierRim" type="Line2D" parent="Visual"]
+width = 2.0
+default_color = Color(0.55, 0.42, 0.24, 1)
+points = PackedVector2Array(-12, -39, 12, -39)
+
+[node name="Flame" type="Node2D" parent="Visual"]
+position = Vector2(0, -46)
+
+[node name="Outer" type="Polygon2D" parent="Visual/Flame"]
+color = Color(0.95, 0.44, 0.12, 0.9)
+polygon = PackedVector2Array(-10, 0, -3, -24, 0, -34, 4, -23, 10, 0)
+
+[node name="Inner" type="Polygon2D" parent="Visual/Flame"]
+color = Color(1.0, 0.82, 0.32, 0.95)
+polygon = PackedVector2Array(-5, 0, -1, -16, 1, -22, 3, -15, 5, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -50)
+shape = SubResource("CircleShape2D_flame")

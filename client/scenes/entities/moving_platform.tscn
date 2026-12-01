@@ -1,0 +1,20 @@
+[gd_scene load_steps=3 format=3 uid="uid://0dyr7oj5556g"]
+
+[ext_resource type="Script" uid="uid://cn7t2cnnon28h" path="res://scripts/entities/moving_platform.gd" id="1_mp"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_mp"]
+size = Vector2(123, 24)
+
+[node name="MovingPlatform" type="AnimatableBody2D"]
+collision_mask = 0
+script = ExtResource("1_mp")
+
+[node name="Visual" type="Polygon2D" parent="."]
+position = Vector2(-1, 0)
+scale = Vector2(0.984375, 1)
+color = Color(0.32, 0.42, 0.5, 1)
+polygon = PackedVector2Array(-64, -12, 60.952385, -12, 60.952385, 0, 60.952385, 12, -64, 12)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(-2.5, 0)
+shape = SubResource("RectangleShape2D_mp")
