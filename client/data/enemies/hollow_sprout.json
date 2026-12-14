@@ -1,0 +1,13 @@
+{
+  "id": "hollow_sprout",
+  "name": "苔心黏菌",
+  "hp": 1,
+  "speed": 28.0,
+  "behavior": "hop",
+  "attack_damage": 1,
+  "drops": {
+    "coins": 3,
+    "limbs": 1
+  },
+  "desc": "在湿苔上弹跳。它的残肢能唤醒石眼。"
+}

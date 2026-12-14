@@ -1,0 +1,12 @@
+{
+  "id": "hollow_leap",
+  "name": "跃足",
+  "type": "body_part",
+  "desc": "从地面按 Shift 跃上高台，落地可再次起跳。",
+  "icon": "altar",
+  "stats": {},
+  "obtain": "sacrifice",
+  "flags": {
+    "movement": "leap"
+  }
+}

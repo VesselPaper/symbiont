@@ -1,7 +1,7 @@
 [gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
-[ext_resource type="PackedScene" path="res://scenes/player/knight_body.tscn" id="2_knight"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_body.tscn" id="2_body"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(14, 26)
@@ -35,7 +35,7 @@ script = ExtResource("1_player")
 scale = Vector2(0.42, 0.085)
 texture = SubResource("GradientTexture2D_shadow")
 
-[node name="Body" parent="." instance=ExtResource("2_knight")]
+[node name="Body" parent="." instance=ExtResource("2_body")]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_body")

@@ -10,6 +10,7 @@ extends Node
 ## 素材许可见 assets/audio/README.md。
 
 const BGM_DIR := "res://assets/audio/"
+const Atlas = preload("res://scripts/expedition/atlas.gd")
 const BGM_TRACKS := {
 	"menu": "bgm_menu.wav",
 	"tutorial": "bgm_tutorial.wav",
@@ -323,24 +324,7 @@ func _track_for_context() -> String:
 		return "menu"
 	if _combat:
 		return "combat"
-	var scene_path := ""
-	var scene := get_tree().current_scene
-	if scene != null:
-		scene_path = scene.scene_file_path
-	if scene_path.contains("test_arena"):
-		return "tutorial"
-	if scene_path.contains("floor2"):
-		return "floor2"
-	if scene_path.contains("floor3"):
-		return "floor3"
-	if scene_path.contains("floor1"):
-		return "floor1"
-	# --script 无头测试里 current_scene 可能为空，退回当前楼层
-	if GameManager.current_floor == "floor_3":
-		return "floor3"
-	if GameManager.current_floor == "floor_2":
-		return "floor2"
-	return "floor1"
+	return Atlas.REGIONS[Atlas.zone(GameManager.journal.room)].music
 
 func _amb_for_context() -> String:
 	var track := _track_for_context()
@@ -504,8 +488,7 @@ func _on_boss_encounter_started(_boss_id: String) -> void:
 func _on_boss_defeated(_boss_id: String) -> void:
 	_combat = false
 	play_sfx("boss_down", 2.0)
-	# 下一轮 _process 会切回第三层环境曲；这里不硬切，让死亡长音先落地
-	_play_bgm("floor3")
+	_play_bgm(_track_for_context())
 
 func _on_dialogue_started(id: String) -> void:
 	_audit("dialogue_started")
@@ -524,15 +507,10 @@ func _on_dialogue_finished(_id: String) -> void:
 		_fade_bgm(_bgm_db, 0.35)
 
 func _on_floor_changed(floor_id: String) -> void:
-	# 离开第三层还没打死 Boss 时，战斗曲必须收掉；否则下一层会一直放战斗音乐
-	if _combat and floor_id != "floor3":
-		_combat = false
+	# 切房后，由新房间的首领触发战斗音乐。
+	_combat = false
 	play_sfx("transition", 0.0)
-	# 这里原来还叠了一条 7 秒的 music_transition。进第一层/第二层时它比底噪高
-	# 10dB 左右，听着就是“这一层的开场音乐”，7 秒放完就没了，之后只剩很轻的
-	# 底乐——组长连着几次说“放一会儿就没了”说的就是这条。开场的过场声只留
-	# 那声 by-SFX，曲子的切换交给 _process 的换曲逻辑，底乐从头到尾不断。
-	_audit("floor_changed %s（不铺一次性过场音乐）" % floor_id)
+	_audit("room_changed %s" % floor_id)
 
 func _on_ending_reached(ending_id: String) -> void:
 	play_sfx("true_he" if ending_id == "true_he" else "ending", 2.0)

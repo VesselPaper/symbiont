@@ -14,5 +14,33 @@
   "gatekeeper_boss": {
     "name": "守门 Boss",
     "behavior": "boss"
+  },
+  "hollow_sprout": {
+    "name": "苔心黏菌",
+    "behavior": "hop"
+  },
+  "hollow_moth": {
+    "name": "纸翅蛾",
+    "behavior": "dive"
+  },
+  "hollow_skeleton": {
+    "name": "白骨矿工",
+    "behavior": "lunge"
+  },
+  "hollow_crab": {
+    "name": "晶甲虫",
+    "behavior": "brace"
+  },
+  "hollow_spitter": {
+    "name": "锈孢伞",
+    "behavior": "ranged"
+  },
+  "hollow_ram": {
+    "name": "撞角 · 白壳",
+    "behavior": "boss"
+  },
+  "hollow_warden": {
+    "name": "鸣钟守卫",
+    "behavior": "boss"
   }
 }

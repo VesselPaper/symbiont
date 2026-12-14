@@ -6,7 +6,7 @@ extends SceneTree
 ## 喂的是真实按键（Input.action_press），不直接调 _start_side_slash，
 ## 这样连招窗口、最短间隔、段落切换的判定都在同一条路径上被测到。
 
-const SCENE := "res://scenes/world/test_arena.tscn"
+const SCENE := "res://scenes/world/hollows.tscn"
 const TOL := 0.05
 
 var _level: Node2D

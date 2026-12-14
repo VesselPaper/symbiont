@@ -1,0 +1,12 @@
+{
+  "id": "hollow_dash",
+  "name": "蒸汽靴",
+  "type": "upgrade",
+  "desc": "在地上或空中按 Shift 向前冲刺。落地充能。",
+  "icon": "part",
+  "stats": {},
+  "obtain": "engineer",
+  "flags": {
+    "movement": "dash"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "hollow_changed",
+  "npc_id": "hollow_engineer",
+  "title": "另一双腿",
+  "lines": [
+    {
+      "speaker": "机械师 · 夏弥",
+      "text": "你把膝盖也送给井底那东西了？算了，坐下，我给你把外面的布扎紧些。"
+    },
+    {
+      "speaker": "机械师 · 夏弥",
+      "text": "靴子穿不上了，照样能帮我们。站在地上按 Shift 跃到高处。矿车也通了，下次记得坐车回来。"
+    }
+  ],
+  "next_id": "",
+  "branch": ""
+}

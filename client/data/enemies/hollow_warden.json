@@ -1,0 +1,13 @@
+{
+  "id": "hollow_warden",
+  "name": "鸣钟守卫",
+  "hp": 28,
+  "speed": 76.0,
+  "behavior": "boss",
+  "attack_damage": 1,
+  "drops": {
+    "coins": 35,
+    "ore": 2
+  },
+  "desc": "曾为村庄报时的升井机。第三声钟响让地面震动，炉心变红后会接第二轮。"
+}

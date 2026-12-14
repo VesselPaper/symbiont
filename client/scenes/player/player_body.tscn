@@ -1,0 +1,43 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://components/frame_anim.gd" id="1_anim"]
+
+[sub_resource type="Gradient" id="Gradient_eye"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0.5, 0.55, 1, 0.85, 0.35, 0.4, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_eye"]
+gradient = SubResource("Gradient_eye")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[node name="PlayerBody" type="Node2D"]
+script = ExtResource("1_anim")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+texture_filter = 4
+position = Vector2(-12.17, -27.92)
+scale = Vector2(0.21538, 0.21538)
+centered = false
+
+[node name="SlashArc" type="Line2D" parent="."]
+position = Vector2(8, -4)
+width = 8.0
+default_color = Color(0.94, 1, 1, 0.95)
+visible = false
+
+[node name="SlashDown" type="Line2D" parent="."]
+position = Vector2(5, 8)
+width = 4.0
+default_color = Color(0.94, 1, 1, 0.95)
+visible = false
+
+[node name="EyeGlow" type="PointLight2D" parent="."]
+position = Vector2(-0.97, -3.8)
+color = Color(0.42, 0.46, 1, 1)
+energy = 0.5
+texture_scale = 0.3
+texture = SubResource("GradientTexture2D_eye")

@@ -7,7 +7,6 @@ const PLAYER_SCENE := "res://scenes/player/player.tscn"
 var _player: CharacterBody2D
 var _frames := 0
 var _started := false
-var _shot_checked := false
 var _failed := false
 
 func _process(_delta: float) -> bool:
@@ -59,20 +58,18 @@ func _process(_delta: float) -> bool:
 		if ring == null:
 			push_error("[slash] FAIL 缺少命中扩散环")
 			_failed = true
-		# 不依赖帧数：把动作放到挥砍中段，直接刷新一次视觉，检查弧线确实亮起
-		_player.set("_attack_anim_timer", 0.25)
-		_player.set("_attack_anim_kind", 0)
+		var sprite := _player.get_node("Body/Sprite") as AnimatedSprite2D
+		_player.call("_start_side_slash", 0)
+		_player.set("_attack_anim_timer", anim_time - 0.07)
 		_player.call("_update_visual_anim", 0.0)
-		_started = true
-		return false
-	if not _shot_checked:
-		_shot_checked = true
-		var slash: Line2D = _player.get_node("Body/SlashArc")
-		print("[slash] 挥砍中 visible=%s alpha=%.2f pos=%s" % [
-			str(slash.visible), slash.modulate.a, str(slash.position)])
-		if not slash.visible or slash.modulate.a < 0.4:
-			push_error("[slash] FAIL 挥砍时白色弧线没有显示")
+		if sprite.animation != "attack_side" or sprite.frame != 3 or not slash.visible:
+			push_error("[slash] FAIL 挥砍时未显示场景刀光")
 			_failed = true
+		for name in ["attack_side", "attack_rise", "attack_thrust", "attack_down", "attack_air"]:
+			var strike_frame := 2 if name == "attack_air" else 3
+			if sprite.sprite_frames.get_frame_texture(name, strike_frame) == sprite.sprite_frames.get_frame_texture("idle", 0):
+				push_error("[slash] FAIL %s 出手帧错误地复用了站姿" % name)
+				_failed = true
 		print("[slash] %s" % ("PASS" if not _failed else "FAIL"))
 		quit(0 if not _failed else 1)
 		return true

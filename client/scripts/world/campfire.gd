@@ -36,9 +36,19 @@ var _flare := 0.0
 var _fire_life := 1.0
 var _dying := false
 var _rested := false
+## 旅程里的篝火由房间统一分配互动键，这里只负责持续燃烧的画面。
+var scenery_only := false
 
 func _ready() -> void:
 	collision_layer = 0
+	if scenery_only:
+		collision_mask = 0
+		monitoring = false
+		set_process_unhandled_input(false)
+		_build_fire()
+		_build_embers()
+		_build_light()
+		return
 	collision_mask = 2
 	z_index = 1
 	_connect_player_sensor()

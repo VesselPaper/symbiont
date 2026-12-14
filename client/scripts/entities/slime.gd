@@ -413,7 +413,6 @@ func _finish_death() -> void:
 ## 尸体先落在地上，再把肢体放在旁边；两个模型错开，玩家一眼能分清"尸体"和"可拾取肢体"
 ## 组长反馈：空中被打死时尸体和掉落物会停在半空 —— 这里先向下探地，把两者都放到地面上。
 func _spawn_corpse() -> void:
-	var corpse := CORPSE_SCENE.instantiate()
 	var parent := get_parent()
 	if parent == null:
 		return
@@ -421,17 +420,18 @@ func _spawn_corpse() -> void:
 	# 死在没底的悬崖上：探不到地面，尸体就别生成（跟着掉下去消失，别浮在半空）
 	if not point.is_finite():
 		return
+	var corpse := CORPSE_SCENE.instantiate()
 	parent.add_child(corpse)
 	corpse.global_position = point
 
 func _spawn_limb_pickup() -> void:
-	var pickup := LIMB_PICKUP_SCENE.instantiate()
 	var parent := get_parent()
 	if parent == null:
 		return
 	var point := _ground_point(-6.0)
 	if not point.is_finite():
 		return
+	var pickup := LIMB_PICKUP_SCENE.instantiate()
 	parent.add_child(pickup)
 	pickup.global_position = Vector2(point.x + 12.0, point.y)
 

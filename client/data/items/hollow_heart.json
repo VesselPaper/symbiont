@@ -1,0 +1,10 @@
+{
+  "id": "hollow_heart",
+  "name": "本心",
+  "type": "quest",
+  "desc": "第三块名牌下，是你自己的名字。你的心跳从未消失。",
+  "icon": "tag",
+  "stats": {},
+  "obtain": "well",
+  "flags": {}
+}

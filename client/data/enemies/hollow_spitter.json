@@ -1,0 +1,13 @@
+{
+  "id": "hollow_spitter",
+  "name": "锈孢伞",
+  "hp": 3,
+  "speed": 0.0,
+  "behavior": "ranged",
+  "attack_damage": 1,
+  "drops": {
+    "coins": 7,
+    "limbs": 1
+  },
+  "desc": "在管道下靠热气生长，能向远处喷出灼热的孢子。"
+}

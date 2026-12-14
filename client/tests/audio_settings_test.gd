@@ -60,23 +60,20 @@ func _run() -> void:
 	_check(absf((got_sfx - base_sfx) - linear_to_db(0.25)) < 0.1, "SFX 档位没有换成 dB：%.2f" % got_sfx)
 
 	# 暂停面板：滑条存在、能改 Settings、标签同步；默认基准不变
-	_pause = load("res://scenes/ui/pause_menu.tscn").instantiate() as CanvasLayer
+	_pause = CanvasLayer.new()
 	root.add_child(_pause)
-	var slider := _pause.get_node_or_null("Panel/BgmSlider") as HSlider
-	var sfx_slider := _pause.get_node_or_null("Panel/SfxSlider") as HSlider
-	_check(slider != null and sfx_slider != null, "暂停面板缺少音量滑条")
-	if slider != null:
-		slider.value = 0.4
-		_check(is_equal_approx(float(_settings.get("bgm_volume")), 0.4), "滑条没有写回 Settings")
-		var label := _pause.get_node_or_null("Panel/BgmValue") as Label
-		_check(label != null and label.text.contains("40%"), "BGM 标签没有跟着滑条更新")
-		# 键盘方向键不会发 drag_ended，靠 SaveTimer 兜底
-		_check(bool(_pause.get("_volume_touched")), "音量改动没有标脏，键盘调整不会存盘")
-	if sfx_slider != null:
-		sfx_slider.value = 0.7
-		_check(is_equal_approx(float(_settings.get("sfx_volume")), 0.7), "SFX 滑条没有写回 Settings")
+	var page := Control.new()
+	_pause.add_child(page)
+	load("res://components/options.gd").build(page)
+	var sliders := page.find_children("*","HSlider",false,false)
+	_check(sliders.size() == 3, "设置页缺少音量滑条")
+	if sliders.size() == 3:
+		sliders[1].value = 40
+		sliders[2].value = 70
+		_check(is_equal_approx(float(_settings.get("bgm_volume")), 0.4), "音乐滑条没有写回 Settings")
+		_check(is_equal_approx(float(_settings.get("sfx_volume")), 0.7), "音效滑条没有写回 Settings")
 		_audio.call("_apply_mix")
-		_check(float(_audio.get("_sfx_db")) < base_sfx, "SFX 滑条没有影响播放基准")
+		_check(float(_audio.get("_sfx_db")) < base_sfx, "滑条没有影响播放基准")
 
 	_finish()
 
@@ -98,11 +95,7 @@ func _finish() -> void:
 	if _audio != null and is_instance_valid(_audio):
 		_audio.queue_free()
 	if _pause != null and is_instance_valid(_pause):
-		# 测试只验证信号/标签，不把临时 40%/70% 写进试玩机的 settings.cfg
-		var timer := _pause.get_node_or_null("SaveTimer") as Timer
-		if timer != null:
-			timer.stop()
-		_pause.set("_volume_touched", false)
+		_settings.call("save_settings")
 		_pause.queue_free()
 	if _failures == 0:
 		print("[audio_settings] PASS checks=%d" % _checks)

@@ -1,0 +1,10 @@
+{
+  "id": "hollow_badge",
+  "name": "矿工名牌",
+  "type": "quest",
+  "desc": "三个人的名字。记得他们的人还在等。",
+  "icon": "tag",
+  "stats": {},
+  "obtain": "map_pickup",
+  "flags": {}
+}

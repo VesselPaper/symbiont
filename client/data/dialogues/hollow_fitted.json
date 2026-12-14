@@ -1,0 +1,17 @@
+{
+  "id": "hollow_fitted",
+  "npc_id": "hollow_engineer",
+  "title": "点火",
+  "lines": [
+    {
+      "speaker": "机械师 · 夏弥",
+      "text": "指针在动了！听，隔壁那台老磨又开始转了。"
+    },
+    {
+      "speaker": "机械师 · 夏弥",
+      "text": "这套靴子给你。走到断轨边缘再起跳，到了最高处按 Shift 向前冲。矿车也重新通汽了。"
+    }
+  ],
+  "next_id": "",
+  "branch": ""
+}

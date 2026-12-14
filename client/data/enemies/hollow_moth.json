@@ -1,0 +1,13 @@
+{
+  "id": "hollow_moth",
+  "name": "纸翅蛾",
+  "hp": 2,
+  "speed": 63.0,
+  "behavior": "dive",
+  "attack_damage": 1,
+  "drops": {
+    "coins": 6,
+    "limbs": 1
+  },
+  "desc": "收拢双翼后朝原先看见你的位置俯冲。"
+}

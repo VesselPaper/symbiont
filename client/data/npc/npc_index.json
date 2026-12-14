@@ -10,5 +10,17 @@
   "watchman": {
     "name": "守钟人",
     "faction": ""
+  },
+  "hollow_keeper": {
+    "name": "守灯人 · 岑",
+    "faction": ""
+  },
+  "hollow_engineer": {
+    "name": "机械师 · 夏弥",
+    "faction": "engineer"
+  },
+  "hollow_priest": {
+    "name": "祭司 · 缄",
+    "faction": "heretic"
   }
 }

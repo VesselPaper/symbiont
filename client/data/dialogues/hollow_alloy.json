@@ -1,0 +1,17 @@
+{
+  "id": "hollow_alloy",
+  "npc_id": "hollow_engineer",
+  "title": "给村子留一盏灯",
+  "lines": [
+    {
+      "speaker": "机械师 · 夏弥",
+      "text": "两颗齿芯凑齐，就能把绞盘推到顶。可升降机只肯听守卫的。"
+    },
+    {
+      "speaker": "机械师 · 夏弥",
+      "text": "我想把余汽分给村庄。带上这块护心铜片，替大家去敲最后一次钟。"
+    }
+  ],
+  "next_id": "",
+  "branch": ""
+}

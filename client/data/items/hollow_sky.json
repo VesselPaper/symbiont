@@ -1,0 +1,10 @@
+{
+  "id": "hollow_sky",
+  "name": "天轮齿芯",
+  "type": "quest",
+  "desc": "连接旧吊桥的上行绞盘。",
+  "icon": "fuse",
+  "stats": {},
+  "obtain": "trestle",
+  "flags": {}
+}

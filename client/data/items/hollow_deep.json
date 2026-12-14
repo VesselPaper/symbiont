@@ -1,0 +1,10 @@
+{
+  "id": "hollow_deep",
+  "name": "地轮齿芯",
+  "type": "quest",
+  "desc": "供给井底排水缸的下行绞盘。",
+  "icon": "fuse",
+  "stats": {},
+  "obtain": "sump",
+  "flags": {}
+}

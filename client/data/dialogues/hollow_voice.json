@@ -1,0 +1,17 @@
+{
+  "id": "hollow_voice",
+  "npc_id": "",
+  "title": "背后的人",
+  "lines": [
+    {
+      "speaker": "背后的人",
+      "text": "你现在能看见了。"
+    },
+    {
+      "speaker": "背后的人",
+      "text": "那颗心脏跳得真响。我只借它一会儿。"
+    }
+  ],
+  "next_id": "",
+  "branch": ""
+}

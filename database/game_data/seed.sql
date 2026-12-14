@@ -157,3 +157,43 @@ INSERT INTO endings (id, name, condition, weight, desc) VALUES
 INSERT INTO sacrifices (id, part, route, desc, effect) VALUES
   ('arm_claw',  'arm', 'heretic', '手臂改造：以肢体为武器，超高攻低防。', '{"attack_mode": "arm_claw"}'),
   ('leg_taint', 'leg', 'heretic', '腿部改造：长按跳跃为大跳（与蒸汽靴跳高相同）。', '{"jump": "big_jump"}');
+
+-- 第一幕的独立条目。保留旧关卡的数值，已有存档仍可按旧规则继续。
+
+INSERT INTO enemies (id, name, hp, speed, behavior, attack_damage, drops, desc) VALUES
+  ('hollow_sprout', '苔心黏菌', 1, 28, 'hop', 1, '{"coins":3,"limbs":1}', '在湿苔上弹跳。它的残肢能唤醒石眼。'),
+  ('hollow_moth', '纸翅蛾', 2, 63, 'dive', 1, '{"coins":6,"limbs":1}', '收拢双翼后朝原先看见你的位置俯冲。'),
+  ('hollow_skeleton', '白骨矿工', 3, 40, 'lunge', 1, '{"coins":8,"limbs":1}', '旧班次结束了，矿工仍在巡道。看它举镐后向后撤步。'),
+  ('hollow_crab', '晶甲虫', 4, 33, 'brace', 1, '{"coins":8,"ore":1}', '前壳闪着蓝光时会挡下攻击，冲过头后露出软腹。'),
+  ('hollow_spitter', '锈孢伞', 3, 0, 'ranged', 1, '{"coins":7,"limbs":1}', '在管道下靠热气生长，能向远处喷出灼热的孢子。'),
+  ('hollow_ram', '撞角 · 白壳', 10, 72, 'boss', 1, '{"coins":22,"ore":1,"limbs":1}', '石壁上有弯角形的撞痕。引它冲撞岩壁，抓住晕眩的空当。'),
+  ('hollow_warden', '鸣钟守卫', 28, 76, 'boss', 1, '{"coins":35,"ore":2}', '曾为村庄报时的升井机。第三声钟响让地面震动，炉心变红后会接第二轮。');
+
+INSERT INTO items (id, name, type, desc, icon, stats, obtain, flags) VALUES
+  ('hollow_ore', '晶矿', 'upgrade', '矿脉或晶甲虫的凝结物，能在工坊锻刃。', 'ore', '{}', 'map_pickup', '{}'),
+  ('hollow_tonic', '灯草药剂', 'consumable', '按 Q 饮用。恢复两点生命，背包至多容纳五瓶。', 'tonic', '{"heal":2,"capacity":5}', 'shop', '{}'),
+  ('hollow_badge', '矿工名牌', 'quest', '三个人的名字。记得他们的人还在等。', 'tag', '{}', 'map_pickup', '{}'),
+  ('hollow_regulator', '调压器', 'quest', '泵房的浮针停在零刻度。拿给机械师看看。', 'part', '{}', 'cistern', '{}'),
+  ('hollow_sky', '天轮齿芯', 'quest', '连接旧吊桥的上行绞盘。', 'fuse', '{}', 'trestle', '{}'),
+  ('hollow_deep', '地轮齿芯', 'quest', '供给井底排水缸的下行绞盘。', 'fuse', '{}', 'sump', '{}'),
+  ('hollow_dash', '蒸汽靴', 'upgrade', '在地上或空中按 Shift 向前冲刺。落地充能。', 'part', '{}', 'engineer', '{"movement":"dash"}'),
+  ('hollow_leap', '跃足', 'body_part', '从地面按 Shift 跃上高台，落地可再次起跳。', 'altar', '{}', 'sacrifice', '{"movement":"leap"}'),
+  ('hollow_heart', '本心', 'quest', '第三块名牌下，是你自己的名字。你的心跳从未消失。', 'tag', '{}', 'well', '{}');
+
+INSERT INTO npc (id, name, faction, location, desc) VALUES
+  ('hollow_keeper', '守灯人 · 岑', '', '守灯街', '每当有人下井，他就把灯芯剪短一点。'),
+  ('hollow_engineer', '机械师 · 夏弥', 'engineer', '守灯街', '带着村民从停运的轨道上搬回了半座工坊。'),
+  ('hollow_priest', '祭司 · 缄', 'heretic', '缄默礼堂', '在钟声停止之后，学会聆听缝隙里的低语。');
+
+INSERT INTO dialogues (id, npc_id, title, lines, next_id, branch) VALUES
+  ('hollow_lamps', 'hollow_keeper', '灯芯', '[{"speaker":"守灯人 · 岑","text":"我每送走一个人，就往灯里添一滴油。现在油快溢出来了，井口还是没动静。"},{"speaker":"守灯人 · 岑","text":"有三个人连名字都没带回来。白骨堆、悬索桥、沉晶井……要是见到铜名牌，帮我拾起来。"}]', '', ''),
+  ('hollow_names', 'hollow_keeper', '点名', '[{"speaker":"守灯人 · 岑","text":"白石那块属于抬梁的阿稳。铜扣是修桥的绮。蓝晶这块……背面为什么刻着你的名字？"},{"speaker":"守灯人 · 岑","text":"守卫停下来以后，把三块名牌送回你掉下来的地方。到井底，叫一遍自己的名字。"}]', '', ''),
+  ('hollow_trade', 'hollow_engineer', '最后一台泵', '[{"speaker":"机械师 · 夏弥","text":"听见那声咳嗽了吗？是我们的水泵。再停一夜，下面那些屋子就都淹了。"},{"speaker":"机械师 · 夏弥","text":"拿这把钥匙，沿街往右下泵房。开西边的进水阀，再开东边高台的排气阀，把底下的调压器带回来。"},{"speaker":"机械师 · 夏弥","text":"我给你做双能冲过断轨的蒸汽靴。泵房里的石眼若先换了你的腿，靴子就没法穿了。"}]', '', ''),
+  ('hollow_fitted', 'hollow_engineer', '点火', '[{"speaker":"机械师 · 夏弥","text":"指针在动了！听，隔壁那台老磨又开始转了。"},{"speaker":"机械师 · 夏弥","text":"这套靴子给你。走到断轨边缘再起跳，到了最高处按 Shift 向前冲。矿车也重新通汽了。"}]', '', ''),
+  ('hollow_changed', 'hollow_engineer', '另一双腿', '[{"speaker":"机械师 · 夏弥","text":"你把膝盖也送给井底那东西了？算了，坐下，我给你把外面的布扎紧些。"},{"speaker":"机械师 · 夏弥","text":"靴子穿不上了，照样能帮我们。站在地上按 Shift 跃到高处。矿车也通了，下次记得坐车回来。"}]', '', ''),
+  ('hollow_alloy', 'hollow_engineer', '给村子留一盏灯', '[{"speaker":"机械师 · 夏弥","text":"两颗齿芯凑齐，就能把绞盘推到顶。可升降机只肯听守卫的。"},{"speaker":"机械师 · 夏弥","text":"我想把余汽分给村庄。带上这块护心铜片，替大家去敲最后一次钟。"}]', '', ''),
+  ('hollow_prior', 'hollow_priest', '一具身躯', '[{"speaker":"祭司 · 缄","text":"你没听见吗？在你的两次心跳之间，还有另一个人敲门。"},{"speaker":"祭司 · 缄","text":"教堂左边的钟绳通往白骨栈道。去矿井找齐两颗齿芯，回来告诉我，你想让谁走出这具身体。"}]', '', ''),
+  ('hollow_hunger', 'hollow_priest', '同一口呼吸', '[{"speaker":"祭司 · 缄","text":"我们把枯骨叫怪物，又把缝在身上的东西叫命。你给它起过名字吗？"},{"speaker":"祭司 · 缄","text":"把余汽送进石眼，让它和你一同呼吸。第三击和下劈会借到它的力量，但它也会跟你上去。"}]', '', ''),
+  ('hollow_letter', '', '工头留下的纸', '[{"speaker":"工头留下的纸","text":"交班前数三下。第一下，离开吊索。第二下，别碰炉心。第三下，跳起来。"},{"speaker":"工头留下的纸","text":"谁把钟绳割了？后来每到交班，我只能听见它在铁皮里捶。"}]', '', ''),
+  ('hollow_voice', '', '背后的人', '[{"speaker":"背后的人","text":"你现在能看见了。"},{"speaker":"背后的人","text":"那颗心脏跳得真响。我只借它一会儿。"}]', '', ''),
+  ('hollow_promise', '', '井口的名字', '[{"speaker":"井口的名字","text":"你依次念出阿稳、绮，最后是刻在蓝晶背面的名字。"},{"speaker":"井口的名字","text":"那张靠在你背后的脸慢慢退开。黑暗里，你听见了自己的声音。"}]', '', '');

@@ -1,0 +1,13 @@
+{
+  "id": "hollow_crab",
+  "name": "晶甲虫",
+  "hp": 4,
+  "speed": 33.0,
+  "behavior": "brace",
+  "attack_damage": 1,
+  "drops": {
+    "coins": 8,
+    "ore": 1
+  },
+  "desc": "前壳闪着蓝光时会挡下攻击，冲过头后露出软腹。"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "hollow_skeleton",
+  "name": "白骨矿工",
+  "hp": 3,
+  "speed": 40.0,
+  "behavior": "lunge",
+  "attack_damage": 1,
+  "drops": {
+    "coins": 8,
+    "limbs": 1
+  },
+  "desc": "旧班次结束了，矿工仍在巡道。看它举镐后向后撤步。"
+}

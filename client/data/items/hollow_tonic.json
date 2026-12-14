@@ -1,0 +1,13 @@
+{
+  "id": "hollow_tonic",
+  "name": "灯草药剂",
+  "type": "consumable",
+  "desc": "按 Q 饮用。恢复两点生命，背包至多容纳五瓶。",
+  "icon": "tonic",
+  "stats": {
+    "heal": 2,
+    "capacity": 5
+  },
+  "obtain": "shop",
+  "flags": {}
+}

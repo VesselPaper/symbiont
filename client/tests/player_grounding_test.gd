@@ -69,20 +69,46 @@ func _run() -> void:
 	print("[grounding] %s" % ("PASS" if not _failed else "FAIL"))
 	quit(0 if not _failed else 1)
 
-## 脚那一片的底边：只看 Silhouette（黑影+衣摆），斗篷下摆本来就该拖到地上，不能算进来。
-## 换算到 Player 局部坐标：sprite 左上角（含父节点变换）+ 不透明区最下一行 × 缩放。
+## 脚那一片的底边：整件事只有一条 —— 帧图里不透明的最后一行换算到 Player 局部坐标的位置。
+## M6 改整帧路线以后，角色是一整张 Sprite，不再有单独的"黑影层"可量，
+## 所以直接取帧精灵当前贴图的不透明区底边，再换算到 Player 局部坐标。
+## 每套动作的画布大小不一样，缩放也不一样，所以换算按各套自己的参数算：
+## 脚底线 ground 落在 HALF_HEIGHT，往下的像素按这一套的缩放折。
+## 换帧时会跳到另一张图，所以每次调用都要重新读，不能缓存。
 func _art_bottom(player: Node2D) -> float:
 	var body := player.get_node_or_null("Body") as Node2D
 	if body == null:
 		return -999.0
-	var sp := body.get_node_or_null("Silhouette") as Sprite2D
-	if sp == null or sp.texture == null:
+	var sp := body.get_node_or_null("Sprite") as AnimatedSprite2D
+	if sp == null or sp.sprite_frames == null:
 		return -999.0
-	var img := sp.texture.get_image()
-	var used := img.get_used_rect()
-	var bottom_row := float(used.position.y + used.size.y)
-	var local := sp.get_transform().origin.y + bottom_row * sp.scale.y
-	return body.position.y + local * body.scale.y
+	var info_now: Dictionary = body.call("sheet_info", sp.animation)
+	if info_now.is_empty():
+		return -999.0
+	# 当前这套的缩放就是"世界像素 ÷ 这一套的站立帧像素"，其余套按身高比例折过来
+	var k_now := sp.scale.y
+	var stand_now := float(info_now["stand_h"])
+	# 量所有帧，取其中最低的那条底边：换帧时脚不能跳，最低的那一帧必须踩到线。
+	# 只看站在地上的那几套：空中的三套腿是蜷起来的，脚本来就离地，
+	# 它们按头盔对齐，不再按脚底线对齐。
+	var lowest := -999.0
+	for anim in ["idle", "walk", "run", "jump_land"]:
+		if not sp.sprite_frames.has_animation(anim):
+			continue
+		var info: Dictionary = body.call("sheet_info", anim)
+		if info.is_empty():
+			continue
+		var k := k_now * stand_now / float(info["stand_h"])
+		var ground := float(info["ground"])
+		for i in range(sp.sprite_frames.get_frame_count(anim)):
+			var tex := sp.sprite_frames.get_frame_texture(anim, i)
+			if tex == null:
+				continue
+			var used := tex.get_image().get_used_rect()
+			var bottom_row := float(used.position.y + used.size.y)
+			var local := HALF_HEIGHT + (bottom_row - ground) * k
+			lowest = maxf(lowest, body.position.y + local * body.scale.y)
+	return lowest
 
 ## 采样 Body 的竖直偏移（取最小值，也就是"被抬得最高"的那一帧）
 func _sample_body_y(player: Node, frames: int, _unused: float) -> float:

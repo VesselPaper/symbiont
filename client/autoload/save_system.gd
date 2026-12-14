@@ -1,11 +1,12 @@
 extends Node
 ## 存档系统（SaveSystem，autoload 单例）
 ##
-## 本地存档：user://saves/slot_N.json（JSON，存档 Schema v1）。
+## 本地存档：user://saves/hollows/slot_N.json（JSON，存档 Schema v1）。
 ## 可选：经 Network 同步到服务器（远程存档）。
 ## 存档格式见 doc/系统接口设计文档.md。
 
-const SAVE_DIR := "user://saves"
+const SAVE_DIR := "user://saves/hollows"
+var _directory := SAVE_DIR
 const SAVE_VERSION := 1
 const MAX_SLOTS := 3
 
@@ -20,7 +21,7 @@ var pending_player: Dictionary = {}
 var _pull_then_load: Dictionary = {}
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	DirAccess.make_dir_recursive_absolute(_directory)
 
 ## 从云端拉存档并写成本地文件；load_after=true 时顺带读档。
 ## 用于换机器或本地存档丢失的情况：本地永远优先，这条只在本地没有时用。
@@ -34,13 +35,14 @@ func pull_remote(slot: int, load_after: bool = false) -> void:
 
 
 func _on_save_pulled(slot: int, data: Dictionary) -> void:
-	var f := FileAccess.open(_save_path(slot), FileAccess.WRITE)
-	if f == null:
-		push_error("SaveSystem: 云端存档写入本地失败 %s" % _save_path(slot))
+	if slot < 0 or slot >= MAX_SLOTS or not _valid(data) or has_save(slot):
+		_pull_then_load.erase(slot)
+		EventBus.save_failed.emit(slot, "remote_unavailable")
+		return
+	if not _write_atomic(_save_path(slot),JSON.stringify(data)):
+		_pull_then_load.erase(slot)
 		EventBus.save_failed.emit(slot, "write_failed")
 		return
-	f.store_string(JSON.stringify(data, "\t"))
-
 	var should_load: bool = _pull_then_load.get(slot, false)
 	_pull_then_load.erase(slot)
 	if should_load:
@@ -52,7 +54,7 @@ func _on_save_pulled(slot: int, data: Dictionary) -> void:
 ## 再用云端的新版本号把本地这份重推上去，保证当前进度胜出。
 func _on_save_conflict(slot: int, rev: int, cloud: Dictionary) -> void:
 	if not cloud.is_empty():
-		var path := "%s/slot_%d.conflict.json" % [SAVE_DIR, slot]
+		var path := "%s/slot_%d.conflict.json" % [_directory, slot]
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify(cloud, "\t"))
@@ -87,23 +89,71 @@ func pick_new_slot() -> int:
 	return oldest
 
 func _save_path(slot: int) -> String:
-	return "%s/slot_%d.json" % [SAVE_DIR, slot]
+	return "%s/slot_%d.json" % [_directory, slot]
 
 func has_save(slot: int) -> bool:
-	return FileAccess.file_exists(_save_path(slot))
+	return not _peek(slot).is_empty()
 
-## 只读主档、不碰备份、不打日志的小读取：给"显示名字/摘要"和"自动存档保留名字"用。
-## 正式读档还是走 _read_slot（那条路会回退 .bak 并告警）。
+func occupied(slot: int) -> bool:
+	return FileAccess.file_exists(_save_path(slot)) or FileAccess.file_exists(_save_path(slot)+".bak")
+
+func _valid(data: Variant) -> bool:
+	if not data is Dictionary or data.get("version") != SAVE_VERSION:
+		return false
+	var progress: Variant = data.get("game_progress")
+	if not progress is Dictionary or not progress.get("flags", {}) is Dictionary:
+		return false
+	var player: Variant = data.get("player",{})
+	if not player is Dictionary or not player.get("position",[]) is Array:
+		return false
+	for n in player.get("position",[]):
+		if not (n is int or n is float) or not is_finite(float(n)):
+			return false
+	if progress.get("current_floor") != "hollows":
+		return false
+	var j: Variant = progress.get("expedition")
+	if not j is Dictionary or not GameManager.journal.Atlas.ROOMS.has(j.get("room")):
+		return false
+	for field in ["marks","visited","absent"]:
+		if not j.get(field) is Dictionary:
+			return false
+	for key in j.visited:
+		if not GameManager.journal.Atlas.ROOMS.has(key):
+			return false
+	for value in j.absent.values():
+		if not (value is int or value is float):
+			return false
+	for key in ["coins","ore","tonics","elapsed","kills","deaths"]:
+		if not (j.get(key,0) is float or j.get(key,0) is int):
+			return false
+	return true
+
+func _file_data(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not _valid(json.data):
+		return {}
+	return json.data
+
 func _peek(slot: int) -> Dictionary:
-	if not has_save(slot):
+	if slot < 0 or slot >= MAX_SLOTS:
 		return {}
-	var f := FileAccess.open(_save_path(slot), FileAccess.READ)
-	if f == null:
-		return {}
-	var parsed = JSON.parse_string(f.get_as_text())
-	if parsed is Dictionary:
-		return parsed
-	return {}
+	var primary := _file_data(_save_path(slot))
+	return primary if not primary.is_empty() else _file_data(_save_path(slot)+".bak")
+
+func latest() -> int:
+	var newest := -1
+	var best := -1.0
+	for slot in range(slot_count()):
+		var data := _peek(slot)
+		if data.is_empty():
+			continue
+		var stamp := float(data.get("timestamp",FileAccess.get_modified_time(_save_path(slot))))
+		if stamp > best:
+			best = stamp
+			newest = slot
+	return newest
 
 func _peek_name(slot: int) -> String:
 	return str(_peek(slot).get("name", ""))
@@ -128,46 +178,43 @@ func slot_summary(slot: int) -> String:
 ## 原子写：先写 .tmp，落盘成功再改名成正式档；旧档先转成 .bak。
 ## 直接覆盖写在断电/关页面时会留下半个 JSON，读档就废了。
 func _write_atomic(path: String, text: String) -> bool:
-	var tmp := path + ".tmp"
+	var tmp := path+".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(text)
 	f.flush()
+	var success := f.get_error() == OK
 	f.close()
+	if not success or _file_data(tmp).is_empty():
+		return false
+	var src := ProjectSettings.globalize_path(path)
+	var backup := src+".bak"
+	# 主档损坏时保留上一次有效的备份。
+	if not _file_data(path).is_empty():
+		if DirAccess.rename_absolute(src, backup) != OK:
+			return false
+	if DirAccess.rename_absolute(src+".tmp",src) == OK:
+		return true
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(backup):
+		DirAccess.copy_absolute(backup,src)
+	return false
 
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak"))
-		DirAccess.rename_absolute(
-			ProjectSettings.globalize_path(path),
-			ProjectSettings.globalize_path(path + ".bak")
-		)
-	return DirAccess.rename_absolute(
-		ProjectSettings.globalize_path(tmp),
-		ProjectSettings.globalize_path(path)
-	) == OK
-
-## 读档：主档坏了就回退 .bak，而不是当成"没有存档"
 func _read_slot(slot: int) -> Dictionary:
-	for candidate in [_save_path(slot), _save_path(slot) + ".bak"]:
-		if not FileAccess.file_exists(candidate):
-			continue
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string(candidate))
-		if parsed is Dictionary:
-			if candidate.ends_with(".bak"):
-				push_warning("SaveSystem: 主档损坏，已回退备份 %s" % candidate)
-				EventBus.log_event("save_recovered", {"slot": slot})
-			return parsed
-	return {}
+	var data := _peek(slot)
+	if not data.is_empty() and _file_data(_save_path(slot)).is_empty():
+		EventBus.log_event("save_recovered", {"slot":slot})
+	return data
 
 ## 存一个存档名（玩家自己起的名）进档里，跟着档走 —— 不另开配置文件，
 ## 换机器/发存档码的时候名字也在。
-func save(slot: int, display_name: String = "") -> void:
+func save(slot: int, display_name: String = "") -> bool:
 	if slot < 0 or slot >= MAX_SLOTS:
 		EventBus.save_failed.emit(slot, "invalid_slot")
-		return
+		return false
 	var data := _collect()
 	data["version"] = SAVE_VERSION
+	data["timestamp"] = Time.get_unix_time_from_system()
 	data["saved_at"] = Time.get_datetime_string_from_system()
 	if display_name.strip_edges() != "":
 		data["name"] = display_name.strip_edges()
@@ -179,10 +226,11 @@ func save(slot: int, display_name: String = "") -> void:
 	if not _write_atomic(_save_path(slot), JSON.stringify(data, "\t")):
 		push_error("SaveSystem: 无法写入存档 %s" % _save_path(slot))
 		EventBus.save_failed.emit(slot, "write_failed")
-		return
+		return false
 	save_completed.emit(slot)
 	EventBus.log_event("save", {"slot": slot})
 	Network.push_save(slot, data)   # 异步远程同步（离线自动忽略）
+	return true
 
 ## 导出存档码：base64(JSON)，可以抄走，到别的浏览器/机器上导入。
 ## 这是不用账号也能跨端搬档的最小方案，很多单机游戏都这么做。
@@ -196,23 +244,27 @@ func export_code(slot: int) -> String:
 func import_code(code: String) -> bool:
 	var raw := Marshalls.base64_to_utf8(code.strip_edges())
 	var parsed = JSON.parse_string(raw)
-	if not (parsed is Dictionary) or not parsed.has("version"):
+	if not _valid(parsed):
 		return false
 	var slot := int(parsed.get("slot_hint", 0))
+	if slot < 0 or slot >= MAX_SLOTS:
+		return false
 	return _write_atomic(_save_path(slot), JSON.stringify(parsed, "\t"))
 
-func load(slot: int) -> void:
+func load(slot: int) -> bool:
 	if not has_save(slot) and not FileAccess.file_exists(_save_path(slot) + ".bak"):
 		push_warning("SaveSystem: 存档不存在 slot=%d" % slot)
 		EventBus.save_failed.emit(slot, "not_found")
-		return
+		return false
 	var parsed := _read_slot(slot)
 	if parsed.is_empty():
 		EventBus.save_failed.emit(slot, "corrupted")
-		return
+		return false
+	GameManager.active_slot = slot
 	_restore(parsed)
 	load_completed.emit(slot)
 	EventBus.save_loaded.emit(slot)
+	return true
 
 func _collect() -> Dictionary:
 	var player := get_tree().get_first_node_in_group("player") as Node2D
@@ -261,6 +313,8 @@ func apply_pending_player(player: Node2D) -> void:
 	pending_player = {}
 
 func delete_slot(slot: int) -> void:
-	var path := _save_path(slot)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if slot >= 0 and slot < MAX_SLOTS:
+		for suffix in ["", ".bak", ".tmp"]:
+			var path := _save_path(slot)+str(suffix)
+			if FileAccess.file_exists(path):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

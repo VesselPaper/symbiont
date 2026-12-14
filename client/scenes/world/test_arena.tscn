@@ -1,18 +1,18 @@
-[gd_scene format=3 uid="uid://bkuega3o1vpb7"]
+[gd_scene format=3 uid="uid://gg0s6bjehiqf"]
 
-[ext_resource type="Script" uid="uid://dgru46wtu0ks3" path="res://scripts/world/test_arena.gd" id="1_arena"]
+[ext_resource type="Script" path="res://scripts/world/test_arena.gd" id="1_arena"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/entities/dummy_target.tscn" id="3_dummy"]
 [ext_resource type="PackedScene" path="res://scenes/ui/dialogue_box.tscn" id="5_dbox"]
 [ext_resource type="Script" uid="uid://cinkkacppjmdy" path="res://components/dialogue.gd" id="6_dlg"]
 [ext_resource type="PackedScene" path="res://scenes/ui/objective_hud.tscn" id="7_bubble"]
-[ext_resource type="Script" uid="uid://ctmjp5k5310an" path="res://components/tutorial.gd" id="8_tut"]
+[ext_resource type="Script" path="res://components/tutorial.gd" id="8_tut"]
 [ext_resource type="Script" uid="uid://bees2eeru2n57" path="res://scripts/world/camera_follow.gd" id="9_cam"]
 [ext_resource type="PackedScene" path="res://scenes/items/altar.tscn" id="10_altar"]
 [ext_resource type="PackedScene" uid="uid://v226loe7qfs6" path="res://scenes/items/weapon_pickup.tscn" id="11_sword"]
-[ext_resource type="Script" uid="uid://bb3calw7xaodd" path="res://components/arena_art.gd" id="13_arena_art"]
+[ext_resource type="Script" path="res://components/arena_art.gd" id="13_arena_art"]
 [ext_resource type="Script" uid="uid://cgn07t3mt3oaj" path="res://components/prop_corpse.gd" id="15_corpse"]
-[ext_resource type="Script" path="res://components/abyss_backdrop.gd" id="16_abyss"]
+[ext_resource type="Script" uid="uid://dncyibwvj170s" path="res://components/abyss_backdrop.gd" id="16_abyss"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(5000, 60)
@@ -42,15 +42,15 @@ world_top = -300.0
 world_bottom = 659.0
 seed_value = 20261117
 far_color = Color(0.076, 0.098, 0.124, 1)
-mid_color = Color(0.014, 0.020, 0.030, 1)
-vine_color = Color(0.007, 0.010, 0.015, 1)
-rim_color = Color(0.170, 0.300, 0.370, 0.42)
-spore_color = Color(0.520, 0.760, 0.820, 0.5)
-arch_glow = Color(0.120, 0.380, 0.460, 0.12)
+mid_color = Color(0.014, 0.02, 0.03, 1)
+vine_color = Color(0.007, 0.01, 0.015, 1)
+rim_color = Color(0.17, 0.3, 0.37, 0.42)
+spore_color = Color(0.52, 0.76, 0.82, 0.5)
+arch_glow = Color(0.12, 0.38, 0.46, 0.12)
 show_foreground = false
-show_landmark = false
 spire_spacing = 260.0
 spire_height_max = 360.0
+show_landmark = false
 metadata/_edit_lock_ = true
 
 [node name="GroundLeft" type="StaticBody2D" parent="." unique_id=2143097642]

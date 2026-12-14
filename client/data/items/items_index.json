@@ -22,5 +22,41 @@
   "monster_limb": {
     "name": "怪物肢体",
     "type": "quest"
+  },
+  "hollow_ore": {
+    "name": "晶矿",
+    "type": "upgrade"
+  },
+  "hollow_tonic": {
+    "name": "灯草药剂",
+    "type": "consumable"
+  },
+  "hollow_badge": {
+    "name": "矿工名牌",
+    "type": "quest"
+  },
+  "hollow_regulator": {
+    "name": "调压器",
+    "type": "quest"
+  },
+  "hollow_sky": {
+    "name": "天轮齿芯",
+    "type": "quest"
+  },
+  "hollow_deep": {
+    "name": "地轮齿芯",
+    "type": "quest"
+  },
+  "hollow_dash": {
+    "name": "蒸汽靴",
+    "type": "upgrade"
+  },
+  "hollow_leap": {
+    "name": "跃足",
+    "type": "body_part"
+  },
+  "hollow_heart": {
+    "name": "本心",
+    "type": "quest"
   }
 }

@@ -7,10 +7,13 @@ extends Node
 
 enum GameState { BOOT, MAIN_MENU, PLAYING, PAUSED, ENDING, GAME_OVER }
 
+const Journal = preload("res://scripts/expedition/journal.gd")
+var journal := Journal.new()
+
 var state: GameState = GameState.BOOT
 var sacrifice_count: int = 0          # 献祭次数（结局结算依据，见 GDD）
 var monster_limb_count: int = 0       # 怪物肢体持有数（拾取记账、献祭消耗，见 M1-04）
-var current_floor: String = "floor_1"
+var current_floor: String = "hollows"
 var _autosave_delay := 0.0
 ## 本次游玩写哪个槽：新游戏挑空槽，继续沿用读到的那个
 var active_slot := 0
@@ -100,9 +103,14 @@ func try_consume_monster_limb() -> bool:
 	return true
 
 func start_new_game() -> void:
+	_autosave_delay = 0.0
+	floor_seconds.clear()
+	_pacing_floor = ""
+	journal = Journal.new()
+	SaveSystem.pending_player.clear()
 	sacrifice_count = 0
 	monster_limb_count = 0
-	current_floor = "floor_1"
+	current_floor = "hollows"
 	has_weapon = false
 	has_steam_boots = false
 	faction = ""
@@ -129,20 +137,25 @@ func _change_state(next: GameState) -> void:
 
 # ---- 序列化（SaveSystem 调用） ----
 func to_dict() -> Dictionary:
-	return {
+	var snapshot := {
 		"sacrifice_count": sacrifice_count,
 		"monster_limb_count": monster_limb_count,
 		"current_floor": current_floor,
 		"has_weapon": has_weapon,
 		"has_steam_boots": has_steam_boots,
 		"faction": faction,
-		"flags": flags,
+		"flags": flags.duplicate(true),
 	}
+	snapshot["expedition"] = journal.to_dict()
+	return snapshot
 
 func from_dict(data: Dictionary) -> void:
+	_autosave_delay = 0.0
+	journal = Journal.new()
+	journal.restore(data["expedition"])
 	sacrifice_count = int(data.get("sacrifice_count", 0))
 	monster_limb_count = int(data.get("monster_limb_count", 0))
-	current_floor = str(data.get("current_floor", "floor_1"))
+	current_floor = "hollows"
 	has_weapon = bool(data.get("has_weapon", false))
 	has_steam_boots = bool(data.get("has_steam_boots", false))
 	faction = str(data.get("faction", ""))

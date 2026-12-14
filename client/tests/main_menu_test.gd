@@ -1,5 +1,5 @@
 extends SceneTree
-## 主菜单回归（M1-06）：标题/按钮、无存档时隐藏继续、开始新游戏进教学关。
+## 主菜单回归（M1-06）：标题/按钮、无存档时隐藏继续、开始新游戏进落井序章。
 ## 跑法：Godot_v4.7.2-stable_win64_console.exe --headless --path client --script res://tests/main_menu_test.gd
 
 const MAIN := "res://scenes/main/main.tscn"
@@ -61,7 +61,7 @@ func _check_menu() -> void:
 	_check(int(_gm.get("state")) == 1, "主菜单没把 GameManager 置为 MAIN_MENU")
 
 func _check_entered() -> void:
-	# 开始新游戏先演序章（灵魂苏醒 → 触碰本心 → 获得躯体），不再直接进教学关
+	# 开始新游戏先播放落井序章
 	_check(root.get_node_or_null("Prologue") != null, "开始新游戏没进序章")
 	_check(int(_gm.get("state")) == 2, "开始新游戏后 GameManager 没进 PLAYING")
 	_check((_gm.get("flags") as Dictionary).is_empty(), "开始新游戏没清空旗标")

@@ -20,8 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 安装 pytest
-        run: pip install pytest
+      - name: 安装工具脚本依赖
+        run: pip install -r tools/requirements.txt    # 美术处理与工具测试要 numpy 与 pillow
       - name: 构建并导出游戏数据
         run: |
           python tools/data/build_game_data.py

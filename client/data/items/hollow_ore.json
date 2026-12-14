@@ -1,0 +1,10 @@
+{
+  "id": "hollow_ore",
+  "name": "晶矿",
+  "type": "upgrade",
+  "desc": "矿脉或晶甲虫的凝结物，能在工坊锻刃。",
+  "icon": "ore",
+  "stats": {},
+  "obtain": "map_pickup",
+  "flags": {}
+}

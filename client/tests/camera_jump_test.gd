@@ -3,7 +3,7 @@ extends SceneTree
 ## 不能跳一次就永久停在画面上半屏（会看不到前方下面的平台）。
 ## 跑法：Godot_v4.7.2-stable_win64_console.exe --headless --path client --script res://tests/camera_jump_test.gd
 
-const SCENE := "res://scenes/world/floor1.tscn"
+const SCENE := "res://scenes/world/hollows.tscn"
 
 var _level: Node
 var _player: CharacterBody2D
@@ -25,9 +25,7 @@ func _process(delta: float) -> bool:
 		_level = load(SCENE).instantiate()
 		root.add_child(_level)
 		_player = _level.get_node("Player") as CharacterBody2D
-		_camera = _level.get_node("Camera2D") as Camera2D
-		# 标记开场对话已播过，否则 0.6s 后玩家输入被锁，跳跃根本不会发生（测试会假通过）
-		_level.set("_played", {"intro": true})
+		_camera = _level.get_node("Camera") as Camera2D
 		_player.set("_input_locked", false)
 		_time = 0.0
 		return false

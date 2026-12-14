@@ -1,0 +1,100 @@
+extends Node2D
+## 同一段时钟直接驱动警示、汽流高度和受伤区间，暂停时全部冻结。
+const Plan = preload("res://scripts/expedition/room_plan.gd")
+const Art = preload("res://scripts/expedition/illustrations.gd")
+const PERIOD := 3.15
+const WARNING := 1.55
+const BURST := 2.21
+const STOP := 2.96
+var room: Plan
+var time := 0.0
+var mist: Texture2D
+
+func configure(plan: Plan) -> void:
+	room = plan
+	mist = Art._light()
+	z_index = 3
+
+func step(delta: float, hero, safe: Vector2) -> void:
+	if room.hazards.is_empty():
+		return
+	time += delta
+	queue_redraw()
+	if hero._is_dead:
+		return
+	var bounds := Rect2(hero.position - Vector2(6, 12), Vector2(12, 25))
+	for hazard in room.hazards:
+		var area: Rect2 = hazard.box
+		var t := fposmod(time + hazard.phase, PERIOD)
+		if hazard.kind == "steam" and t >= BURST and t < BURST + delta and hero.position.distance_to(area.get_center()) < 320:
+			GameManager.play_sfx("steam", -10.0, 1.1)
+		if not area.intersects(bounds):
+			continue
+		if hazard.kind == "river":
+			hero.take_damage(1)
+			if not hero._is_dead:
+				hero.traversal.reset(hero)
+				hero.position = safe
+				hero.velocity = Vector2.ZERO
+				hero._invincible_timer = 0.82
+				hero._end_pogo()
+			return
+		if t >= BURST and t < STOP:
+			hero.take_damage(1)
+
+func _draw() -> void:
+	if room == null:
+		return
+	for hazard in room.hazards:
+		if hazard.kind == "river":
+			_river(hazard.box)
+		else:
+			_jet(hazard.box, fposmod(time + hazard.phase, PERIOD))
+
+func _jet(box: Rect2, phase: float) -> void:
+	var x := box.position.x
+	var floor_y := box.end.y
+	var w := box.size.x
+	var hot := phase >= BURST and phase < STOP
+	var warning := phase >= WARNING and phase < BURST
+	var tint := Color("ffc975") if warning else Color("ff7651") if hot else Color("baaea0")
+	draw_rect(Rect2(x - 3, floor_y - 1, w + 6, 9), Color("241920"))
+	draw_rect(Rect2(x, floor_y, w, 4), Color("976547"))
+	for n in range(7):
+		draw_rect(Rect2(x + w * n / 7.0, floor_y - 1, w / 11, 4), tint)
+	if warning or hot:
+		draw_rect(box, Color(tint, 0.1 if hot else 0.058))
+		var glow := (sin(time * 32) * 0.15 + 0.55) if warning else 0.7
+		draw_texture_rect(mist, Rect2(x - 22, floor_y - 37, w + 44, 65), false, Color(tint, glow))
+		for side in [x, x + w]:
+			draw_line(Vector2(side, floor_y), Vector2(side, box.position.y), Color(tint, glow), 0.9)
+	for i in range(25 if hot else 9):
+		var u := fposmod(time * (3 if hot else 0.93) + i * 0.307, 1)
+		var y := floor_y - u * (box.size.y if hot else 32.0 if warning else 11.0)
+		var px := x + w * fposmod(0.516 * i, 0.97) + sin(i + time * 7) * u * 4
+		var radius := 5.0 + u * 10 if hot else 3.0 + u * 5
+		var alpha := (1.0 - u * 0.68) * (0.83 if hot else 0.43 if warning else 0.18)
+		draw_texture_rect(mist, Rect2(px - radius, y - radius * 1.4, radius * 2, radius * 3),
+			false, Color(Color("ffefda") if hot else Color("ebebed"), alpha))
+	if warning:
+		var pos := Vector2(x + w * 0.5, box.position.y - 4)
+		draw_line(pos, pos - Vector2(0, 7), tint, 2.2)
+		draw_circle(pos + Vector2(0, 3), 1.2, tint)
+
+func _river(box: Rect2) -> void:
+	var p := box.position
+	var b := box.end
+	draw_polygon(PackedVector2Array([p, Vector2(b.x, p.y), b, Vector2(p.x, b.y)]),
+		PackedColorArray([Color("348598df"), Color("4a95a6ed"), Color("061422"), Color("051522")]))
+	for i in range(3):
+		var points := PackedVector2Array()
+		for n in range(101):
+			var x := n * box.size.x * 0.01
+			var d := sin(time * 3 + x * 0.08) * 1.4 + sin(time * 6 - x * 0.14 + i) * 1.1
+			points.append(p + Vector2(x, d + i * 3))
+		draw_polyline(points, Color(Color("b4fff4"), 0.9 - i * 0.28), 1.6, true)
+	for j in range(52):
+		var x := fposmod(j * 57.5 + time * (25 + j % 6 * 9), box.size.x - 22)
+		var y := fposmod(j * 5.7, 40.0)
+		var at := p + Vector2(x, 8 + y + sin(j * 12.0 + time * 6.5))
+		draw_line(at, at + Vector2(2 + j % 14, 0), Color("cffbfa4f"), 1.1)

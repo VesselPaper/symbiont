@@ -1,0 +1,10 @@
+{
+  "id": "hollow_regulator",
+  "name": "调压器",
+  "type": "quest",
+  "desc": "泵房的浮针停在零刻度。拿给机械师看看。",
+  "icon": "part",
+  "stats": {},
+  "obtain": "cistern",
+  "flags": {}
+}

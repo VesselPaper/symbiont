@@ -3,7 +3,7 @@ extends SceneTree
 ##
 ## 跑法：Godot_v4.7.2-stable_win64_console.exe --headless --path client --script res://tests/slash_sparks_test.gd
 
-const SCENE := "res://scenes/world/test_arena.tscn"
+const SCENE := "res://scenes/world/hollows.tscn"
 
 var _level: Node2D
 var _player: CharacterBody2D

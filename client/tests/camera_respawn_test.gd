@@ -2,7 +2,7 @@ extends SceneTree
 ## 回归测试：死亡复活后相机必须回到出生点附近，不能停在旧尸体处。
 ## 跑法：Godot_v4.7.2-stable_win64_console.exe --headless --path client --script res://tests/camera_respawn_test.gd
 
-const SCENE := "res://scenes/world/floor1.tscn"
+const SCENE := "res://scenes/world/hollows.tscn"
 
 var _level: Node
 var _player: CharacterBody2D
@@ -15,7 +15,7 @@ func _process(delta: float) -> bool:
 		_level = load(SCENE).instantiate()
 		root.add_child(_level)
 		_player = _level.get_node("Player") as CharacterBody2D
-		_camera = _level.get_node("Camera2D") as Camera2D
+		_camera = _level.get_node("Camera") as Camera2D
 		_time = 0.0
 		return false
 	_time += delta
