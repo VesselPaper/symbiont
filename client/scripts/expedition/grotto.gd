@@ -55,7 +55,6 @@ static func _well(r: Plan) -> void:
 	r.prop("lantern", 1708, 216, 0.86)
 	r.prop("arrows", 1021, 660)
 	r.prop("bones", 330, 660, 0.82)
-	r.prop("bell", 1578, 140, 0.8)
 
 static func _pool(r: Plan) -> void:
 	r.stone(0, 733, 316)
@@ -116,7 +115,6 @@ static func _gallery(r: Plan) -> void:
 	r.ledge(1096, 351, 140)
 	r.ledge(1278, 282, 217)
 	r.exit_to("chapel", 1401, 282, "bell")
-	r.prop("bell", 1293, 240, 0.94)
 	r.ledge(1196, 512, 95)
 	r.ledge(1404, 432, 118)
 	r.ledge(643, 658, 108)
@@ -143,7 +141,6 @@ static func _shell(r: Plan) -> void:
 	r.prop("bones", 381, 470)
 	r.prop("bones", 967, 470)
 	r.prop("lantern", 143, 470, 0.8)
-	r.prop("bell", 567, 260, 1.16)
 	r.hint(160, 457, 120, "石壁上全是撞痕。它停不住脚。", "ram")
 
 static func _ossuary(r: Plan) -> void:

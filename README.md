@@ -118,7 +118,7 @@ server/      # FastAPI 后端
 database/    # 数据库工程
 tools/       # 工具脚本
 deploy/      # docker 部署
-art/         # 美术源文件，sprites_src/player 下为人物分层模板与逐帧序列图
+art/         # 美术源文件，sprites_src/player 下为人物素材，tiles_src/terrain_preview 下为五区包边地板预览素材
 doc/         # 课程文档与课堂作业，根目录放老师要求的文件，doc/doc 放仓库自有文档
 share/       # 技术分享材料
 scripts/     # 构建与发布脚本
@@ -127,7 +127,7 @@ lab/         # 课堂演示用的存档服务
 同步文件夹/   # 供新会话了解项目的同步文档
 ```
 
-client 下八个子文件夹依次为 assets 运行时素材、autoload 全局单例、components 跨场景零件、data 导出的 JSON、scenes 场景、scripts 逻辑、shots 开发期截图、tests 无头测试。server 下为 app 与 tests，deploy 下为 nginx、html、web-shell，详见各目录 readme。
+client 下八个子文件夹依次为 assets 运行时素材含五区包边地形纹理、autoload 全局单例、components 跨场景零件、data 导出的 JSON、scenes 场景、scripts 逻辑、shots 开发期截图及全部场景截图、tests 无头测试。server 下为 app 与 tests，deploy 下为 nginx、html、web-shell，详见各目录 readme。
 
 ## 六、致谢（第三方资产）
 

@@ -37,8 +37,6 @@ static func _village(r: Plan) -> void:
 	r.prop("lantern", 1050, 567)
 	r.prop("lantern", 1330, 611)
 	r.prop("lantern", 1819, 575)
-	r.prop("bell", 212, 294, 0.82)
-	r.prop("wires", 1027, 422, 1.23)
 	r.prop("arrows", 1168, 611)
 	r.hint(469, 558, 123, "从篝火右侧木台往上，去缄默礼堂")
 
@@ -60,7 +58,6 @@ static func _cistern(r: Plan) -> void:
 	r.prop("lantern", 1031, 687)
 	r.prop("pipe", 525, 689, 1.3)
 	r.prop("pipe", 1529, 746, 1.15)
-	r.prop("wires", 915, 458)
 	r.danger("steam", 681, 674, 41, 73, 0.2)
 	r.danger("steam", 935, 671, 42, 76, 1.3)
 	r.enemy("boiler", "skeleton", 1144, 687, 1076, 1207)
@@ -73,7 +70,6 @@ static func _cistern(r: Plan) -> void:
 	r.point("supply", "tonic", 489, 689)
 	r.point("rust", "ore", 1379, 746)
 	r.prop("lantern", 1614, 452)
-	r.prop("wheel", 1680, 657, 1.35)
 	r.hint(1462, 730, 110, "管子还在震。排气阀在上面。", "east")
 	# 上层检修通道给修好泵的玩家一条回村捷径。
 	r.ledge(1389, 371, 123, "plank")
