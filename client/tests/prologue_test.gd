@@ -18,7 +18,20 @@ func _check(value: bool, label: String) -> void:
 		failed = true
 		push_error("入口检查失败 " + label)
 
+func _check_world_files() -> void:
+	# 编辑器可能将仍在标签中打开的旧场景写回。启动主菜单时无法发现这些孤立文件。
+	var folder := "res://scenes/world/"
+	for file in DirAccess.get_files_at(folder):
+		if not file.ends_with(".tscn"):
+			continue
+		_check(file.get_basename() not in ["abyss","return_shaft","floor1","floor2","floor3","test_arena","tutorial_gate"], "旧场景被重新保存 " + file)
+		for dependency in ResourceLoader.get_dependencies(folder + file):
+			var path := dependency.get_slice("::",0)
+			_check(ResourceLoader.exists(path), file + " 缺少依赖 " + dependency)
+
 func _run() -> void:
+	_check_world_files()
+	_check(ProjectSettings.get_setting("application/run/main_scene") == MENU, "启动场景应为主菜单")
 	var save = root.get_node("SaveSystem")
 	save._directory = "user://qa_opening"
 	DirAccess.make_dir_recursive_absolute(save._directory)

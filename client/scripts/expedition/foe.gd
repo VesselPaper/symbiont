@@ -7,7 +7,7 @@ const SHAPES := {
 	"crab": Vector2(31, 24), "spitter": Vector2(29, 31),
 	"ram": Vector2(66, 47), "warden": Vector2(70, 81),
 }
-const HEIGHTS := {"sprout": 22, "skeleton": 38, "moth": 30, "crab": 32, "spitter": 35, "ram": 62, "warden": 99}
+const HEIGHTS := {"sprout": 26, "skeleton": 44, "moth": 34, "crab": 37, "spitter": 40, "ram": 73, "warden": 112}
 const WEIGHT := {"sprout": 0.9, "skeleton": 1.4, "moth": 0.9, "crab": 2.1, "spitter": 2.1, "ram": 2.6, "warden": 3.1}
 const AMBER := Color("ffbd6e")
 const SIGNAL := Color("ff7555")

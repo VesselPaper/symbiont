@@ -45,15 +45,15 @@ func _run() -> void:
 	player.set("_facing", 1)
 	player.set("has_weapon", true)
 	await process_frame
-	var sprite := player.get_node("Body/Sprite") as AnimatedSprite2D
+	var rig = player.get_node("Body")
 	for stage in range(3):
 		player.call("_start_side_slash", stage)
 		player.call("_show_combat_pose")
 		var expected: String = ["attack_side", "attack_rise", "attack_thrust"][stage]
-		_check(sprite.animation == expected, "地面连击应使用 %s" % expected)
+		_check(rig.current_sheet() == expected, "地面连击应使用 %s" % expected)
 	player.call("_start_down_slash")
 	player.call("_show_combat_pose")
-	_check(sprite.animation == "attack_down", "地面下劈应使用独立帧")
+	_check(rig.current_sheet() == "attack_down", "地面下劈应使用独立帧")
 	player.call("_start_side_slash", 0)
 	var slime_hp := int(slime.get("hp"))
 	player.call("_apply_hit", slime)
@@ -75,10 +75,10 @@ func _run() -> void:
 	player.set("_pogo_active", true)
 	player.call("_start_pogo")
 	player.call("_show_combat_pose")
-	_check(sprite.animation == "attack_air", "空中下劈应使用独立帧")
+	_check(rig.current_sheet() == "attack_air", "空中下劈应使用独立帧")
 	player.call("_pogo_bounce_on", slime)
 	player.call("_show_combat_pose")
-	_check(sprite.frame == 2, "下劈顿帧应展示刀尖朝下的姿势")
+	_check(rig.bones.strike == 2 and rig.bones.front_arm.end.y>rig.bones.neck.y+60, "下劈顿帧应展示刀尖朝下的姿势")
 	_check(player.velocity.y < 0.0, "下劈命中后没有向上反弹")
 	_check(float(player.get("_hitstop_timer")) >= 0.05, "下劈顿帧过短")
 	_check(slime.velocity.x < 0.0, "下劈没把史莱姆反向推开")
@@ -100,7 +100,7 @@ func _run() -> void:
 	_check(boss_recoil > 195.0, "打重怪时玩家反作用力没有增加")
 	player.set("_hurt_timer", 0.25)
 	player.call("_show_combat_pose")
-	_check(sprite.animation == "hurt", "受击应优先显示受击帧")
+	_check(rig.current_sheet() == "hurt", "受击应优先显示受击帧")
 	print("[combat_feedback] slime_vx=%.1f boss_vx=%.1f player_recoil=%.1f" % [
 		slime_vx, boss_vx, boss_recoil])
 	print("[combat_feedback] %s" % ("PASS" if not _failed else "FAIL"))

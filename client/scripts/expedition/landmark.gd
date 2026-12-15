@@ -55,11 +55,11 @@ func place(spec: Dictionary, plan: Plan, journal: Journal) -> void:
 		light = Art.halo(self, Vector2(0, -14), Vector2(62, 58), Color(ink, 0.31))
 	elif kind in NPC:
 		ink = Color("ffe6ab")
-		marker_y = -67 if kind == "priest" else -56
+		marker_y = -77 if kind == "priest" else -65
 		Art.halo(self, Vector2(0, -19), Vector2(97, 100), Color("ffca7529"))
-		actor = Art.figure(self, kind, 53 if kind == "priest" else 43)
+		actor = Art.figure(self, kind, 65 if kind == "priest" else 53)
 		if kind == "keeper":
-			light = Art.halo(self, Vector2(-11, -28), Vector2(40, 40), Color("ffc56859"))
+			light = Art.halo(self, Vector2(-14, -35), Vector2(40, 40), Color("ffc56859"))
 	else:
 		_setup_fixture(kind)
 	renew()
@@ -155,7 +155,7 @@ func _process(delta: float) -> void:
 			if player and absf(player.position.x - position.x) > 8:
 				actor.flip_h = player.position.x > position.x
 				if light:
-					light.position.x = 11 if actor.flip_h else -11
+					light.position.x = 14 if actor.flip_h else -14
 
 func _draw() -> void:
 	if site.is_empty():
@@ -176,8 +176,11 @@ func _draw() -> void:
 				draw_polyline(PackedVector2Array([Vector2(-3 * sign_x, -29), Vector2(3 * sign_x, -23),
 					Vector2(-3 * sign_x, -17)]), ink, 1.45, true)
 		"shop":
-			draw_rect(Rect2(-23, -21, 46, 21), Color("47272a"))
-			draw_rect(Rect2(-25, -23, 50, 4), Color("be8550"))
+			draw_rect(Rect2(-23,-21,46,21),Color("35252a"))
+			for i in 7:
+				draw_rect(Rect2(-22+i*6.4,-19,5.8,18),Color("563738") if i%2==0 else Color("634435"))
+			draw_line(Vector2(-24,-21),Vector2(24,-21),Color("dbb572"),1.1)
+			draw_rect(Rect2(-25, -23, 50, 4), Color("95704b"))
 			for x in [-20, 17]:
 				draw_rect(Rect2(x, -19, 3, 19), Color("8b6647"))
 			draw_rect(Rect2(-23, -6, 46, 3), Color("b4804b"))

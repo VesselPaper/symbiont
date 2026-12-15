@@ -111,7 +111,7 @@ func _first_entry() -> Vector2:
 func safe_position(pos: Vector2) -> bool:
 	if not Rect2(Vector2.ZERO, plan.size).has_point(pos):
 		return false
-	var body := Rect2(pos - Vector2(6, 12), Vector2(12, 24))
+	var body := Rect2(pos - Vector2(8.4, 19.9), Vector2(16.8, 32.8))
 	for h in plan.hazards:
 		if h.box.grow(8).intersects(body):
 			return false

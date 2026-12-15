@@ -1,51 +1,53 @@
 extends RefCounted
 ## 场景、对话和图鉴共用裁切框。每幅画以底部中央为落点。
 const Art = preload("res://components/art_util.gd")
+const BUILDINGS = preload("res://assets/art/hollows/buildings.png")
+const PROPS = preload("res://assets/art/hollows/relics.png")
 const PEOPLE = preload("res://assets/art/hollows/people.png")
-const PORTRAITS := {
-	"keeper": Rect2(6, 36, 572, 851),
-	"engineer": Rect2(647, 91, 557, 796),
-	"priest": Rect2(1204, 0, 515, 887),
-}
-const FIGURES := {
-	"wheel": preload("res://assets/art/ink/wheel.svg"),
-	"arrows": preload("res://assets/art/ink/arrows.svg"),
-	"coals": preload("res://assets/art/ink/coals.svg"),
-	"sword": preload("res://assets/art/ink/sword.svg"),
-	"coins": preload("res://assets/art/ink/coins.svg"),
-	"tonic": preload("res://assets/art/ink/tonic.svg"),
-	"tag": preload("res://assets/art/ink/tag.svg"),
-	"fuse": preload("res://assets/art/ink/fuse.svg"),
-	"part": preload("res://assets/art/ink/part.svg"),
-	"warden": preload("res://assets/art/ink/warden.svg"),
-	"windup": preload("res://assets/art/ink/windup.svg"),
-	"smash": preload("res://assets/art/ink/smash.svg"),
-	"arch": preload("res://assets/art/ink/arch.svg"),
-	"house": preload("res://assets/art/ink/house.svg"),
-	"workshop": preload("res://assets/art/ink/workshop.svg"),
-	"derrick": preload("res://assets/art/ink/derrick.svg"),
-	"cart": preload("res://assets/art/ink/cart.svg"),
-	"bell": preload("res://assets/art/ink/bell.svg"),
-	"lantern": preload("res://assets/art/ink/lantern.svg"),
-	"bones": preload("res://assets/art/ink/bones.svg"),
-	"shrub": preload("res://assets/art/ink/shrub.svg"),
-	"altar": preload("res://assets/art/ink/altar.svg"),
-	"ore": preload("res://assets/art/ink/ore.svg"),
-	"pipe": preload("res://assets/art/ink/pipe.svg"),
-	"sprout": preload("res://assets/art/ink/sprout.svg"),
-	"moth": preload("res://assets/art/ink/moth.svg"),
-	"skeleton": preload("res://assets/art/ink/skeleton.svg"),
-	"crab": preload("res://assets/art/ink/crab.svg"),
-	"spitter": preload("res://assets/art/ink/spitter.svg"),
-	"ram": preload("res://assets/art/ink/ram.svg"),
+const FOES = preload("res://assets/art/hollows/denizens.png")
+const WARDEN = preload("res://assets/art/hollows/warden.png")
+const LOOT = preload("res://assets/art/hollows/loot.png")
+const TIMBERS = preload("res://assets/art/hollows/timbers.png")
+const FRAMES := {
+	"wheel": [TIMBERS, Rect2(3, 613, 482, 491)],
+	"arrows": [TIMBERS, Rect2(486, 614, 318, 479)],
+	"coals": [TIMBERS, Rect2(759, 787, 491, 319)],
+	"sword": [LOOT, Rect2(58, 14, 391, 469)],
+	"coins": [LOOT, Rect2(530, 33, 461, 438)],
+	"tonic": [LOOT, Rect2(1104, 20, 348, 463)],
+	"tag": [LOOT, Rect2(37, 519, 427, 461)],
+	"fuse": [LOOT, Rect2(538, 519, 460, 462)],
+	"part": [LOOT, Rect2(1054, 524, 444, 447)],
+	"warden": [WARDEN, Rect2(0, 62, 653, 643)],
+	"windup": [WARDEN, Rect2(706, 0, 684, 705)],
+	"smash": [WARDEN, Rect2(1448, 88, 724, 617)],
+	"arch": [BUILDINGS, Rect2(48, 6, 444, 486)],
+	"house": [BUILDINGS, Rect2(621, 7, 295, 487)],
+	"workshop": [BUILDINGS, Rect2(1085, 4, 397, 489)],
+	"derrick": [BUILDINGS, Rect2(79, 512, 373, 495)],
+	"cart": [BUILDINGS, Rect2(570, 605, 395, 376)],
+	"bell": [BUILDINGS, Rect2(1114, 515, 343, 495)],
+	"lantern": [PROPS, Rect2(37, 5, 411, 471)],
+	"bones": [PROPS, Rect2(479, 185, 525, 253)],
+	"shrub": [PROPS, Rect2(1030, 88, 490, 360)],
+	"altar": [PROPS, Rect2(6, 523, 538, 448)],
+	"ore": [PROPS, Rect2(551, 496, 443, 460)],
+	"pipe": [PROPS, Rect2(999, 452, 532, 517)],
+	"keeper": [PEOPLE, Rect2(6, 36, 572, 851)],
+	"engineer": [PEOPLE, Rect2(647, 91, 557, 796)],
+	"priest": [PEOPLE, Rect2(1204, 0, 515, 887)],
+	"sprout": [FOES, Rect2(78, 137, 357, 330)],
+	"moth": [FOES, Rect2(523, 38, 494, 439)],
+	"skeleton": [FOES, Rect2(1048, 60, 441, 410)],
+	"crab": [FOES, Rect2(21, 556, 456, 405)],
+	"spitter": [FOES, Rect2(507, 550, 444, 417)],
+	"ram": [FOES, Rect2(990, 547, 537, 412)],
 }
 
-static func cutout(id: String) -> Texture2D:
-	if FIGURES.has(id):
-		return FIGURES[id]
+static func cutout(id: String) -> AtlasTexture:
 	var texture := AtlasTexture.new()
-	texture.atlas = PEOPLE
-	texture.region = PORTRAITS[id]
+	texture.atlas = FRAMES[id][0]
+	texture.region = FRAMES[id][1]
 	texture.filter_clip = true
 	return texture
 

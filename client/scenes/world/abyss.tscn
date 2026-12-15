@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://ca4nbqbogvfr"]
-
-[ext_resource type="Script" uid="uid://da652r3cjbov1" path="res://scripts/world/abyss.gd" id="1_abyss"]
-
-[node name="Abyss" type="Node2D" unique_id=1682277410]
-script = ExtResource("1_abyss")

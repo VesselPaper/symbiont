@@ -18,6 +18,7 @@ const LINES := [
 	[8.5, 11.7, "我听见有人在井里，叫了我的名字。"],
 	[12.0, 15.15, "「别闭眼。借我一口气，我带你下去。」"]
 ]
+var diver = preload("res://scenes/player/player_body.tscn").instantiate()
 var age := 0.0
 var held := 0.0
 var finished := false
@@ -30,6 +31,8 @@ var tag := Art.cutout("tag")
 var glow := Art._light()
 
 func _ready() -> void:
+	add_child(diver)
+	diver.hide()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	Ui.shade(layer,Rect2(0,474,1280,246),Color("050a1600"),Color("050a16ec"))
@@ -44,6 +47,19 @@ func _process(dt: float) -> void:
 	if finished:
 		return
 	age += dt
+	var fall := maxf(0,age-3.2)
+	if age>5:
+		var arrival := smoothstep(5,7.9,age)
+		var leave := smoothstep(13.4,15.7,age)
+		var center := Vector2(648+sin(fall*1.4)*52-204*leave, -213+arrival*558+leave*469)
+		var size := 0.68+smoothstep(6,10.5,age)*0.9-leave*1.12
+		var turn := lerpf(-1.16,0.0,smoothstep(5.1,10,age))+0.09*sin(fall*2.8)
+		diver.visible = true
+		diver.position = center
+		diver.scale = Vector2.ONE*size*4.15
+		diver.rotation = turn
+		diver.pose("jump_fall",0,Vector2(0,320+sin(fall*3)*115+leave*160),dt,false)
+
 	held = held + dt if Input.is_action_pressed("ui_cancel") else 0.0
 	skip.size.x = 108 * minf(1, held / HOLD)
 	if held >= HOLD or age >= LENGTH:
@@ -95,15 +111,8 @@ func _draw() -> void:
 	draw_set_transform(track,sin(fall*2.3)*0.75,scale_tag)
 	draw_texture_rect(tag,Rect2(-24,-34,48,68),false)
 	draw_set_transform(Vector2.ZERO)
-	if age>5:
-		var arrival := smoothstep(5,7.9,age)
-		var leave := smoothstep(13.4,15.7,age)
-		var center := Vector2(648+sin(fall*1.4)*52-204*leave, -213+arrival*558+leave*469)
-		var size := 0.68+smoothstep(6,10.5,age)*0.9-leave*1.12
-		var turn := lerpf(-1.16,0.0,smoothstep(5.1,10,age))+0.09*sin(fall*2.8)
-		draw_set_transform(center,turn,Vector2.ONE*size)
-		_diver(fall)
-		draw_set_transform(Vector2.ZERO)
+	if diver.visible:
+		draw_texture_rect(glow,Rect2(diver.position-Vector2(198,230),Vector2(396,404)),false,Color("a5e6d644"))
 	for i in range(87):
 		var x := fposmod(i*137.4+20*sin(i+age),1280)
 		var py := fposmod(i*71.38-age*18-travel*(0.25+float(i%7)*0.25),757)
@@ -128,28 +137,3 @@ func _walls(layer: int, travel: float) -> void:
 				if layer==1:
 					draw_circle(Vector2(width+33,118),6,Color("ffd595"))
 			draw_set_transform(Vector2.ZERO)
-
-# 剪影独立绘制。护盔保持刚性，衣角受上升气流牵引，着地前双腿向下收拢。
-func _diver(t: float) -> void:
-	var wind := sin(t*5)*6
-	var lean := 1-smoothstep(8,12,t)
-	var black := Color("080e1b")
-	draw_texture_rect(glow,Rect2(-185,-202,375,385),false,Color("a5e6d650"))
-	for side in [-1,1]:
-		var knee := Vector2(side*12+lean*16,46-lean*6)
-		var end := Vector2(side*(11+lean*4)-lean*3,81-lean*(11+side*8))
-		draw_line(Vector2(side*8,18),knee,black,16,true)
-		draw_colored_polygon([knee+Vector2(-8,-4),knee+Vector2(8,-4),end],black)
-		draw_line(Vector2(side*15,-4),Vector2(side*(35+lean*11),13+wind*side),black,7,true)
-		draw_circle(Vector2(side*(35+lean*11),13+wind*side),3.5,black)
-	draw_colored_polygon([Vector2(-24,-22),Vector2(27,-17),Vector2(16,40),Vector2(-14,37)],black)
-	draw_colored_polygon([Vector2(24,-19),Vector2(-25,-24),Vector2(-69,-59+wind),Vector2(-65,-35),Vector2(-91,-51+wind),Vector2(-70,0),Vector2(-76,14),Vector2(-30,28),Vector2(-8,16)],Color("625765"))
-	draw_colored_polygon([Vector2(-72,-47+wind),Vector2(-27,-9),Vector2(26,-16),Vector2(-14,5),Vector2(-63,-12)],Color("92827c"))
-	draw_colored_polygon([Vector2(-35,-24),Vector2(-37,-64),Vector2(-8,-83),Vector2(27,-76),Vector2(45,-52),Vector2(41,-14),Vector2(19,-6)],Color("53576b"))
-	draw_colored_polygon([Vector2(-9,-77),Vector2(27,-76),Vector2(45,-52),Vector2(42,-19),Vector2(4,-16),Vector2(1,-54),Vector2(-32,-64)],Color("979eb1"))
-	draw_colored_polygon([Vector2(8,-16),Vector2(7,-46),Vector2(23,-57),Vector2(40,-49),Vector2(40,-15),Vector2(29,-9)],black)
-	draw_colored_polygon([Vector2(-17,-57),Vector2(-33,-82),Vector2(-33,-118),Vector2(-19,-87),Vector2(-7,-71)],Color("393b51"))
-	draw_colored_polygon([Vector2(29,-74),Vector2(28,-113),Vector2(42,-80),Vector2(39,-62)],Color("5e6177"))
-	var eye := smoothstep(7.8,8.6,age)
-	draw_texture_rect(glow,Rect2(0,-67,62,62),false,Color(0.12,0.58,1,eye))
-	draw_circle(Vector2(29,-36),4*eye,Color("a8ffff"))

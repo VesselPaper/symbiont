@@ -1,6 +1,6 @@
 # client/assets
 
-- art：ink 放几何手绘场景、怪物和道具，hollows 保留 NPC 原图及早期背景源图，player 放主角和头盔，player/retained 放行走和待机各四帧
+- art：hollows 放井下背景、人物、怪物和道具图集，player 放主角原画和头盔，ink 保留另一版风格草稿
 - audio：全部音效、背景音乐、一次性音乐、环境音
 - fonts：中文字体 Noto Sans CJK
 - shaders：着色器，深渊天幕、暗角

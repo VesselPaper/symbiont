@@ -1,19 +1,24 @@
 extends Node2D
 ## 一次性绘制地层。地层外轮廓和碰撞均来自 RoomPlan，薄台支持向下穿过。
 const Plan = preload("res://scripts/expedition/room_plan.gd")
-# 岩层、切面、表土、亮边。碰撞面始终在亮边上。
-const INKS := {
-	"moss": ["111e2b","203a41","497858","b6d67b"],
-	"karst": ["171a2c","353649","766860","e6cd9b"],
-	"village": ["101727","263348","485c76","a9c4d2"],
-	"mine": ["191932","333159","535486","88e0dc"],
-	"engine": ["211726","44273a","94503c","f7b769"],
+const TIMBERS = preload("res://assets/art/hollows/timbers.png")
+const EDGE = preload("res://assets/art/hollows/ledges.png")
+const STRIPS := {
+	"moss": [114, 174, 256, "829d89"],
+	"karst": [405, 449, 214, "cbc5bb"],
+	"village": [688, 733, 202, "a3bcda"],
+	"mine": [960, 990, 205, "ad8ccb"],
+	"engine": [688, 733, 202, "d79374"],
 }
 var room: Plan
+var stone: Texture2D
 var rng := RandomNumberGenerator.new()
 
 func build(plan: Plan) -> void:
 	room = plan
+	stone = load("res://assets/art/hollows/basalt.png")
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for surface in plan.surfaces:
 		var box: Rect2 = surface.box
 		var body := StaticBody2D.new()
@@ -45,49 +50,66 @@ func _draw() -> void:
 			_lip(surface.box, surface.type == "rock")
 
 func _bedrock(box: Rect2) -> void:
-	var ink: Array = INKS[room.region]
-	draw_rect(box, Color(ink[0]))
-	var x := box.position.x
-	while x < box.end.x:
-		var w := minf(rng.randf_range(31, 78), box.end.x - x)
-		var y := box.position.y
-		var tip := Vector2(x + w * rng.randf_range(0.18, 0.84), y + minf(box.size.y, rng.randf_range(17, 52)))
-		draw_colored_polygon([Vector2(x,y),Vector2(x+w,y),tip], Color(ink[1]))
-		if box.size.y > 31 and rng.randf() < 0.52:
-			var bottom := box.end.y
-			draw_colored_polygon([Vector2(x,bottom-1),Vector2(x+w,bottom-1),Vector2(x+w*0.31,bottom+rng.randf_range(4,21))],Color(ink[0]))
-		x += w
+	var tint := Color(STRIPS[room.region][3])
+	var offset := Vector2(0, 5)
+	var bounds := Rect2(box.position + offset, box.size - offset)
+	draw_rect(bounds, Color("0a0d15"))
+	# 所有岩层从同一世界原点开始平铺，接起来时裂隙能对上。
+	draw_texture_rect_region(stone, bounds, Rect2(bounds.position * 3, bounds.size * 3), tint.darkened(0.19), false, false)
+	var top := bounds.position
+	var end := bounds.end
+	var dark := Color("050819ce")
+	var clear := Color("07081800")
+	var fade := minf(100, bounds.size.y)
+	var vertices := PackedVector2Array([top, Vector2(end.x, top.y),
+			Vector2(end.x, top.y + fade), Vector2(top.x, top.y + fade)])
+	draw_polygon(vertices, PackedColorArray([clear, clear, dark, dark]))
+	if bounds.size.y > fade:
+		draw_rect(Rect2(top.x, top.y + fade, bounds.size.x, bounds.size.y - fade), dark)
+	var x := top.x
+	while x < end.x - 2:
+		var width := minf(end.x - x, rng.randf_range(8, 26))
+		var length := rng.randf_range(2, 17)
+		draw_colored_polygon(PackedVector2Array([Vector2(x, end.y - 1), Vector2(x + width, end.y - 1),
+				Vector2(x + width * 0.4, end.y + length)]), Color("080b16"))
+		x += width
+	# 非地面一侧的细反光，尤其是井壁和窄缺口。
+	for side in [top.x, end.x]:
+		var y := top.y + 6
+		while y < end.y - 20:
+			draw_line(Vector2(side, y), Vector2(side, y + rng.randf_range(3, 17)), Color(tint, 0.18), 1.2)
+			y += rng.randf_range(14, 34)
 
 func _lip(box: Rect2, solid: bool) -> void:
-	var ink: Array = INKS[room.region]
-	var x := box.position.x
-	var y := box.position.y
-	var moss := room.region == "moss"
-	if not solid:
-		draw_rect(Rect2(x,y,box.size.x,9), Color(ink[0]))
-	var previous := 6.0
-	while x < box.end.x:
-		var w := minf(box.end.x-x, rng.randf_range(16,36))
-		var d := rng.randf_range(4,10) if solid else rng.randf_range(3,6)
-		var peak := Vector2(x+w*0.42,y+d+rng.randf_range(1,6))
-		draw_colored_polygon([Vector2(x,y),Vector2(x+w,y),Vector2(x+w,y+d),peak,Vector2(x,y+previous)],Color(ink[2]))
-		draw_colored_polygon([Vector2(x,y),Vector2(x+w,y),Vector2(x+w,y+1.5),Vector2(x+w*0.26,y+rng.randf_range(2,3.6)),Vector2(x,y+1.5)],Color(ink[3]))
-		if moss and w > 15 and rng.randf() < 0.45:
-			draw_colored_polygon([Vector2(x+1,y+1),Vector2(x-2,y-5),Vector2(x+3,y-2),Vector2(x+6,y-7),Vector2(x+5,y+1)],Color(ink[3]))
-			draw_line(peak-Vector2(0,2),peak+Vector2(-1,rng.randf_range(3,13)),Color(ink[2]),1.4,true)
-		previous = d
-		x += w
+	var data: Array = STRIPS[room.region]
+	var rise := float(data[1] - data[0])
+	var pieces := maxi(1, ceili(box.size.x / 320.0))
+	var width := box.size.x / pieces
+	for n in range(pieces):
+		var x := box.position.x + width * n
+		# 短台选取不同比例的局部纹理，避免把一整排钟乳石压在一起。
+		var span := clampf(width * 3.75, 457, 1234)
+		var start := 10.0 + rng.randf_range(0.0, 1234.0 - span)
+		var ky := rng.randf_range(0.207, 0.235) if solid else rng.randf_range(0.138, 0.163)
+		var dest := Rect2(x - 0.45, box.position.y - rise * ky, width + 0.9, float(data[2]) * ky)
+		var tint := Color("d8dbd5") if solid else Color("eeeeeb")
+		if room.region == "engine":
+			tint *= Color("ffba94")
+		draw_texture_rect_region(EDGE, dest, Rect2(start, data[0], span, data[2]), tint)
+		if not solid:
+			draw_line(Vector2(x + 2, box.position.y), Vector2(x + width - 2, box.position.y),
+					Color(1.0, 0.94, 0.67, 0.45), 1.0, true)
 
 func _wood(box: Rect2) -> void:
 	var width := box.size.x
-	var parts := maxi(1, ceili(width/20))
+	var parts := maxi(1, ceili(width / 185))
 	var step := width / parts
-	var y := box.position.y
-	draw_rect(Rect2(box.position,Vector2(width,9)),Color("241e30"))
 	for i in range(parts):
-		var x := box.position.x+i*step
-		draw_rect(Rect2(x,y,step-1, rng.randf_range(4,8)),Color("915549"))
-		draw_line(Vector2(x,y+1),Vector2(x+step-1,y+1),Color("e4ac74"),2.0)
+		var x := box.position.x + i * step
+		var dest := Rect2(x - 1, box.position.y - 1.3, step + 2, clampf(step * 0.2, 19, 29))
+		draw_texture_rect_region(TIMBERS, dest, Rect2(10, 265, 1232, 230), Color("dbdfdf"))
 	for n in [0.1, 0.9]:
 		var foot := box.position + Vector2(width * n, 0)
-		draw_line(foot,foot-Vector2(0,180),Color("17162288"),1.25)
+		var top := foot + Vector2(0, -rng.randf_range(137, 225))
+		draw_line(foot, top, Color("16122160"), 1.0, true)
+		draw_line(foot, foot.lerp(top, 0.55), Color("16122144"), 1.15, true)

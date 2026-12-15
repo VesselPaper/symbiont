@@ -3,6 +3,7 @@ extends RefCounted
 
 const Atlas = preload("res://scripts/expedition/atlas.gd")
 const ABSENCE := 95.0
+const SLIPS := ["shift_well","shift_lamp","shift_rail"]
 const TAGS := ["tag_bones", "tag_bridge", "tag_deep"]
 const FIRES := ["pool", "gallery", "village", "junction", "winch"]
 const MAX_TONICS := 5
@@ -40,6 +41,15 @@ func tally(keys: Array) -> int:
 		if has(key):
 			count += 1
 	return count
+
+func read_slip(key: String) -> bool:
+	if key not in SLIPS or has(key):
+		return false
+	set_mark(key)
+	if tally(SLIPS) < SLIPS.size():
+		return false
+	coins += 12
+	return true
 
 func note_kill(key: String, kind: String) -> void:
 	kills += 1

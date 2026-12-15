@@ -28,9 +28,27 @@ func open(site: Dictionary) -> void:
 		"console": _console()
 		"lever", "bell": _shortcut(site)
 		"memory":
-			_talk("letter", "tag")
+			if site.id in Journal.SLIPS:
+				_read_shift(site.id)
+			else:
+				_talk("letter", "tag")
 		"relic": _name()
 		"lift": _lift()
+
+func _read_shift(key: String) -> void:
+	var slips := {
+		"shift_well":["井底的油纸","今天收工只响了一声钟。老余说，井上肯定还会补第二声。他把晚饭盖好，坐在缆绳旁边等。"],
+		"shift_lamp":["夹在灯罩里的纸条","守灯人，今晚别灭街口的灯。我们下去接老余。他在井底，远远看见这盏灯，就知道回家的路。"],
+		"shift_rail":["留在空矿车里的回信","人都接回来了。老余一路抱着饭盒，说怕洒了。替他把工钱带给那个来找人的小家伙，放在盒底了。"]}
+	var first := not book.has(key)
+	var paid := book.read_slip(key)
+	if first:
+		world.stage.renew()
+		world.checkpoint()
+	var note := "交班残页    %d / 3"%book.tally(Journal.SLIPS)
+	if paid:
+		note += "      饭盒底下藏着 12 枚铜币。"
+	menu.ask(slips[key][0],slips[key][1]+"\n\n"+note,[CLOSE],"tag")
 
 func _keeper() -> void:
 	var count := book.tally(Journal.TAGS)

@@ -26,6 +26,7 @@ static func _village(r: Plan) -> void:
 	r.ledge(172, 347, 112, "plank")
 	r.ledge(329, 270, 309, "plank")
 	r.exit_to("chapel", 434, 270)
+	r.point("shift_lamp", "memory", 225, 347)
 	r.point("village_purse", "coins", 599, 270, "8")
 	r.prop("house", 232, 601, 1.12)
 	r.prop("house", 625, 567, 1.22)

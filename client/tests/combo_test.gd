@@ -36,14 +36,16 @@ func _run() -> void:
 	await _press_attack()
 	_check(_step() == 0, "第一次按 J 不是第一段（实际 %d）" % _step())
 	_check(absf(_timer() - 0.42) < TOL, "第一段动作时长不是 0.42（实际 %.2f）" % _timer())
-	_check(_arc_radius() >= 40.0 and _arc_radius() <= 44.0, "第一段刀弧半径不对（%.1f）" % _arc_radius())
+	await _wait(0.05)
+	_check(_arc_tip().x>5 and _arc_tip().y>0 and _arc_width()>50, "横劈应扫过正前方")
 
 	# ---- 第二段：反手上撩（过了最短间隔、还在窗口里）----
 	await _wait(0.30)
 	await _press_attack()
 	_check(_step() == 1, "第二下没接上 step=%d win=%.2f cd=%.2f floor=%s lock=%s timer=%.2f" % [_step(), float(_player.get("_combo_window")), float(_player.get("_attack_cooldown_timer")), str(_player.is_on_floor()), str(_player.get("_input_locked")), _timer()])
 	_check(absf(_timer() - 0.40) < TOL, "第二段动作时长不是 0.40（实际 %.2f）" % _timer())
-	_check(_arc_radius() < 40.0, "第二段该用它自己的刀弧（%.1f）" % _arc_radius())
+	await _wait(0.05)
+	_check(_arc_tip().y < -40 and _arc_width()<51, "上挑应以朝上的短弧收尾")
 
 	# ---- 第三段：前刺 ----
 	await _wait(0.30)
@@ -88,12 +90,16 @@ func _timer_left() -> float:
 func _timer() -> float:
 	return float(_player.get("_attack_anim_total"))
 
-func _arc_radius() -> float:
-	var slash := _player.get_node_or_null("Body/SlashArc") as Line2D
-	if slash == null or slash.points.size() < 2:
-		return 0.0
-	# 取弧线中段到原点的距离，就是这一刀的半径
-	return slash.points[slash.points.size() / 2].length()
+func _arc_tip() -> Vector2:
+	var arc := _player.get_node("Body/SlashArc") as Line2D
+	return arc.points[0] if arc.visible else Vector2.ZERO
+
+func _arc_width() -> float:
+	var arc := _player.get_node("Body/SlashArc") as Line2D
+	var extent := 0.0
+	for v in arc.points:
+		extent = maxf(extent,v.x)
+	return extent
 
 func _hitbox_size() -> Vector2:
 	var cs := _player.get_node_or_null("HitboxSide/CollisionShape2D") as CollisionShape2D

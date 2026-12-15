@@ -37,8 +37,8 @@ func _ready() -> void:
 	add_child(hero)
 	camera.name = "Camera"
 	camera.target_path = NodePath("../Player")
-	camera.zoom = Vector2.ONE * 2.04
-	camera.player_screen_offset = 41.0
+	camera.zoom = Vector2.ONE * 2.21
+	camera.player_screen_offset = 34.0
 	camera.limit_left = 0
 	camera.limit_top = 0
 	camera.vertical_deadzone = 113
@@ -100,7 +100,7 @@ func enter(id: String, entry := "") -> void:
 	hero.velocity = Vector2.ZERO
 	camera.limit_right = int(plan.size.x)
 	camera.limit_bottom = int(plan.size.y)
-	camera.zoom = Vector2.ONE * (1.75 if id in ["shell", "warden"] else 2.04)
+	camera.zoom = Vector2.ONE * (1.89 if id in ["shell", "warden"] else 2.21)
 	_snap()
 	vista.place(plan, camera)
 	hud.arrive(id, falling)
@@ -145,7 +145,7 @@ func _physics_process(delta: float) -> void:
 			hero.play_intro_land()
 			Art.sparks(self, hero.position+Vector2(0,11), Color("cde495"), 16, 76)
 			create_tween().tween_interval(hero.INTRO_LAND_TIME).finished.connect(_stand_up)
-			create_tween().set_trans(Tween.TRANS_SINE).tween_property(camera,"zoom",Vector2.ONE*2.04,0.93)
+			create_tween().set_trans(Tween.TRANS_SINE).tween_property(camera,"zoom",Vector2.ONE*2.21,0.93)
 			camera.shake(3.4, 0.23)
 			checkpoint()
 		return

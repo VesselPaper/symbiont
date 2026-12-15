@@ -39,6 +39,8 @@ func _run() -> void:
 	Input.action_release("attack")
 	await physics_frame
 
+	_check(int(sparks.call("alive_count")) == 0,"预备姿势不应溅出碎屑")
+	await _wait(0.07)
 	var after := int(sparks.call("alive_count"))
 	_check(after > 0, "挥砍后没有产生碎屑（%d 条）" % after)
 

@@ -25,6 +25,7 @@ static func _junction(r: Plan) -> void:
 	r.ledge(648, 656, 72, "plank")
 	r.ledge(931, 694, 76, "plank")
 	r.ledge(874, 649, 85, "plank")
+	r.point("shift_rail", "memory", 739, 788)
 	r.point("pit_purse", "coins", 825, 788, "10")
 	r.hint(639, 565, 155, "@mobility")
 	r.hint(1030, 565, 120, "@mobility")

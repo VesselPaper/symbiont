@@ -58,18 +58,31 @@ func _process(_delta: float) -> bool:
 		if ring == null:
 			push_error("[slash] FAIL 缺少命中扩散环")
 			_failed = true
-		var sprite := _player.get_node("Body/Sprite") as AnimatedSprite2D
+		var rig = _player.get_node("Body")
 		_player.call("_start_side_slash", 0)
 		_player.set("_attack_anim_timer", anim_time - 0.07)
 		_player.call("_update_visual_anim", 0.0)
-		if sprite.animation != "attack_side" or sprite.frame != 3 or not slash.visible:
+		if rig.current_sheet() != "attack_side" or absf(rig.bones.strike-3.0)>0.2 or not slash.visible:
 			push_error("[slash] FAIL 挥砍时未显示场景刀光")
 			_failed = true
-		for name in ["attack_side", "attack_rise", "attack_thrust", "attack_down", "attack_air"]:
-			var strike_frame := 2 if name == "attack_air" else 3
-			if sprite.sprite_frames.get_frame_texture(name, strike_frame) == sprite.sprite_frames.get_frame_texture("idle", 0):
-				push_error("[slash] FAIL %s 出手帧错误地复用了站姿" % name)
+		var paths := {}
+		for i in 5:
+			if i<3:
+				_player.call("_start_side_slash",i)
+			elif i==3:
+				_player.call("_start_down_slash")
+			else:
+				_player.call("_start_pogo")
+			_player.set("_attack_anim_timer",float(_player.get("_attack_anim_total"))-0.07)
+			_player.call("_update_visual_anim",0.0)
+			var arc: Line2D = slash if i<3 else _player.get_node("Body/SlashDown")
+			if not arc.visible or arc.points.size()<16 or rig.has_node("Grip"):
+				push_error("[slash] FAIL 出手时缺少斩痕或出现了独立剑模型")
 				_failed = true
+			paths[Vector2i(arc.points[0])] = true
+		if paths.size()!=5:
+			push_error("[slash] FAIL 五种攻击轨迹雷同")
+			_failed = true
 		print("[slash] %s" % ("PASS" if not _failed else "FAIL"))
 		quit(0 if not _failed else 1)
 		return true

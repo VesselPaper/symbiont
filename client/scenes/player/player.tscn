@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/player/player_body.tscn" id="2_body"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
-size = Vector2(14, 26)
+size = Vector2(17, 33)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_side"]
 size = Vector2(64, 56)
@@ -38,6 +38,7 @@ texture = SubResource("GradientTexture2D_shadow")
 [node name="Body" parent="." instance=ExtResource("2_body")]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -3.5)
 shape = SubResource("RectangleShape2D_body")
 
 [node name="HitboxSide" type="Area2D" parent="."]

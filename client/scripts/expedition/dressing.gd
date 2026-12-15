@@ -33,10 +33,10 @@ func arrange(plan: Plan) -> void:
 					break
 			if blank:
 				match plan.region:
-					"moss": _add_prop("shrub", p, rng.randf_range(0.23, 0.56))
+					"moss": _add_prop("shrub", p, rng.randf_range(0.23, 0.39))
 					"karst": _add_prop("bones", p, rng.randf_range(0.2, 0.48))
-					"mine": _add_prop("ore", p, rng.randf_range(0.24, 0.54))
-			x += rng.randf_range(64, 184)
+					"mine": _add_prop("ore", p, rng.randf_range(0.23, 0.42))
+			x += rng.randf_range(145, 295)
 	queue_redraw()
 
 func _add_prop(key: String, point: Vector2, s: float) -> void:
@@ -74,7 +74,7 @@ func _add_prop(key: String, point: Vector2, s: float) -> void:
 
 func _waterfall(p: Vector2, s: float) -> void:
 	var spray := CPUParticles2D.new()
-	spray.amount = 72
+	spray.amount = 35
 	spray.position = p + Vector2(0, -335)
 	spray.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
 	spray.emission_rect_extents = Vector2(17, 17) * s

@@ -19,14 +19,8 @@ func _ready() -> void:
 	EventBus.log_event("boot",{"state":"main_menu"})
 	ui.name="MenuUI"
 	add_child(ui)
-	Ui.picture(ui,preload("res://assets/art/ink/title.svg"),Rect2(0,0,1280,720)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	Ui.picture(ui,preload("res://assets/art/hollows/title.png"),Rect2(0,0,1280,720)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	Ui.shade(ui,Rect2(0,0,832,720),Color("030c17d1"),Color("030c1700"),Vector2.RIGHT)
-	var knight:=Sprite2D.new()
-	knight.texture=preload("res://assets/art/player/retained/idle_1.png")
-	knight.offset=Vector2(65,-129)
-	knight.position=Vector2(825,544)
-	knight.scale=Vector2.ONE*0.54
-	ui.add_child(knight)
 	mist=Sprite2D.new()
 	mist.texture=Art.radial_texture(256)
 	mist.scale=Vector2(3.3,1.4)
@@ -91,11 +85,12 @@ func _home() -> void:
 	var cont:=_button("继续游戏",Rect2(120,300,284,50),_on_continue_pressed,latest<0)
 	cont.name="ContinueButton"
 	cont.visible=latest>=0
-	var y:=363 if latest>=0 else 301
+	var y:=356 if latest>=0 else 301
 	_button("开始新游戏",Rect2(120,y,284,50),_on_start_pressed).name="StartButton"
-	_button("存档管理",Rect2(120,y+62,284,50),_slots).name="SlotsButton"
-	_button("声音设置",Rect2(120,y+124,284,50),_settings)
-	_button("退出",Rect2(120,y+186,284,50),_on_quit_pressed).name="QuitButton"
+	_button("存档管理",Rect2(120,y+54,284,50),_slots).name="SlotsButton"
+	_button("声音设置",Rect2(120,y+108,284,50),_settings)
+	_button("井下手册",Rect2(120,y+162,284,50),_guide).name="GuideButton"
+	_button("退出",Rect2(120,y+216,284,50),_on_quit_pressed).name="QuitButton"
 	Ui.label(menu,"第一幕     落钟井",Rect2(122,635,384,47),16,Ui.FOG)
 	Ui.label(menu,"↑ ↓  选择       K  确认",Rect2(832,642,375,37),15,Ui.FOG,Ui.RIGHT)
 	for b in buttons:
@@ -105,6 +100,27 @@ func _home() -> void:
 		var focus:=Ui.style(Color("e1b77d15"),Ui.GOLD,0,0)
 		focus.border_width_left=3
 		b.add_theme_stylebox_override("focus",focus)
+
+func _guide() -> void:
+	_show("guide")
+	Ui.label(menu,"井下手册",Rect2(115,59,650,73),42)
+	Ui.label(menu,"第一幕    落钟井",Rect2(811,72,351,52),19,Ui.GOLD,Ui.RIGHT)
+	Ui.rule(menu,Vector2(118,148),1044)
+	var rows := [
+		["A  D    /    空格","移动和跳跃","在薄台上按 S 加空格穿到下层。"],
+		["J    /    S  +  J","出招","连按三次接横劈、上挑、前刺。按住 S 可向下劈。"],
+		["空中按 J","借力弹起","落向敌人时出手。命中后会向上弹起。"],
+		["K    /    Q","互动和补给","靠近火堆按 K 休息。按 Q 饮用一瓶药剂。"],
+		["Shift","移动能力","修好泵房后可获得冲刺，或选择改造双腿高跳。"],
+		["M    /    Tab    /    Esc","查看旅途","查看地图、翻开旅记，或暂停后保存进度。"]]
+	for i in rows.size():
+		var y := 171+i*62
+		Ui.label(menu,rows[i][0],Rect2(122,y,235,49),20,Ui.SEA)
+		Ui.label(menu,rows[i][1],Rect2(385,y,180,49),21,Ui.GOLD)
+		Ui.label(menu,rows[i][2],Rect2(563,y,610,49),19)
+	Ui.rule(menu,Vector2(118,557),1044)
+	_button("返回",Rect2(117,591,216,50),_home)
+	Ui.label(menu,"初次落井，沿右侧的灯火寻找旧剑。",Rect2(551,593,612,48),18,Ui.FOG,Ui.RIGHT)
 
 func _settings() -> void:
 	_show("settings")

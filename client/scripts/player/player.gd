@@ -2,16 +2,15 @@ extends CharacterBody2D
 
 const ArtUtil = preload("res://components/art_util.gd")
 ## 主角逻辑统一在物理步执行。输入队列、帧时间、空间检测和持剑绘制分别管理。
-const Pose = preload("res://scripts/player/poses.gd")
+const Stroke = preload("res://scripts/player/stroke.gd")
 const Controls = preload("res://scripts/player/controls.gd")
 const Timeline = preload("res://scripts/player/timeline.gd")
 const Contacts = preload("res://scripts/player/contacts.gd")
-const Blade = preload("res://scripts/player/blade.gd")
+const HeroBody = preload("res://scripts/player/hero_body.gd")
+const Rig = preload("res://scripts/player/rig.gd")
 var controls := Controls.new()
 var timeline := Timeline.new()
 var contacts := Contacts.new()
-var _blade := Blade.new()
-var _unarmed := ShaderMaterial.new()
 
 # ---- 水平移动 ----
 const RUN_SPEED := 250.0        # 最大跑速 px/s
@@ -21,7 +20,7 @@ const RUN_MIN_SPEED := 190.0
 # ---- 垂直移动 ----
 const GRAVITY := 1850.0
 const MAX_FALL_SPEED := 780.0
-const CHARACTER_HEIGHT := 28.0    # 角色视觉身高：帧图里站立约 270 像素，场景里按这个高度换算缩放
+const CHARACTER_HEIGHT := 38.0    # 角色视觉身高：帧图里站立约 270 像素，场景里按这个高度换算缩放
 const JUMP_VELOCITY := -619.0     # 跳跃初速：√(2×1850×3.7×28)≈619 → 跳高≈3.7 倍身高，与调整前同高
 const AIR_JUMP_VELOCITY := -545.0 # 二段跳略低于一段，避免拿靴后跳跃高度失控
 const COYOTE_TIME := 0.1        # 离开平台边缘后仍可起跳的宽容时间
@@ -30,7 +29,7 @@ const JUMP_BUFFER_TIME := 0.15  # 落地前提前按跳的输入缓冲
 # ---- 攻击 ----
 const ATTACK_DAMAGE := 1
 const ATTACK_COOLDOWN := 0.25
-const ATTACK_ACTIVE_TIME := 0.12   # 判定框单次启用时长（一次挥砍只命中一次）
+const ATTACK_ACTIVE_TIME := 0.154   # 判定框单次启用时长（一次挥砍只命中一次）
 const SIDE_HITBOX_OFFSET := Vector2(32, -14)  # 横砍判定框：64宽×56高（4×角色宽16 × 2×角色高28），从头顶上方到身前（面朝右时 x:0→64, y:-42→+14）
 const SIDE_HITBOX_SIZE_DEFAULT := Vector2(64, 56)  # 第一段横劈的判定框尺寸；二三段会换
 const POGO_HITBOX_OFFSET := Vector2(32, 14)   # 下砍判定框：64宽×28高（前方4×宽16 × 下方1×高28），面朝右时 x:0→64, y:0→28
@@ -59,17 +58,13 @@ const KNOCKBACK_HORIZONTAL := 260.0
 const KNOCKBACK_UPWARD := -220.0
 
 # ---- 动画时长（表现层，不影响手感数值）----
-const ATTACK_ANIM_TIME := 0.42  # 一次挥砍的完整动作时长（判定仍只有 0.12s；组长反馈 0.28 太短）
+const ATTACK_ANIM_TIME := 0.42  # 一次挥砍的完整动作时长（预备、出手、回身）
 const HURT_ANIM_TIME := 0.25    # 受击缩身时长
 const DEATH_ANIM_TIME := 1.15   # 化雾 → 头盔落地躺住 → 才复活。留够时间让"盔掉下来"看得清
 const DEATH_DISSOLVE_TIME := 0.26  # 身体化雾用的时间，剩下都留给头盔落地
 const DEATH_HELMET_GRAVITY := 1450.0
-## 掉在地上的空头盔贴图：从待机帧里切出来的同一只盔（tools/art/make_helmet_prop.py）。
-## 帧路线下没有可拆的 Head 节点，只能拿这件道具来"摘盔"。
 const HELMET_PROP_TEX := preload("res://assets/art/player/helmet_prop.png")
-## 这只盔在帧画布上的中心（和 make_helmet_prop.py 打印出来的坐标一致）：
 ## 摘下来那一帧要和头上的盔重合，所以定位直接按画布坐标算。
-const HELMET_CANVAS_CENTER := Vector2(276,208)
 const REVIVE_ANIM_TIME := 0.4   # 复活起身时长
 const INTRO_LAND_TIME := 0.62
 const WEAPON_FLASH_TIME := 0.35 # 刚捡到剑时的亮一下
@@ -81,11 +76,6 @@ const COMBO_MAX := 3
 const COMBO_WINDOW := 0.5          # 本段动作结束后这么久内再按 J，接下一段
 const COMBO_STAGE_TIME := [0.42, 0.40, 0.55]      # 本段动作总时长
 const COMBO_STAGE_LUNGE := [90.0, 56.0, 150.0]    # 本段起手补的前冲
-const COMBO_STAGE_ARC := [
-	{"radius": 48.0, "from": -1.48, "to": 0.46, "rot": 0.00},   # 横劈：左上 → 右下
-	{"radius": 44.0, "from": 0.61, "to": -1.10, "rot": 0.00},    # 反手上撩：下 → 上
-	{"radius": 58.0, "from": -0.55, "to": 0.40, "rot": -0.10},   # 前刺：窄而远的一道
-]
 const COMBO_STAGE_HITBOX := [
 	{"offset": Vector2(32, -14), "size": Vector2(64, 56)},       # 横劈：身前一片
 	{"offset": Vector2(30, -20), "size": Vector2(58, 64)},       # 上撩：偏上一点
@@ -142,7 +132,6 @@ var _side_hitbox_size := SIDE_HITBOX_SIZE_DEFAULT
 var _side_hitbox_offset := SIDE_HITBOX_OFFSET
 var _rest_timer := 0.0          # 篝火休息：坐姿剩余时间（期间压扁身体、停止动画覆盖）
 var _rest_total := 0.0          # 本次休息的总时长，用来分段：放剑 / 坐 / 起身
-var _rest_prop: Node2D          # 休息时放在身侧的剑
 var _hurt_timer := 0.0          # 受击缩身剩余时间
 var _death_timer := 0.0         # 化雾/等复活剩余时间，走完才复活
 var _revive_timer := 0.0        # 复活起身剩余时间
@@ -166,15 +155,13 @@ var _impact_tween: Tween
 var _faction := ""               # 第二层阵营：engineer / heretic
 var _faction_visual: Node2D      # 阵营外观：工程师蒸汽靴 / 祭司污化腿
 var _slash_glow: Line2D         # 横砍外层柔光
+var _trail_started := false
 var _sparks: Node2D
 var _slash_core: Line2D         # 横砍内层白芯
 var _slash_down_glow: Line2D    # 下劈外层柔光
 var _slash_down_core: Line2D    # 下劈内层白芯
 
-@onready var _body: Node2D = $Body
-## 身体是一张 AnimatedSprite2D（整帧路线，M6）：动作由 Body 上的 frame_anim 组件切，
-## 这里只挑"现在该播哪个"，再在外面套状态形变。朝向靠 _body.scale.x 翻转。
-@onready var _sprite: AnimatedSprite2D = $Body/Sprite
+@onready var _body := $Body as HeroBody
 @onready var _slash: Line2D = $Body/SlashArc
 @onready var _slash_down: Line2D = $Body/SlashDown
 @onready var _shadow: Node2D = $Shadow
@@ -183,15 +170,12 @@ var _slash_down_core: Line2D    # 下劈内层白芯
 
 func _ready() -> void:
 	# 出生点取场景摆放位置：死亡重生回这里
-	_unarmed.shader = preload("res://scripts/player/equipment.gdshader")
 	_spawn_point = global_position
 	# 铁剑跨层/跨实例保留；否则进第二、三层或复活后手里是空的
 	if GameManager.has_weapon:
 		has_weapon = true
 	if GameManager.has_steam_boots:
 		has_steam_boots = true
-	_body.add_child(_blade)
-	_body.move_child(_blade,0)
 	var side_shape := _hitbox_side.get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if side_shape != null and side_shape.shape != null:
 		side_shape.shape = side_shape.shape.duplicate()
@@ -232,7 +216,6 @@ func _physics_process(delta: float) -> void:
 		controls.sample(delta,has_weapon,JUMP_BUFFER_TIME)
 	if _hitstop_timer > 0:
 		_hitstop_timer = maxf(0,_hitstop_timer-delta)
-		_show_combat_pose()
 		return
 	_update_anim_timers(delta)
 	_update_attack_state(delta)
@@ -354,8 +337,8 @@ func reset_motion() -> void:
 	_intro_land_timer = 0
 	_was_on_floor = false
 	_body.visible = true
-	_play_sheet("idle",true)
-	_blade.pose("idle",0,has_weapon)
+	_body.bones.reset()
+	_body.pose("idle",0,velocity,0,has_weapon)
 
 func _on_dialogue_started(_dialogue_id: String) -> void:
 	_cancel_attack()
@@ -395,8 +378,10 @@ func _update_anim_timers(delta: float) -> void:
 
 func _build_slash_layers() -> void:
 	var gradient := Gradient.new()
-	gradient.set_color(0, Color(0.55, 0.82, 1.0, 0.0))
-	gradient.set_color(1, Color(0.55, 0.82, 1.0, 1.0))
+	gradient.set_color(0, Color(1.0,1.0,1.0,1.0))
+	gradient.set_color(1, Color(0.68,0.91,1.0,0.0))
+	gradient.add_point(0.41,Color.WHITE)
+	gradient.add_point(0.76,Color(0.82,0.98,1,0.77))
 	_slash.gradient = gradient
 	_slash.width_curve = _make_width_curve(0.02, 1.0, 0.02)
 	_slash_down.gradient = gradient
@@ -416,7 +401,7 @@ func _build_slash_layers() -> void:
 
 	_slash_core = Line2D.new()
 	_slash_core.name = "SlashCore"
-	_slash_core.width = 2.2
+	_slash_core.width = 2.4
 	_slash_core.default_color = Color(1.0, 1.0, 1.0, 1.0)
 	_slash_core.antialiased = true
 	_slash_core.points = _slash.points
@@ -452,6 +437,9 @@ func _build_slash_layers() -> void:
 	_slash_down_core.z_index = 1
 	_slash_down_core.visible = false
 	_body.add_child(_slash_down_core)
+	for layer in [_slash_core,_slash_glow,_slash_down_core,_slash_down]:
+		layer.width_curve = _make_width_curve(0,1,0)
+		layer.gradient = gradient
 
 func _make_width_curve(start: float, peak: float, end: float) -> Curve:
 	var curve := Curve.new()
@@ -485,54 +473,48 @@ func _update_visual_anim(delta: float) -> void:
 	_update_contact_shadow()
 	_hide_slash_layers()
 	var state := timeline.travel(is_on_floor(),velocity,delta,RUN_MIN_SPEED)
+	var phase := 1-timeline.landing/Timeline.LAND if state=="jump_land" else 0.0
 	var color := Color.WHITE
-	var offset := Vector2.ZERO
 	var facing := _attack_dir if _attack_anim_timer>0 or _pogo_active else _facing
 	_body.scale = Vector2(facing,1)
+	_body.helmet_visible = not _is_dead
+	var combat := false
 	if _death_timer > 0:
 		var fade := clampf((DEATH_ANIM_TIME-_death_timer)/DEATH_DISSOLVE_TIME,0,1)
 		color.a = 1-fade
-		offset.y = 3*fade
-		_play_sheet("idle")
+		state = "rest"
 	elif _revive_timer > 0:
 		color.a = 1-_revive_timer/REVIVE_ANIM_TIME
-		_body.show_pose("jump_land",clampi(int(color.a*4),0,3))
+		phase = color.a
+		state = "jump_land"
 	elif _intro_land_timer > 0:
 		_intro_land_timer = maxf(0,_intro_land_timer-delta)
-		var p := 1-_intro_land_timer/INTRO_LAND_TIME
-		_body.show_pose("jump_land",clampi(int(p*4),0,3))
+		phase = 1-_intro_land_timer/INTRO_LAND_TIME
+		state = "jump_land"
 	elif _rest_timer > 0:
 		_rest_timer = maxf(0,_rest_timer-delta)
 		if absf(controls.axis)>0.1 or not is_on_floor() or _attack_anim_timer>0 or _rest_timer<=0:
 			_end_rest_pose()
-			_play_sheet(state,true)
 		else:
-			var depth := minf(_rest_timer,_rest_total-_rest_timer)
-			_body.show_pose("jump_land",1 if depth>0.17 else 2)
-	elif _show_combat_pose():
+			state = "jump_land"
+			phase = 1-smoothstep(0.0,0.35,minf(_rest_timer,_rest_total-_rest_timer))
+	elif _show_combat_pose(delta):
+		combat = true
 		if _hurt_timer > 0:
 			color = color.lerp(Color("ff8177"),_hurt_timer/HURT_ANIM_TIME)
-		if _pogo_kick_timer>0:
-			offset.y = -2*_pogo_kick_timer/0.18
 	elif traversal != null and traversal.left > 0:
-		_play_sheet("dash")
-	else:
-		_play_sheet(state)
-		var speed := absf(velocity.x)
-		_body.set_gait_rate(speed/RUN_SPEED if state=="run" else speed/100.0)
+		state = "dash"
 	if _weapon_flash_timer>0:
 		color = color.lerp(Color(1.5,1.6,1.4),_weapon_flash_timer/WEAPON_FLASH_TIME)
-	_body.position = offset
 	_body.modulate = color
-	_blade.pose(_sprite.animation,_sprite.frame,has_weapon)
-	var retained := _sprite.animation in [&"walk",&"idle"] or _sprite.sprite_frames.get_frame_texture(_sprite.animation,_sprite.frame) == _sprite.sprite_frames.get_frame_texture("idle",0)
-	_sprite.material = _unarmed if retained and not has_weapon else null
+	if not combat:
+		_body.pose(state,phase,velocity,delta,has_weapon)
 
-func _show_combat_pose() -> bool:
+func _show_combat_pose(delta := 0.0) -> bool:
 	if _is_dead or _revive_timer>0 or _intro_land_timer>0:
 		return false
 	if _hurt_timer>0:
-		_body.show_pose("hurt",clampi(floori((1-_hurt_timer/HURT_ANIM_TIME)*8),0,7))
+		_body.pose("hurt",1-_hurt_timer/HURT_ANIM_TIME,velocity,delta,has_weapon)
 		return true
 	if _attack_anim_timer<=0 and not _pogo_active:
 		return false
@@ -540,19 +522,23 @@ func _show_combat_pose() -> bool:
 	var air := _attack_anim_kind == AttackAnimation.AIR
 	var side := _attack_anim_kind == AttackAnimation.SIDE
 	var key: String = SIDE_ATTACK_SHEETS[_combo_step] if side else "attack_air" if air else "attack_down"
-	var index := Timeline.contact_frame(age,_attack_anim_total,ATTACK_ACTIVE_TIME,air,_pogo_active,_hitstop_timer>0)
-	_body.show_pose(key,index)
-	_blade.pose(key,index,true)
-	var active := index == (Timeline.AIR_STRIKE if air else Timeline.STRIKE)
-	var alpha := 1.0 if active else 1-smoothstep(ATTACK_ACTIVE_TIME,ATTACK_ACTIVE_TIME+0.085,age) if index == 4 else 0.0
+	var index := Timeline.strike_phase(age,_attack_anim_total,ATTACK_ACTIVE_TIME,air,_pogo_active,_hitstop_timer>0)
+	_body.pose(key,index,velocity,delta,true)
+	var peak := Timeline.AIR_STRIKE if air else Timeline.STRIKE
+	var alpha := smoothstep(peak-1.0,peak,index)*(1-smoothstep(peak+0.42,peak+1.0,index))
+	if air and _pogo_active:
+		alpha *= 1.0-smoothstep(0.08,0.20,age)
+	if alpha>0.001:
+		var layers := [_slash,_slash_glow,_slash_core] if side else [_slash_down,_slash_down_glow,_slash_down_core]
+		Stroke.draw(layers,key,index-peak,_attack_running and side)
+		if not _trail_started and index >= peak-0.04:
+			_trail_started = true
+			_burst(_slash if side else _slash_down)
 	if side:
 		_set_side_slash(alpha>0,alpha)
 	else:
-		_set_down_slash(active,1)
+		_set_down_slash(alpha>0,alpha)
 	return true
-
-func _play_sheet(key: String, restart := false) -> void:
-	_body.play_sheet(key,restart)
 
 func _update_contact_shadow() -> void:
 	if _shadow == null:
@@ -798,7 +784,6 @@ func _start_down_slash() -> void:
 	_combo_step = 0
 	_combo_window = 0
 	_attack_root_timer = 0.115
-	_down_trail(false)
 	_attack_dir = _facing
 	_attack_cooldown_timer = ATTACK_COOLDOWN
 	_attack_active_timer = ATTACK_ACTIVE_TIME
@@ -809,10 +794,7 @@ func _start_down_slash() -> void:
 	_hit_this_swing.clear()
 	_pogo_active = false
 	GameManager.play_sfx("swing", -2.0, 0.82)
-	# 下劈的帧图上叠加短促反冲。
-	# 下劈同样要有粒子：沿脚下方那条白痕飞散几缕
-	if _sparks != null:
-		_burst(_slash_down)
+	_trail_started = false
 
 func _start_side_slash(stage: int = 0) -> void:
 	_attack_dir = _facing  # 锁定出手朝向
@@ -848,50 +830,16 @@ func _start_side_slash(stage: int = 0) -> void:
 
 	_hit_this_swing.clear()
 	_pogo_active = false
-	_apply_side_slash_shape()
+	_slash.rotation = RUN_SLASH_ARC_ROT if _attack_running else 0.0
 	GameManager.play_sfx("swing", -2.0, COMBO_STAGE_PITCH[_combo_step])
-	# 叠加局部反冲和披风反馈。
-	if _sparks != null:
-		_burst(_slash)
-
-func _align_trail(nodes: Array, key: String, index: int, width: float) -> void:
-	var grip := Pose.grip(key,index)
-	var hand := Vector2(grip.x,grip.y)*Blade.K
-	var reach := Pose.REACH*Blade.K
-	for line in nodes:
-		line.position = hand
-		line.scale = Vector2.ONE*(reach/width)
-
-func _down_trail(plunge: bool) -> void:
-	var points := _make_arc(Vector2.ZERO,32,7,-0.35 if plunge else -1.56,1.47 if plunge else 0.39,16)
-	var layers := [_slash_down,_slash_down_glow,_slash_down_core]
-	for layer in layers:
-		layer.points = points
-	_align_trail(layers,"attack_air" if plunge else "attack_down",2 if plunge else 3,31)
-
-func _apply_side_slash_shape() -> void:
-	var spec: Dictionary = COMBO_STAGE_ARC[_combo_step]
-	var radius: float = spec["radius"]
-	var rot: float = spec["rot"]
-	if _attack_running:
-		rot += RUN_SLASH_ARC_ROT
-	var pts := _make_arc(Vector2.ZERO, radius, 12.0, spec["from"], spec["to"], 12)
-	_align_trail([_slash,_slash_glow,_slash_core],SIDE_ATTACK_SHEETS[_combo_step],3,radius-5)
-	_slash.points = pts
-	_slash.rotation = rot
-	if _slash_glow != null:
-		_slash_glow.points = pts
-		_slash_glow.rotation = rot
-	if _slash_core != null:
-		_slash_core.points = pts
-		_slash_core.rotation = rot
+	_trail_started = false
 
 func _start_pogo() -> void:
 	_combo_step = 0
 	_combo_window = 0
 	_attack_root_timer = 0
 	_attack_active_timer = 0
-	_down_trail(true)
+	_trail_started = false
 	_attack_dir = _facing  # 锁定出手朝向
 	_pogo_active = true
 	_attack_anim_timer = ATTACK_ANIM_TIME + 0.1
@@ -1061,44 +1009,8 @@ func sit_rest(duration: float = 3.2) -> void:
 	_rest_total = maxf(duration, 1.8)
 	_rest_timer = _rest_total
 
-func _ensure_ground_sword() -> void:
-	if _rest_prop != null and is_instance_valid(_rest_prop):
-		return
-	var prop := Node2D.new()
-	prop.name = "RestSword"
-	prop.z_index = -1
-	var blade := Polygon2D.new()
-	blade.color = Color(0.76, 0.80, 0.83, 1.0)
-	blade.polygon = PackedVector2Array([
-		Vector2(-24, -1.6), Vector2(10, -1.6), Vector2(14, 0),
-		Vector2(10, 1.6), Vector2(-24, 1.6),
-	])
-	prop.add_child(blade)
-	var guard := Polygon2D.new()
-	guard.color = Color(0.50, 0.38, 0.22, 1.0)
-	guard.polygon = PackedVector2Array([
-		Vector2(-27, -5), Vector2(-23, -5), Vector2(-23, 5), Vector2(-27, 5),
-	])
-	prop.add_child(guard)
-	var grip := Polygon2D.new()
-	grip.color = Color(0.26, 0.18, 0.12, 1.0)
-	grip.polygon = PackedVector2Array([
-		Vector2(-35, -1.6), Vector2(-27, -1.6), Vector2(-27, 1.6), Vector2(-35, 1.6),
-	])
-	prop.add_child(grip)
-	get_parent().add_child(prop)
-	prop.global_position = global_position + Vector2(-22.0 * float(_facing), 12.0)
-	prop.rotation = 0.28
-	_rest_prop = prop
-
-func _free_ground_sword() -> void:
-	if _rest_prop != null and is_instance_valid(_rest_prop):
-		_rest_prop.queue_free()
-	_rest_prop = null
-
 func _end_rest_pose() -> void:
 	_rest_timer = 0.0
-	_free_ground_sword()
 
 func play_intro_land() -> void:
 	_intro_land_timer = INTRO_LAND_TIME
@@ -1142,7 +1054,6 @@ func _die() -> void:
 	# 死亡动作期间不要继承受击无敌的闪烁，否则倒地会一闪一闪
 	_invincible_timer = 0.0
 	_body.visible = true
-	# 帧路线下眼睛烤在帧图里，灭眼睛就靠不放光：那盏冷光的能量归零。
 	var eye_glow := _body.get_node_or_null("EyeGlow") as PointLight2D
 	if eye_glow != null:
 		eye_glow.energy = 0.0
@@ -1153,6 +1064,7 @@ func _die() -> void:
 	EventBus.player_died.emit()
 
 func _respawn() -> void:
+	_body.helmet_visible = true
 	global_position = _spawn_point
 	velocity = Vector2.ZERO
 	hp = MAX_HP
@@ -1174,32 +1086,25 @@ func _respawn() -> void:
 	var eye_glow := _body.get_node_or_null("EyeGlow") as PointLight2D
 	if eye_glow != null:
 		eye_glow.energy = 0.5
-	_play_sheet("idle", true)
+	_body.pose("idle",0,velocity,0,has_weapon)
 
 func _drop_helmet() -> void:
-	# AnimatedSprite2D 没有 texture 属性，帧在 sprite_frames 里；
-	# 帧序列没装上就没法定位，直接跳过（宁可不掉盔，也别报错卡死死亡流程）
-	if _sprite == null or _sprite.sprite_frames == null:
-		return
 	if _dropped_helmet != null and is_instance_valid(_dropped_helmet):
 		_dropped_helmet.queue_free()
 	_dropped_helmet = null
 	var level := get_parent()
 	if level == null:
 		return
-	# 道具图是按帧画布坐标切出来的：摘下来那一帧要和头上的盔重合，
-	# 所以直接拿帧画布上的头盔中心乘上 Sprite 的世界变换。
 	var holder := Node2D.new()
 	holder.name = "DroppedHelmet"
 	var sp := Sprite2D.new()
 	sp.texture = HELMET_PROP_TEX
 	sp.centered = true     # 道具图是贴着盔边裁出来的，中心就是盔心
-	var sc := Vector2(0.21538 * float(_facing), 0.21538)   # 和帧图同一套像素尺寸
+	var sc := Vector2(float(_facing),1)*Rig.SCALE*1.85   # 和帧图同一套像素尺寸
 	sp.scale = sc
 	holder.add_child(sp)
 	level.add_child(holder)
-	# 刚摘下来那一帧必须和头上那只重合：直接取"帧画布上盔心现在的世界坐标"
-	holder.global_position = _sprite.get_global_transform() * HELMET_CANVAS_CENTER
+	holder.global_position = _body.to_global(_body.helmet_center())
 	# 插到玩家前面一位：躺在地上要压在玩家脚下，别盖住活着的角色
 	level.move_child(holder, get_index())
 	_dropped_helmet = holder

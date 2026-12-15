@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://yetn278r0eoi"]
-
-[ext_resource type="Script" path="res://scripts/world/tutorial_gate.gd" id="1_gate"]
-
-[node name="TutorialGate" type="StaticBody2D" unique_id=528092069]
-script = ExtResource("1_gate")

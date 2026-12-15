@@ -176,8 +176,11 @@ func pack(rest := false) -> void:
 	Ui.label(page,path,Rect2(661,309,521,44),18,Ui.SEA)
 	Ui.label(page,"上次休整    "+(Atlas.title(book.hearth) if book.hearth!="" else "落钟井"),Rect2(661,370,516,43),18,Ui.FOG)
 	Ui.label(page,"旅时   %s      探索  %d / 13      击败  %d"%[Ui.clock(book.elapsed),book.visited.size(),book.kills],Rect2(661,420,520,48),17,Ui.FOG)
+	var found := book.tally(Journal.SLIPS)
+	var hint := "井底、街顶、断轨下方" if found<3 else "工钱已取出"
+	Ui.label(page,"交班残页   %d / 3       %s"%[found,hint],Rect2(661,467,513,38),17,Ui.SEA)
 	if rest:
-		Ui.label(page,"生命已恢复    ·    在这里可以反复休息",Rect2(661,483,508,43),18,Ui.GOLD)
+		Ui.label(page,"生命已恢复    ·    在这里可以反复休息",Rect2(661,508,508,43),18,Ui.GOLD)
 	_option("继续旅程",Rect2(97,590,191,48),close)
 	_option("查看地图",Rect2(309,590,191,48),map_page)
 	_option("饮用药剂",Rect2(521,590,191,48),_drink,book.tonics<=0 or world.hero.hp>=world.hero.MAX_HP or world.heal_delay>0)

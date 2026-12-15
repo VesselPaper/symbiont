@@ -1,6 +1,5 @@
 [gd_scene format=3 uid="uid://ipsq6yde64m7"]
 
-[ext_resource type="Script" path="res://scripts/world/floor2.gd" id="1_level"]
 [ext_resource type="Script" uid="uid://dncyibwvj170s" path="res://components/abyss_backdrop.gd" id="2_backdrop"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_player"]
 [ext_resource type="Script" uid="uid://bees2eeru2n57" path="res://scripts/world/camera_follow.gd" id="4_cam"]
@@ -8,7 +7,6 @@
 [ext_resource type="Script" uid="uid://cinkkacppjmdy" path="res://components/dialogue.gd" id="6_dlg"]
 
 [node name="Floor2" type="Node2D" unique_id=168809412]
-script = ExtResource("1_level")
 
 [node name="Backdrop" type="Node2D" parent="." unique_id=81116181]
 z_index = -3

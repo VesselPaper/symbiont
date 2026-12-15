@@ -29,6 +29,7 @@ static func _well(r: Plan) -> void:
 	r.enemy("first", "sprout", 1175, 660, 1110, 1238)
 	r.hint(1142, 645, 152, "J   挥剑    ·    击败黏菌，拾取残肢", "vision")
 	r.hint(1305, 655, 108, "到祭坛前按 K 献祭，听见洞中的回声", "vision")
+	r.point("shift_well", "memory", 1710, 660)
 	r.point("well_cache", "coins", 2056, 660, "12")
 	r.point("threshold", "relic", 145, 660)
 	r.prop("cascade", 103, 660, 0.7)
