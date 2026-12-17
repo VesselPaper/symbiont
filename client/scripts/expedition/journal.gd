@@ -71,7 +71,7 @@ func lock_reason(rule: String) -> String:
 		"ram":
 			if not has("ram"): return "撞角还在巢里。引它撞向石壁。"
 		"commission":
-			if not has("commission"): return "泵房锁着。去找工坊前的机械师拿钥匙。"
+			if not has("commission"): return "泵房锁着。先进亮灯的铁匠铺找机械师拿钥匙。"
 		"regulator":
 			if not has("regulator"): return "先帮机械师修好水泵，再到工坊交还调压器。"
 		"bell":

@@ -1,7 +1,8 @@
 extends RefCounted
 ## 双节骨链在模型空间求解。所有旋转绕髋、肩、颈发生，轮廓不随动作整体缩放。
 const Poses = preload("res://scripts/player/poses.gd")
-const SCALE := 38.0 / 270.0
+const MODEL_MULT := 1.5
+const SCALE := (38.0 * MODEL_MULT) / 270.0
 const FOOT := 125.0
 const OFFSET := Vector2(0,13.0-FOOT*SCALE)
 const THIGH := 39.0

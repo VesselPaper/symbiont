@@ -32,7 +32,7 @@ script = ExtResource("1_player")
 [node name="Shadow" type="Node2D" parent="."]
 
 [node name="Blob" type="Sprite2D" parent="Shadow"]
-scale = Vector2(0.42, 0.085)
+scale = Vector2(0.6, 0.115)
 texture = SubResource("GradientTexture2D_shadow")
 
 [node name="Body" parent="." instance=ExtResource("2_body")]

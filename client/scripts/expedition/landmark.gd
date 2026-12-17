@@ -64,12 +64,21 @@ func place(spec: Dictionary, plan: Plan, journal: Journal) -> void:
 		_setup_fixture(kind)
 	renew()
 
+func _is_house_door() -> bool:
+	if site.kind != "exit":
+		return false
+	return site.detail in ["smithy", "shed"] or room.id in ["smithy", "shed"]
+
 func _setup_fixture(kind: String) -> void:
 	match kind:
 		"exit", "lift":
-			marker_y = -81
-			actor = Art.figure(self, "arch", 77, Vector2(0, 2))
-			light = Art.halo(self, Vector2(0, -21), Vector2(56, 86), Color("8bbade4c"))
+			if _is_house_door():
+				marker_y = -76
+				light = Art.halo(self, Vector2(0, -24), Vector2(68, 76), Color("ffd18548"))
+			else:
+				marker_y = -81
+				actor = Art.figure(self, "arch", 77, Vector2(0, 2))
+				light = Art.halo(self, Vector2(0, -21), Vector2(56, 86), Color("8bbade4c"))
 		"fire":
 			Art.figure(self, "coals", 29, Vector2(0, 2))
 			var fire := Fire.new()
@@ -88,6 +97,7 @@ func _setup_fixture(kind: String) -> void:
 			marker_y = -58
 		"cart":
 			actor = Art.figure(self, kind, 40, Vector2(0, -1))
+			light = Art.halo(self, Vector2(0, -18), Vector2(72, 60), Color("86efe840"))
 			ink = Color("b6e5e2")
 		"bell":
 			actor = Art.figure(self, "bell", 74, Vector2(0, 1))
@@ -115,9 +125,19 @@ func renew() -> void:
 		visible = not book.has("regulator") or book.has("graft")
 	elif kind == "exit" or kind == "lift":
 		sealed = not book.has("warden") if kind == "lift" else not book.lock_reason(room.exits[site.detail].rule).is_empty()
-		ink = Color("e5a27c") if sealed else Color("a7e6ef")
-		actor.modulate = Color("a093a2") if sealed else Color.WHITE
-		light.modulate = Color(ink, 0.27)
+		ink = Color("e5a27c") if sealed else (Color("ffe09e") if _is_house_door() else Color("a7e6ef"))
+		if actor != null:
+			actor.modulate = Color("a093a2") if sealed else Color.WHITE
+		if light != null:
+			light.modulate = Color(ink, 0.27)
+	elif kind == "cart":
+		var ready := book.has("regulator")
+		ink = Color("96f0e8") if ready else Color("a2a8b4")
+		if actor != null:
+			actor.modulate = Color.WHITE if ready else Color("7e8490")
+		if light != null:
+			light.visible = ready
+			light.modulate = Color(ink, 0.34)
 	elif kind == "console":
 		done = book.has("power")
 	if done and kind in ["valve", "lever", "altar", "graft", "bell", "console"]:
@@ -131,7 +151,11 @@ func can_reach() -> bool:
 
 func prompt() -> String:
 	match site.kind:
-		"exit": return ("封闭  ·  " if sealed else "前往  ") + Atlas.title(site.detail)
+		"exit":
+			if _is_house_door():
+				return ("走出  " if room.id in ["smithy", "shed"] else "进入  ") + Atlas.title(site.detail)
+			return ("封闭  ·  " if sealed else "前往  ") + Atlas.title(site.detail)
+		"cart": return "乘坐矿车" if book.has("regulator") else "检查矿车"
 		"fuse": return "拾取" + str(site.detail)
 		"valve": return str(site.detail) + ("已打开" if done else "")
 		"altar": return "聆听石眼" if done else PROMPTS.altar
@@ -162,19 +186,25 @@ func _draw() -> void:
 		return
 	match site.kind:
 		"exit", "lift":
-			var gate := PackedVector2Array([Vector2(-21, 0), Vector2(-21, -34), Vector2(-16, -47), Vector2(0, -62),
-				Vector2(16, -47), Vector2(21, -34), Vector2(21, 0)])
-			draw_colored_polygon(gate, Color("080c15ee"))
-			if sealed:
-				for i in range(5):
-					var x := (i - 2.0) * 7
-					draw_line(Vector2(x, -54 + absf(x) * 0.58), Vector2(x, 0), Color("705043"), 2.3)
+			if _is_house_door():
+				var arrow_y := -30.0
+				draw_polyline(PackedVector2Array([
+					Vector2(-5, arrow_y + 4), Vector2(0, arrow_y - 2), Vector2(5, arrow_y + 4)
+				]), Color(ink, 0.85), 1.6, true)
 			else:
-				for n in range(4):
-					draw_rect(Rect2(-20, -1 - n * 2, 40, 0.9), Color("8cc3ca85"))
-				var sign_x := -1 if position.x < room.size.x * 0.5 else 1
-				draw_polyline(PackedVector2Array([Vector2(-3 * sign_x, -29), Vector2(3 * sign_x, -23),
-					Vector2(-3 * sign_x, -17)]), ink, 1.45, true)
+				var gate := PackedVector2Array([Vector2(-21, 0), Vector2(-21, -34), Vector2(-16, -47), Vector2(0, -62),
+					Vector2(16, -47), Vector2(21, -34), Vector2(21, 0)])
+				draw_colored_polygon(gate, Color("080c15ee"))
+				if sealed:
+					for i in range(5):
+						var x := (i - 2.0) * 7
+						draw_line(Vector2(x, -54 + absf(x) * 0.58), Vector2(x, 0), Color("705043"), 2.3)
+				else:
+					for n in range(4):
+						draw_rect(Rect2(-20, -1 - n * 2, 40, 0.9), Color("8cc3ca85"))
+					var sign_x := -1 if position.x < room.size.x * 0.5 else 1
+					draw_polyline(PackedVector2Array([Vector2(-3 * sign_x, -29), Vector2(3 * sign_x, -23),
+						Vector2(-3 * sign_x, -17)]), ink, 1.45, true)
 		"shop":
 			draw_rect(Rect2(-23,-21,46,21),Color("35252a"))
 			for i in 7:

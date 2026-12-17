@@ -33,11 +33,8 @@ static func _well(r: Plan) -> void:
 	r.point("well_cache", "coins", 2056, 660, "12")
 	r.point("threshold", "relic", 145, 660)
 	r.prop("cascade", 103, 660, 0.7)
-	r.prop("ruins", 921, 660)
 	r.prop("shrub", 1868, 660, 1.5)
 	r.prop("shrub", 1980, 660, 1.35)
-	r.prop("lantern", 743, 616, 0.68)
-	r.prop("arch", 1308, 660, 1.18)
 	# 可穿越薄台，左侧短岔道有碎石，主路沿灯向右。
 	r.ledge(1100, 574, 144)
 	r.ledge(1250, 497, 122)
@@ -51,8 +48,6 @@ static func _well(r: Plan) -> void:
 	r.stone(1808, -12, 64, 127)
 	r.hint(1790, 212, 132, "J   斩断盘根", "vine")
 	r.exit_to("pool", 2050, 216, "open_roots")
-	r.prop("lantern", 1475, 418, 0.75)
-	r.prop("lantern", 1708, 216, 0.86)
 	r.prop("arrows", 1021, 660)
 	r.prop("bones", 330, 660, 0.82)
 
@@ -72,10 +67,9 @@ static func _pool(r: Plan) -> void:
 	r.hint(775, 727, 112, "地下河水很急    ·    借两块浮石渡过去")
 	r.prop("cascade", 958, 759, 1.1)
 	r.prop("cascade", 1006, 759, 0.55)
-	r.prop("lantern", 1286, 733)
 	r.enemy("bank", "sprout", 1372, 733, 1314, 1452)
 	r.enemy("far", "sprout", 1573, 733, 1500, 1706)
-	# 沿右壁折返，黄色引路灯附近是下一处落脚点。
+	# 沿右壁折返，逐级跃上浮石到达上层出口。
 	r.ledge(1478, 657, 132)
 	r.ledge(1656, 580, 118)
 	r.ledge(1470, 506, 119)
@@ -84,9 +78,6 @@ static func _pool(r: Plan) -> void:
 	r.ledge(883, 398, 128)
 	r.ledge(0, 389, 781)
 	r.exit_to("gallery", 82, 389)
-	r.prop("lantern", 1712, 580, 0.8)
-	r.prop("lantern", 1152, 365, 0.75)
-	r.prop("arch", 410, 389, 1.1)
 	r.prop("shrub", 118, 733)
 	r.hint(1067, 396, 123, "薄台上按 S 和空格，可向下穿过")
 	# 左上支线比直接起跳高 155，要先从右侧绕到碎台。
@@ -106,7 +97,6 @@ static func _gallery(r: Plan) -> void:
 	r.exit_to("pool", 78, 605)
 	r.point("station", "cart", 245, 605)
 	r.point("gallery_fire", "fire", 422, 605)
-	r.prop("arch", 306, 605, 1.12)
 	r.prop("shrub", 104, 605)
 	r.prop("bones", 514, 605)
 	r.ledge(561, 525, 118)
@@ -126,8 +116,6 @@ static func _gallery(r: Plan) -> void:
 	r.point("rib2", "spire", 1527, 526)
 	r.hint(714, 548, 150, "落下时按 J 下劈，击中敌人会弹起")
 	r.prop("bones", 780, 717)
-	r.prop("lantern", 1313, 641)
-	r.prop("lantern", 1631, 590)
 	r.exit_to("ossuary", 769, 717)
 	r.exit_to("shell", 1737, 590)
 
@@ -140,7 +128,6 @@ static func _shell(r: Plan) -> void:
 	r.ledge(762, 391, 110)
 	r.prop("bones", 381, 470)
 	r.prop("bones", 967, 470)
-	r.prop("lantern", 143, 470, 0.8)
 	r.hint(160, 457, 120, "石壁上全是撞痕。它停不住脚。", "ram")
 
 static func _ossuary(r: Plan) -> void:
@@ -160,5 +147,4 @@ static func _ossuary(r: Plan) -> void:
 	r.enemy("guard", "skeleton", 970, 489, 797, 1103)
 	r.prop("bones", 361, 489)
 	r.prop("bones", 794, 489)
-	r.prop("lantern", 721, 489)
 	r.hint(340, 480, 134, "旧路已断。蒸汽冲刺或跃足能越过这里。", "regulator")

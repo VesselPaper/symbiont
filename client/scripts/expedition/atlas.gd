@@ -13,7 +13,7 @@ const REGIONS := {
 	"mine": {"name": "晶髓矿井", "tint": "82e6de", "music": "floor3"},
 	"engine": {"name": "升井机房", "tint": "ffb373", "music": "floor3"},
 }
-const STATIONS := ["gallery", "village", "junction", "winch"]
+const STATIONS := ["gallery", "shed", "junction", "winch"]
 const START := "well"
 const START_POINT := Vector2(140, 660)
 const ROOMS := {
@@ -23,6 +23,8 @@ const ROOMS := {
 	"shell": ["撞角巢", "karst", "karst", 1170, 660, Vector2(2, 1)],
 	"ossuary": ["无名骨龛", "karst", "karst", 1330, 780, Vector2(1, 2)],
 	"village": ["守灯街", "village", "village", 1980, 810, Vector2(3, 1)],
+	"smithy": ["机械师铁匠铺", "village", "boiler", 1020, 620, Vector2(2, 0)],
+	"shed": ["简陋矿车棚", "village", "boiler", 1340, 820, Vector2(2, 2)],
 	"cistern": ["旧泵房", "village", "boiler", 1820, 920, Vector2(3, 2)],
 	"chapel": ["缄默礼堂", "village", "chapel", 1220, 740, Vector2(3, 0)],
 	"junction": ["转辙站", "mine", "mine", 1880, 960, Vector2(4, 1)],

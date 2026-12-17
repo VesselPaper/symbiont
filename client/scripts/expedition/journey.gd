@@ -38,10 +38,9 @@ func _ready() -> void:
 	camera.name = "Camera"
 	camera.target_path = NodePath("../Player")
 	camera.zoom = Vector2.ONE * 2.21
-	camera.player_screen_offset = 34.0
+	camera.player_screen_offset = 24.0
 	camera.limit_left = 0
 	camera.limit_top = 0
-	camera.vertical_deadzone = 113
 	add_child(camera)
 	add_child(vista)
 	add_child(hud)

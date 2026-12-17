@@ -33,5 +33,5 @@ visible = false
 position = Vector2(-0.97, -3.8)
 color = Color(0.42, 0.46, 1, 1)
 energy = 0.5
-texture_scale = 0.3
+texture_scale = 0.45
 texture = SubResource("GradientTexture2D_eye")

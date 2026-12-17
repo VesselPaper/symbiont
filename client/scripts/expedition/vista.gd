@@ -61,6 +61,19 @@ func place(plan: Plan, camera: Camera2D) -> void:
 	elif room.id == "sump":
 		backdrop.flip_h = true
 		backdrop.modulate = Color("a895c2")
+	elif room.id == "village":
+		backdrop.flip_h = false
+		backdrop.modulate = Color("8b96ae")
+		veil.modulate = Color("6b7c98", 0.065)
+	elif room.id == "smithy":
+		backdrop.flip_h = false
+		backdrop.modulate = Color("6e5548")
+		veil.modulate = Color("ff9e48", 0.11)
+		flecks.color = Color("ffc270", 0.72)
+	elif room.id == "shed":
+		backdrop.flip_h = false
+		backdrop.modulate = Color("545e6e")
+		veil.modulate = Color("869ab2", 0.055)
 	else:
 		backdrop.flip_h = false
 	_process(0)

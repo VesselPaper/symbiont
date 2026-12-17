@@ -14,6 +14,7 @@ signal smashed(spec: Dictionary)
 signal killed(foe)
 var plan: Plan
 var book: Journal
+var dressing: Dressing
 var fixtures: Array[Landmark] = []
 var hazards := Hazards.new()
 var boss: Champion
@@ -22,9 +23,9 @@ func build(room: Plan, journal: Journal) -> void:
 	plan = room
 	book = journal
 	name = "Room_" + room.id
-	var dressing := Dressing.new()
+	dressing = Dressing.new()
 	add_child(dressing)
-	dressing.arrange(plan)
+	dressing.arrange(plan, book)
 	var ground := Stonework.new()
 	ground.name = "Surfaces"
 	ground.z_index = -1
@@ -64,6 +65,8 @@ func populate(hero) -> void:
 					foe.add_collision_exception_with(tile)
 
 func renew() -> void:
+	if dressing != null:
+		dressing.renew()
 	for point in fixtures:
 		point.renew()
 

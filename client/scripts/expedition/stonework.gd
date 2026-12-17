@@ -31,6 +31,10 @@ const WALL_TILE_WORLD := 78.0
 const BOTTOM_HEIGHT := 34.0
 const BOTTOM_INSET := 12.0
 const BOTTOM_TILE_WORLD := 88.0
+const CORNER_WALL_OVERLAP := 26.0
+const CORNER_WALL_FADE := 30.0
+const CORNER_LIP_OVERLAP := 20.0
+const CORNER_LIP_FADE := 26.0
 
 var room: Plan
 var fill_tex: Texture2D
@@ -80,23 +84,61 @@ func _draw() -> void:
 	for surface in room.surfaces:
 		if surface.type == "rock":
 			rocks.append(surface.box)
-	for box in rocks:
-		_bedrock(box)
+	var floor_ref_y := _compute_floor_ref_y(rocks)
+	# 1. 所有实心岩块先用世界坐标连续纹理铺底，避免相邻方块拼缝处出现亮度断层。
+	for i in range(rocks.size()):
+		_bedrock_fill(rocks[i], rocks, i)
+	# 2. 使用统一纵深基准绘制地下暗部过渡，并在暴露顶面下方加柔边阴影。
+	for i in range(rocks.size()):
+		_bedrock_shading(rocks[i], rocks, i, floor_ref_y)
+	# 3. 绘制所有暴露的底面悬岩及左右崖壁包边，在内拐角处平滑渐隐入岩体。
 	for i in range(rocks.size()):
 		_draw_exposed_trims(rocks[i], rocks, i)
+	# 4. 绘制实心岩块暴露顶面的苔藓石缘，内拐角向崖壁根部延伸渐隐衔接。
+	for i in range(rocks.size()):
+		if rocks[i].position.y >= -4.0:
+			_draw_solid_top_lips(rocks[i], rocks, i)
+	# 5. 绘制悬空木台及加厚浮空石台。
 	for surface in room.surfaces:
 		if surface.type == "plank":
 			_wood(surface.box)
-		elif surface.type == "rock":
-			if surface.box.position.y >= -4.0:
-				_lip(surface.box, true)
-		else:
+		elif surface.type != "rock":
 			_floating_stone(surface.box)
-			_lip(surface.box, false)
+			_lip_span(surface.box.position.x, surface.box.end.x, surface.box.position.y, false, false, false)
 
-func _bedrock(box: Rect2) -> void:
-	var offset := Vector2(0, 5) if box.position.y >= -4.0 else Vector2.ZERO
-	var bounds := Rect2(box.position + offset, box.size - offset)
+func _compute_floor_ref_y(rocks: Array[Rect2]) -> float:
+	var best := room.size.y * 0.72
+	var found := false
+	for box in rocks:
+		if box.position.y >= 120.0 and box.end.y >= room.size.y - 4.0:
+			if not found or box.position.y < best:
+				best = box.position.y
+				found = true
+	return best
+
+func _bedrock_fill(box: Rect2, rocks: Array[Rect2], self_idx: int) -> void:
+	var covered_top := _exposed_top_segments(box, rocks, self_idx).is_empty()
+	var top_pad := -1.0 if (box.position.y < -4.0 or covered_top) else 4.0
+	var bounds := Rect2(
+		box.position.x - 0.5,
+		box.position.y + top_pad,
+		box.size.x + 1.0,
+		maxf(1.0, box.size.y - top_pad + 0.5)
+	)
+	_draw_bedrock_rect(bounds)
+	# 若本岩块顶面局部被上方墙体压住（如左壁叠在地面上），补齐该区段顶部 4px 岩体，消除水平缝隙。
+	if not covered_top and box.position.y >= -4.0:
+		for j in range(rocks.size()):
+			if j == self_idx:
+				continue
+			var other := rocks[j]
+			if other.position.y < box.position.y - 1.0 and other.end.y >= box.position.y - 2.0:
+				var ox0 := maxf(box.position.x, other.position.x) - 0.5
+				var ox1 := minf(box.end.x, other.end.x) + 0.5
+				if ox1 - ox0 > 1.0:
+					_draw_bedrock_rect(Rect2(ox0, box.position.y - 2.0, ox1 - ox0, 8.0))
+
+func _draw_bedrock_rect(bounds: Rect2) -> void:
 	draw_rect(bounds, Color("090c14"))
 	if fill_tex != null:
 		var uv_scale := float(fill_tex.get_width()) / FILL_TILE_WORLD
@@ -109,35 +151,50 @@ func _bedrock(box: Rect2) -> void:
 			false,
 			false
 		)
-	var top := bounds.position
-	var end := bounds.end
-	# 顶盖边缘下方柔和投射阴影，突出立体层次同时保留内部岩石、藤蔓、砖石、晶脉与管线细节。
+
+func _bedrock_shading(box: Rect2, rocks: Array[Rect2], self_idx: int, floor_ref_y: float) -> void:
+	var top_segs := _exposed_top_segments(box, rocks, self_idx)
+	# 仅在暴露顶面下方投射柔和阴影，遇到相邻高墙时水平渐隐，防止地下产生竖直硬接缝。
 	if box.position.y >= -4.0:
-		var lip_shadow := minf(26.0, bounds.size.y)
-		var sh_verts := PackedVector2Array([
-			top, Vector2(end.x, top.y),
-			Vector2(end.x, top.y + lip_shadow), Vector2(top.x, top.y + lip_shadow)
-		])
-		draw_polygon(sh_verts, PackedColorArray([
-			Color("05071288"), Color("05071288"),
-			Color("05071200"), Color("05071200")
-		]))
-	var fade_start := top.y + minf(44.0, bounds.size.y)
-	var fade_end := top.y + minf(220.0, bounds.size.y)
-	var deep := Color("0508146e")
-	var clear := Color("05081400")
-	if fade_end > fade_start:
-		var vertices := PackedVector2Array([
-			Vector2(top.x, fade_start), Vector2(end.x, fade_start),
-			Vector2(end.x, fade_end), Vector2(top.x, fade_end)
-		])
-		draw_polygon(vertices, PackedColorArray([clear, clear, deep, deep]))
-	if end.y > fade_end:
-		draw_rect(Rect2(top.x, fade_end, bounds.size.x, end.y - fade_end), deep)
+		var lip_shadow := minf(26.0, maxf(0.0, box.size.y - 4.0))
+		if lip_shadow > 1.0:
+			for seg in top_segs:
+				var left_wall := _has_wall_above(seg.x, box.position.y, rocks, self_idx, -1)
+				var right_wall := _has_wall_above(seg.y, box.position.y, rocks, self_idx, 1)
+				var fl := 24.0 if left_wall else 0.0
+				var fr := 24.0 if right_wall else 0.0
+				_draw_faded_color_rect(
+					Rect2(seg.x, box.position.y + 4.0, seg.y - seg.x, lip_shadow),
+					Color("05071278"),
+					Color("05071200"),
+					fl,
+					fr
+				)
+	# 全房共用同一纵深渐变基准，相邻高低台阶在地下完全连贯无明暗竖线。
+	var fade_start := floor_ref_y + 48.0
+	var fade_end := floor_ref_y + 225.0
+	var y0 := maxf(box.position.y + 4.0, fade_start)
+	var y1 := minf(box.end.y, fade_end)
+	var deep := Color("05081466")
+	if y1 > y0:
+		var t0 := clampf((y0 - fade_start) / (fade_end - fade_start), 0.0, 1.0)
+		var t1 := clampf((y1 - fade_start) / (fade_end - fade_start), 0.0, 1.0)
+		var c0 := Color(deep.r, deep.g, deep.b, deep.a * t0)
+		var c1 := Color(deep.r, deep.g, deep.b, deep.a * t1)
+		draw_polygon(
+			PackedVector2Array([
+				Vector2(box.position.x, y0), Vector2(box.end.x, y0),
+				Vector2(box.end.x, y1), Vector2(box.position.x, y1)
+			]),
+			PackedColorArray([c0, c0, c1, c1])
+		)
+	if box.end.y > fade_end:
+		var dy0 := maxf(box.position.y, fade_end)
+		draw_rect(Rect2(box.position.x, dy0, box.size.x, box.end.y - dy0), deep)
 
 func _draw_exposed_trims(box: Rect2, rocks: Array[Rect2], self_idx: int) -> void:
 	var trim_tint: Color = TRIM_TINTS.get(room.region, Color("cfd6d0"))
-	# 1. 悬空实心岩块或洞顶的底面锯齿包边
+	# 1. 悬空实心岩块或洞顶的底面锯齿包边，两端遇到侧墙时渐隐过渡。
 	if bottom_tex != null and box.end.y < room.size.y - 2.0:
 		var bot_blockers: Array[Vector2] = []
 		for j in range(rocks.size()):
@@ -150,18 +207,24 @@ func _draw_exposed_trims(box: Rect2, rocks: Array[Rect2], self_idx: int) -> void
 			var seg_w := seg.y - seg.x
 			if seg_w < 8.0:
 				continue
-			var dest := Rect2(seg.x - 2.0, box.end.y - BOTTOM_INSET, seg_w + 4.0, BOTTOM_HEIGHT)
-			var u0 := seg.x * (float(bottom_tex.get_width()) / BOTTOM_TILE_WORLD)
-			var uw := (seg_w + 4.0) * (float(bottom_tex.get_width()) / BOTTOM_TILE_WORLD)
-			draw_texture_rect_region(
+			var hit_l := seg.x > box.position.x + 1.0 or _has_wall_below(seg.x, box.end.y, rocks, self_idx, -1)
+			var hit_r := seg.y < box.end.x - 1.0 or _has_wall_below(seg.y, box.end.y, rocks, self_idx, 1)
+			var x0 := seg.x - (16.0 if hit_l else 2.0)
+			var x1 := seg.y + (16.0 if hit_r else 2.0)
+			var dest := Rect2(x0, box.end.y - BOTTOM_INSET, x1 - x0, BOTTOM_HEIGHT)
+			var u0 := x0 * (float(bottom_tex.get_width()) / BOTTOM_TILE_WORLD)
+			var uw := (x1 - x0) * (float(bottom_tex.get_width()) / BOTTOM_TILE_WORLD)
+			_draw_faded_tex_rect(
 				bottom_tex,
 				dest,
 				Rect2(u0, 0.0, uw, float(bottom_tex.get_height())),
 				trim_tint,
-				false,
-				false
+				22.0 if hit_l else 0.0,
+				22.0 if hit_r else 0.0,
+				0.0,
+				0.0
 			)
-	# 2. 左侧暴露崖壁包边
+	# 2. 左侧暴露崖壁包边，在底部内拐角及顶部内拐角处平滑渐隐入地面岩层。
 	if left_tex != null and box.position.x > 1.0:
 		var left_blockers: Array[Vector2] = []
 		for j in range(rocks.size()):
@@ -173,21 +236,31 @@ func _draw_exposed_trims(box: Rect2, rocks: Array[Rect2], self_idx: int) -> void
 		for seg in _subtract_intervals(box.position.y, box.end.y, left_blockers):
 			if seg.y - seg.x < 4.0:
 				continue
-			var y0 := maxf(box.position.y, seg.x)
-			var y1 := minf(box.end.y, seg.y + 14.0)
+			var hits_ceiling := seg.x > box.position.y + 1.0
+			var hits_floor := seg.y < box.end.y - 1.0
+			var at_top_rim := (not hits_ceiling) and box.position.y >= -4.0
+			var at_bot_rim := (not hits_floor) and box.end.y < room.size.y - 2.0
+			var y0 := maxf(box.position.y, seg.x - CORNER_WALL_OVERLAP) if hits_ceiling else (seg.x + 2.0 if at_top_rim else seg.x)
+			var y1 := minf(box.end.y, seg.y + CORNER_WALL_OVERLAP) if hits_floor else seg.y
 			var h := y1 - y0
+			if h < 4.0:
+				continue
+			var ft := CORNER_WALL_FADE if hits_ceiling else (10.0 if at_top_rim else 0.0)
+			var fb := CORNER_WALL_FADE if hits_floor else (10.0 if at_bot_rim else 0.0)
 			var dest := Rect2(box.position.x - WALL_PROTRUDE, y0, WALL_WIDTH, h)
 			var v0 := y0 * (float(left_tex.get_height()) / WALL_TILE_WORLD)
 			var vh := h * (float(left_tex.get_height()) / WALL_TILE_WORLD)
-			draw_texture_rect_region(
+			_draw_faded_tex_rect(
 				left_tex,
 				dest,
 				Rect2(0.0, v0, float(left_tex.get_width()), vh),
 				trim_tint,
-				false,
-				false
+				0.0,
+				6.0,
+				ft,
+				fb
 			)
-	# 3. 右侧暴露崖壁包边
+	# 3. 右侧暴露崖壁包边，在底部内拐角及顶部内拐角处平滑渐隐入地面岩层。
 	if right_tex != null and box.end.x < room.size.x - 1.0:
 		var right_blockers: Array[Vector2] = []
 		for j in range(rocks.size()):
@@ -199,19 +272,213 @@ func _draw_exposed_trims(box: Rect2, rocks: Array[Rect2], self_idx: int) -> void
 		for seg in _subtract_intervals(box.position.y, box.end.y, right_blockers):
 			if seg.y - seg.x < 4.0:
 				continue
-			var y0 := maxf(box.position.y, seg.x)
-			var y1 := minf(box.end.y, seg.y + 14.0)
+			var hits_ceiling := seg.x > box.position.y + 1.0
+			var hits_floor := seg.y < box.end.y - 1.0
+			var at_top_rim := (not hits_ceiling) and box.position.y >= -4.0
+			var at_bot_rim := (not hits_floor) and box.end.y < room.size.y - 2.0
+			var y0 := maxf(box.position.y, seg.x - CORNER_WALL_OVERLAP) if hits_ceiling else (seg.x + 2.0 if at_top_rim else seg.x)
+			var y1 := minf(box.end.y, seg.y + CORNER_WALL_OVERLAP) if hits_floor else seg.y
 			var h := y1 - y0
+			if h < 4.0:
+				continue
+			var ft := CORNER_WALL_FADE if hits_ceiling else (10.0 if at_top_rim else 0.0)
+			var fb := CORNER_WALL_FADE if hits_floor else (10.0 if at_bot_rim else 0.0)
 			var dest := Rect2(box.end.x - WALL_WIDTH + WALL_PROTRUDE, y0, WALL_WIDTH, h)
 			var v0 := y0 * (float(right_tex.get_height()) / WALL_TILE_WORLD)
 			var vh := h * (float(right_tex.get_height()) / WALL_TILE_WORLD)
-			draw_texture_rect_region(
+			_draw_faded_tex_rect(
 				right_tex,
 				dest,
 				Rect2(0.0, v0, float(right_tex.get_width()), vh),
 				trim_tint,
-				false,
-				false
+				6.0,
+				0.0,
+				ft,
+				fb
+			)
+
+func _draw_solid_top_lips(box: Rect2, rocks: Array[Rect2], self_idx: int) -> void:
+	for seg in _exposed_top_segments(box, rocks, self_idx):
+		if seg.y - seg.x < 4.0:
+			continue
+		var left_wall := _has_wall_above(seg.x, box.position.y, rocks, self_idx, -1)
+		var right_wall := _has_wall_above(seg.y, box.position.y, rocks, self_idx, 1)
+		_lip_span(seg.x, seg.y, box.position.y, true, left_wall, right_wall)
+		if left_wall:
+			_draw_inner_corner_shadow(Vector2(seg.x, box.position.y), 1.0)
+		if right_wall:
+			_draw_inner_corner_shadow(Vector2(seg.y, box.position.y), -1.0)
+
+func _exposed_top_segments(box: Rect2, rocks: Array[Rect2], self_idx: int) -> Array[Vector2]:
+	var top_blockers: Array[Vector2] = []
+	for j in range(rocks.size()):
+		if j == self_idx:
+			continue
+		var other := rocks[j]
+		if other.position.y < box.position.y - 1.0 and other.end.y >= box.position.y - 2.0:
+			top_blockers.append(Vector2(other.position.x, other.end.x))
+	return _subtract_intervals(box.position.x, box.end.x, top_blockers)
+
+func _has_wall_above(edge_x: float, floor_y: float, rocks: Array[Rect2], self_idx: int, side_dir: int) -> bool:
+	for j in range(rocks.size()):
+		if j == self_idx:
+			continue
+		var other := rocks[j]
+		if other.position.y >= floor_y - 4.0 or other.end.y < floor_y - 2.0:
+			continue
+		if side_dir < 0:
+			if other.end.x >= edge_x - 3.0 and other.position.x < edge_x - 2.0:
+				return true
+		else:
+			if other.position.x <= edge_x + 3.0 and other.end.x > edge_x + 2.0:
+				return true
+	return false
+
+func _has_wall_below(edge_x: float, ceil_y: float, rocks: Array[Rect2], self_idx: int, side_dir: int) -> bool:
+	for j in range(rocks.size()):
+		if j == self_idx:
+			continue
+		var other := rocks[j]
+		if other.end.y <= ceil_y + 4.0 or other.position.y > ceil_y + 2.0:
+			continue
+		if side_dir < 0:
+			if other.end.x >= edge_x - 3.0 and other.position.x < edge_x - 2.0:
+				return true
+		else:
+			if other.position.x <= edge_x + 3.0 and other.end.x > edge_x + 2.0:
+				return true
+	return false
+
+func _draw_inner_corner_shadow(corner: Vector2, floor_dir: float) -> void:
+	# 内拐角柔和根部闭塞阴影，让垂直崖壁自然扎根进苔藓地面。
+	var center_col := Color(0.02, 0.035, 0.045, 0.38)
+	var edge_col := Color(0.02, 0.035, 0.045, 0.0)
+	var rx := 26.0 * floor_dir
+	var ry := 28.0
+	var steps := 6
+	var prev := corner + Vector2(0.0, -ry)
+	for i in range(1, steps + 1):
+		var ang := (float(i) / steps) * PI * 0.5
+		var curr := corner + Vector2(sin(ang) * rx, -cos(ang) * ry)
+		draw_polygon(
+			PackedVector2Array([corner, prev, curr]),
+			PackedColorArray([center_col, edge_col, edge_col])
+		)
+		prev = curr
+
+func _draw_faded_color_rect(rect: Rect2, top_col: Color, bot_col: Color, fl: float, fr: float) -> void:
+	if rect.size.x <= 0.5 or rect.size.y <= 0.5:
+		return
+	var left_f := minf(fl, rect.size.x * 0.45)
+	var right_f := minf(fr, rect.size.x * 0.45)
+	var xs: Array[float] = [rect.position.x]
+	var ax: Array[float] = [0.0 if left_f > 0.5 else 1.0]
+	if left_f > 0.5:
+		xs.append(rect.position.x + left_f)
+		ax.append(1.0)
+	if right_f > 0.5:
+		var rx := rect.end.x - right_f
+		if rx > xs[xs.size() - 1] + 0.5:
+			xs.append(rx)
+			ax.append(1.0)
+	xs.append(rect.end.x)
+	ax.append(0.0 if right_f > 0.5 else 1.0)
+	for i in range(xs.size() - 1):
+		var x0 := xs[i]
+		var x1 := xs[i + 1]
+		if x1 - x0 <= 0.1:
+			continue
+		var t0 := Color(top_col.r, top_col.g, top_col.b, top_col.a * ax[i])
+		var t1 := Color(top_col.r, top_col.g, top_col.b, top_col.a * ax[i + 1])
+		var b0 := Color(bot_col.r, bot_col.g, bot_col.b, bot_col.a * ax[i])
+		var b1 := Color(bot_col.r, bot_col.g, bot_col.b, bot_col.a * ax[i + 1])
+		draw_polygon(
+			PackedVector2Array([
+				Vector2(x0, rect.position.y), Vector2(x1, rect.position.y),
+				Vector2(x1, rect.end.y), Vector2(x0, rect.end.y)
+			]),
+			PackedColorArray([t0, t1, b1, b0])
+		)
+
+func _draw_faded_tex_rect(
+	tex: Texture2D,
+	dest: Rect2,
+	src_px: Rect2,
+	tint: Color,
+	fl: float,
+	fr: float,
+	ft: float,
+	fb: float
+) -> void:
+	if tex == null or dest.size.x <= 0.5 or dest.size.y <= 0.5:
+		return
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	if tw <= 0.0 or th <= 0.0:
+		return
+	var f_l := minf(fl, dest.size.x * 0.48)
+	var f_r := minf(fr, dest.size.x * 0.48)
+	var f_t := minf(ft, dest.size.y * 0.48)
+	var f_b := minf(fb, dest.size.y * 0.48)
+
+	var xs: Array[float] = [0.0]
+	var ax: Array[float] = [0.0 if f_l > 0.5 else 1.0]
+	if f_l > 0.5:
+		xs.append(f_l / dest.size.x)
+		ax.append(1.0)
+	if f_r > 0.5:
+		var rx := 1.0 - f_r / dest.size.x
+		if rx > xs[xs.size() - 1] + 0.002:
+			xs.append(rx)
+			ax.append(1.0)
+	xs.append(1.0)
+	ax.append(0.0 if f_r > 0.5 else 1.0)
+
+	var ys: Array[float] = [0.0]
+	var ay: Array[float] = [0.0 if f_t > 0.5 else 1.0]
+	if f_t > 0.5:
+		ys.append(f_t / dest.size.y)
+		ay.append(1.0)
+	if f_b > 0.5:
+		var by := 1.0 - f_b / dest.size.y
+		if by > ys[ys.size() - 1] + 0.002:
+			ys.append(by)
+			ay.append(1.0)
+	ys.append(1.0)
+	ay.append(0.0 if f_b > 0.5 else 1.0)
+
+	var u_start := src_px.position.x / tw
+	var u_span := src_px.size.x / tw
+	var v_start := src_px.position.y / th
+	var v_span := src_px.size.y / th
+
+	for iy in range(ys.size() - 1):
+		var ty0 := ys[iy]
+		var ty1 := ys[iy + 1]
+		if ty1 - ty0 <= 0.0005:
+			continue
+		var py0 := dest.position.y + ty0 * dest.size.y
+		var py1 := dest.position.y + ty1 * dest.size.y
+		var v0 := v_start + ty0 * v_span
+		var v1 := v_start + ty1 * v_span
+		for ix in range(xs.size() - 1):
+			var tx0 := xs[ix]
+			var tx1 := xs[ix + 1]
+			if tx1 - tx0 <= 0.0005:
+				continue
+			var px0 := dest.position.x + tx0 * dest.size.x
+			var px1 := dest.position.x + tx1 * dest.size.x
+			var u0 := u_start + tx0 * u_span
+			var u1 := u_start + tx1 * u_span
+			var c00 := Color(tint.r, tint.g, tint.b, tint.a * ax[ix] * ay[iy])
+			var c10 := Color(tint.r, tint.g, tint.b, tint.a * ax[ix + 1] * ay[iy])
+			var c11 := Color(tint.r, tint.g, tint.b, tint.a * ax[ix + 1] * ay[iy + 1])
+			var c01 := Color(tint.r, tint.g, tint.b, tint.a * ax[ix] * ay[iy + 1])
+			draw_polygon(
+				PackedVector2Array([Vector2(px0, py0), Vector2(px1, py0), Vector2(px1, py1), Vector2(px0, py1)]),
+				PackedColorArray([c00, c10, c11, c01]),
+				PackedVector2Array([Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]),
+				tex
 			)
 
 func _subtract_intervals(start_val: float, end_val: float, blockers: Array[Vector2]) -> Array[Vector2]:
@@ -296,25 +563,69 @@ func _floating_stone(box: Rect2) -> void:
 			false
 		)
 
-func _lip(box: Rect2, solid: bool) -> void:
+func _lip_span(
+	seg_x0: float,
+	seg_x1: float,
+	top_y: float,
+	solid: bool,
+	left_wall: bool,
+	right_wall: bool
+) -> void:
 	var data: Array = STRIPS[room.region]
 	var rise := float(data[1] - data[0])
-	var pieces := maxi(1, ceili(box.size.x / 320.0))
-	var width := box.size.x / pieces
+	var ext_l := CORNER_LIP_OVERLAP if (solid and left_wall) else (4.0 if (solid and seg_x0 > 1.0) else 0.45)
+	var ext_r := CORNER_LIP_OVERLAP if (solid and right_wall) else (4.0 if (solid and seg_x1 < room.size.x - 1.0) else 0.45)
+	var full_x0 := seg_x0 - ext_l
+	var full_x1 := seg_x1 + ext_r
+	var full_w := full_x1 - full_x0
+	var pieces := maxi(1, ceili(full_w / 320.0))
+	var step := full_w / pieces
+	var seam_overlap := 14.0 if pieces > 1 else 0.0
 	for n in range(pieces):
-		var x := box.position.x + width * n
-		# 短台选取不同比例的局部纹理，避免把一整排钟乳石压在一起。
-		var span := clampf(width * 3.75, 457, 1234)
+		var px0 := full_x0 + step * n - (seam_overlap * 0.5 if n > 0 else 0.0)
+		var px1 := full_x0 + step * (n + 1) + (seam_overlap * 0.5 if n < pieces - 1 else 0.0)
+		var pw := px1 - px0
+		var span := clampf(pw * 3.75, 457, 1234)
 		var start := 10.0 + rng.randf_range(0.0, 1234.0 - span)
 		var ky := rng.randf_range(0.207, 0.235) if solid else rng.randf_range(0.188, 0.212)
-		var dest := Rect2(x - 0.45, box.position.y - rise * ky, width + 0.9, float(data[2]) * ky)
+		var dest := Rect2(px0, top_y - rise * ky, pw, float(data[2]) * ky)
 		var tint := Color("d8dbd5") if solid else Color("e5e7e2")
 		if room.region == "engine":
 			tint *= Color("ffba94")
-		draw_texture_rect_region(EDGE, dest, Rect2(start, data[0], span, data[2]), tint)
+		var fl := 0.0
+		var fr := 0.0
+		if n == 0:
+			if solid and left_wall:
+				fl = CORNER_LIP_FADE
+			elif solid and seg_x0 > 1.0:
+				fl = 6.0
+		else:
+			fl = seam_overlap
+		if n == pieces - 1:
+			if solid and right_wall:
+				fr = CORNER_LIP_FADE
+			elif solid and seg_x1 < room.size.x - 1.0:
+				fr = 6.0
+		else:
+			fr = seam_overlap
+		_draw_faded_tex_rect(
+			EDGE,
+			dest,
+			Rect2(start, data[0], span, data[2]),
+			tint,
+			fl,
+			fr,
+			0.0,
+			0.0
+		)
 		if not solid:
-			draw_line(Vector2(x + 2, box.position.y), Vector2(x + width - 2, box.position.y),
-					Color(1.0, 0.94, 0.67, 0.45), 1.0, true)
+			draw_line(
+				Vector2(maxf(seg_x0 + 2.0, px0), top_y),
+				Vector2(minf(seg_x1 - 2.0, px1), top_y),
+				Color(1.0, 0.94, 0.67, 0.45),
+				1.0,
+				true
+			)
 
 func _wood(box: Rect2) -> void:
 	var width := box.size.x

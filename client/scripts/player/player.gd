@@ -20,7 +20,7 @@ const RUN_MIN_SPEED := 190.0
 # ---- 垂直移动 ----
 const GRAVITY := 1850.0
 const MAX_FALL_SPEED := 780.0
-const CHARACTER_HEIGHT := 38.0    # 角色视觉身高：帧图里站立约 270 像素，场景里按这个高度换算缩放
+const CHARACTER_HEIGHT := 57.0    # 角色视觉身高：原 38 扩大 1.5 倍，脚底仍对齐碰撞盒底边 +13
 const JUMP_VELOCITY := -619.0     # 跳跃初速：√(2×1850×3.7×28)≈619 → 跳高≈3.7 倍身高，与调整前同高
 const AIR_JUMP_VELOCITY := -545.0 # 二段跳略低于一段，避免拿靴后跳跃高度失控
 const COYOTE_TIME := 0.1        # 离开平台边缘后仍可起跳的宽容时间
@@ -574,6 +574,8 @@ func apply_faction(faction: String) -> void:
 	# 改成 0 + show_behind_parent：仍然画在身体后面，但不再掉到背景下面。
 	_faction_visual.z_index = 0
 	_faction_visual.show_behind_parent = true
+	_faction_visual.scale = Vector2.ONE * Rig.MODEL_MULT
+	_faction_visual.position = Vector2(0.0, 13.0 * (1.0 - Rig.MODEL_MULT))
 	_body.add_child(_faction_visual)
 	if faction == "engineer":
 		# 这是阵营身份（工程师一族的装束），和宝箱里那双“二段跳靴子”不是一回事：
