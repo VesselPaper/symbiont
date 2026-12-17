@@ -118,7 +118,7 @@ server/      # FastAPI 后端
 database/    # 数据库工程
 tools/       # 工具脚本
 deploy/      # docker 部署
-art/         # 美术源文件，sprites_src/player 下为人物素材、动作预览 GIF、8 帧单次跳跃、12 帧骨架行走及 16 帧原模型部件骨骼正侧面行走透明序列，tiles_src/terrain_preview 下为五区包边地板预览素材
+art/         # 美术源文件，sprites_src/player 下为人物素材，tiles_src/terrain_preview 下为五区包边地板预览素材
 doc/         # 课程文档与课堂作业，根目录放老师要求的文件，doc/doc 放仓库自有文档
 share/       # 技术分享材料
 scripts/     # 构建与发布脚本
