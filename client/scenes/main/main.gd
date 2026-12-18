@@ -2,6 +2,7 @@ extends Node2D
 ## 存档的读取、校验和备份均由 SaveSystem 负责，菜单只选择目标。
 const Ui=preload("res://components/folio.gd")
 const Options=preload("res://components/options.gd")
+const MenuStyle=preload("res://components/menu_style.gd")
 const Atlas=preload("res://scripts/expedition/atlas.gd")
 const Art=preload("res://components/art_util.gd")
 const PROLOGUE="res://scenes/world/prologue.tscn"
@@ -58,10 +59,11 @@ func _show(key:String) -> void:
 	ui.add_child(menu)
 	page=key
 	if key!="home":
-		Ui.fill(menu,Rect2(0,0,1280,720),Color("050d19e6"))
+		Ui.fill(menu,Rect2(0,0,1280,720),Color("07101be8"))
 
-func _button(line:String,box:Rect2,action:Callable,disabled:=false) -> Button:
-	var b:=Ui.button(menu,line,box,action,20)
+func _button(line:String,box:Rect2,action:Callable,disabled:=false,role:="plain",left:=false) -> Button:
+	var b:=Ui.button(menu,line,box,action,19)
+	MenuStyle.action(b,role,left)
 	b.disabled=disabled
 	b.focus_entered.connect(_focus.bind(b))
 	buttons.append(b)
@@ -77,82 +79,119 @@ func _focus(b:Button) -> void:
 
 func _home() -> void:
 	_show("home")
-	var latest:=_latest_save_slot()
-	var title:=Ui.label(menu,"共生之缚",Rect2(114,96,495,101),72)
-	title.name="Title"
-	Ui.label(menu,"S  Y  M  B  I  O  N  T",Rect2(121,200,396,41),20,Ui.GOLD)
-	Ui.rule(menu,Vector2(122,264),284,Color("dcc18c99"))
-	var cont:=_button("继续游戏",Rect2(120,300,284,50),_on_continue_pressed,latest<0)
-	cont.name="ContinueButton"
-	cont.visible=latest>=0
-	var y:=356 if latest>=0 else 301
-	_button("开始新游戏",Rect2(120,y,284,50),_on_start_pressed).name="StartButton"
-	_button("存档管理",Rect2(120,y+54,284,50),_slots).name="SlotsButton"
-	_button("声音设置",Rect2(120,y+108,284,50),_settings)
-	_button("井下手册",Rect2(120,y+162,284,50),_guide).name="GuideButton"
-	_button("退出",Rect2(120,y+216,284,50),_on_quit_pressed).name="QuitButton"
-	Ui.label(menu,"第一幕     落钟井",Rect2(122,635,384,47),16,Ui.FOG)
-	Ui.label(menu,"↑ ↓  选择       K  确认",Rect2(832,642,375,37),15,Ui.FOG,Ui.RIGHT)
-	for b in buttons:
-		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_stylebox_override("normal",Ui.style(Color.TRANSPARENT,Color.TRANSPARENT))
-		b.add_theme_stylebox_override("hover",Ui.style(Color("b0945722"),Color.TRANSPARENT))
-		var focus:=Ui.style(Color("e1b77d15"),Ui.GOLD,0,0)
-		focus.border_width_left=3
-		b.add_theme_stylebox_override("focus",focus)
+	var latest := _latest_save_slot()
+	MenuStyle.plate(menu,Rect2(82,70,416,571),Color("0d1823e8"),Color("927858a8"))
+	Ui.fill(menu,Rect2(108,92,45,2),MenuStyle.COPPER)
+	var title := Ui.label(menu,"共生之缚",Rect2(112,111,360,96),64)
+	title.name = "Title"
+	var chapter := "第一幕 · 落钟井"
+	if latest >= 0:
+		var data := SaveSystem._peek(latest)
+		chapter = "上次停在 · " + Atlas.title(data.game_progress.expedition.room)
+	Ui.label(menu,chapter,Rect2(116,209,348,40),18,MenuStyle.COPPER)
+	var y := 268
+	var cont := _button("继续游戏",Rect2(116,y,348,48),_on_continue_pressed,latest<0,"primary",true)
+	cont.name = "ContinueButton"
+	cont.visible = latest >= 0
+	if latest >= 0:
+		y += 55
+	_button("开始新游戏",Rect2(116,y,348,48),_on_start_pressed,false,"plain" if latest>=0 else "primary",true).name="StartButton"
+	_button("存档管理",Rect2(116,y+55,348,48),_slots,false,"plain",true).name="SlotsButton"
+	_button("声音设置",Rect2(116,y+110,348,43),_settings,false,"quiet",true)
+	var guide := _button("井下手册",Rect2(116,y+160,166,43),_guide,false,"quiet")
+	guide.name = "GuideButton"
+	var quit_btn := _button("退出",Rect2(298,y+160,166,43),_on_quit_pressed,false,"quiet")
+	quit_btn.name = "QuitButton"
+	guide.focus_neighbor_right = guide.get_path_to(quit_btn)
+	quit_btn.focus_neighbor_left = quit_btn.get_path_to(guide)
+	Ui.bound_focus(buttons)
+	Ui.label(menu,"方向键 / WASD 选择  ·  K 确认",Rect2(116,588,348,27),15,MenuStyle.QUIET)
 
 func _guide() -> void:
 	_show("guide")
-	Ui.label(menu,"井下手册",Rect2(115,59,650,73),42)
-	Ui.label(menu,"第一幕    落钟井",Rect2(811,72,351,52),19,Ui.GOLD,Ui.RIGHT)
-	Ui.rule(menu,Vector2(118,148),1044)
-	var rows := [
-		["A  D    /    空格","移动和跳跃","在薄台上按 S 加空格穿到下层。"],
-		["J    /    S  +  J","出招","连按三次接横劈、上挑、前刺。按住 S 可向下劈。"],
-		["空中按 J","借力弹起","落向敌人时出手。命中后会向上弹起。"],
-		["K    /    Q","互动和补给","靠近火堆按 K 休息。按 Q 饮用一瓶药剂。"],
-		["Shift","移动能力","修好泵房后可获得冲刺，或选择改造双腿高跳。"],
-		["M    /    Tab    /    Esc","查看旅途","查看地图、翻开旅记，或暂停后保存进度。"]]
-	for i in rows.size():
-		var y := 171+i*62
-		Ui.label(menu,rows[i][0],Rect2(122,y,235,49),20,Ui.SEA)
-		Ui.label(menu,rows[i][1],Rect2(385,y,180,49),21,Ui.GOLD)
-		Ui.label(menu,rows[i][2],Rect2(563,y,610,49),19)
-	Ui.rule(menu,Vector2(118,557),1044)
-	_button("返回",Rect2(117,591,216,50),_home)
-	Ui.label(menu,"初次落井，沿右侧的灯火寻找旧剑。",Rect2(551,593,612,48),18,Ui.FOG,Ui.RIGHT)
+	MenuStyle.header(menu,"井下手册","初次落井，沿灯火寻找旧剑。")
+	MenuStyle.controls(menu)
+	_button("返回",Rect2(112,616,160,48),_home,false,"quiet")
+	MenuStyle.footer(menu,"Esc 返回")
 
 func _settings() -> void:
 	_show("settings")
-	Ui.label(menu,"声音设置",Rect2(159,75,422,69),38)
-	Options.build(menu)
-	_button("返回",Rect2(175,546,227,50),_home)
+	MenuStyle.header(menu,"声音设置")
+	var sliders := Options.build(menu)
+	var back := _button("返回",Rect2(112,604,170,50),_home,false,"quiet")
+	Options.wire_focus(sliders,back)
+	MenuStyle.footer(menu,"← → / A D 调节  ·  自动保存")
 
 func _slots() -> void:
 	_show("slots")
-	Ui.label(menu,"存档管理",Rect2(107,64,618,65),35)
-	_button("切换到单存档" if Settings.multi_save else "启用三存档",Rect2(910,70,254,50),_toggle)
-	Ui.rule(menu,Vector2(110,151),1054)
+	MenuStyle.header(menu,"存档","选择一段旅程，或从空位出发。")
+	var recent := _latest_save_slot()
+	var grid: Array[Array] = []
 	for i in range(SaveSystem.slot_count()):
-		var data:=SaveSystem._peek(i)
-		var y:=183+i*124
-		var taken:=SaveSystem.occupied(i)
-		var label:="空槽位" if not taken else "存档损坏"
-		var info:=""
+		var row_start := buttons.size()
+		var data := SaveSystem._peek(i)
+		var occupied := SaveSystem.occupied(i)
+		var y := 185 + i*125
+		MenuStyle.plate(menu,Rect2(112,y,1056,110),MenuStyle.CARD,MenuStyle.COPPER if i==recent else MenuStyle.EDGE)
+		MenuStyle.plate(menu,Rect2(131,y+22,62,62),Color("222c35"),Color("a1855e"))
+		Ui.label(menu,"%02d" % (i+1),Rect2(132,y+23,60,60),25,MenuStyle.COPPER,Ui.CENTER)
+		var heading := "空存档" if not occupied else "无法读取"
+		var detail := "还没有开始旅程。" if not occupied else "可清除这份记录，或从头开始。"
+		var tag := ""
 		if not data.is_empty():
-			var progress:Dictionary=data.game_progress
-			var exp:Dictionary=progress.expedition
-			label=Atlas.title(exp.room)
-			info=SaveSystem.slot_summary(i)
-			info+="     "+Ui.clock(float(exp.get("elapsed",0)))
-			if SaveSystem._file_data(SaveSystem._save_path(i)).is_empty(): label+="  ·  从备份恢复"
-		Ui.label(menu,"%02d     %s"%[i+1,label],Rect2(114,y,526,41),22,Ui.GOLD)
-		Ui.label(menu,info,Rect2(114,y+41,525,34),16,Ui.FOG)
-		_button("读取",Rect2(658,y+8,142,48),_load_game.bind(i),data.is_empty())
-		_button("新旅程",Rect2(832,y+8,146,48),_confirm.bind(i,false))
-		_button("删除",Rect2(1010,y+8,145,48),_confirm.bind(i,true),not taken)
-	_button("返回",Rect2(106,587,189,50),_home)
-	Ui.label(menu,"手动保存和自动保存都使用当前槽位。切换模式不会删除其他槽位。",Rect2(357,585,833,51),16,Ui.FOG)
+			var exp: Dictionary = data.game_progress.expedition
+			var place := Atlas.title(exp.room)
+			var label := str(data.get("name","")).strip_edges()
+			heading = place if label.is_empty() else (label.left(16)+"…" if label.length()>16 else label)
+			var elapsed := MenuStyle.time_label(float(exp.get("elapsed",0)))
+			var stamp := MenuStyle.date_label(str(data.get("saved_at","")))
+			detail = (place+"   ·   " if not label.is_empty() else "")+elapsed+("   ·   "+stamp if stamp!="" else "")
+			if SaveSystem._file_data(SaveSystem._save_path(i)).is_empty():
+				tag="备份可用"
+			elif i==recent:
+				tag="最近游玩"
+		var name_label := Ui.label(menu,heading,Rect2(215,y+15,440,43),25)
+		name_label.clip_text = true
+		var meta := Ui.label(menu,detail,Rect2(216,y+61,550,28),16,MenuStyle.QUIET)
+		meta.clip_text = true
+		if tag!="":
+			MenuStyle.plate(menu,Rect2(654,y+16,103,31),Color("302a26"),Color("867055"))
+			Ui.label(menu,tag,Rect2(655,y+16,101,31),14,MenuStyle.COPPER,Ui.CENTER)
+		if not data.is_empty():
+			_button("读档",Rect2(776,y+34,111,44),_load_game.bind(i),false,"primary")
+		if occupied:
+			_button("新旅程",Rect2(898,y+34,115,44),_confirm.bind(i,false))
+			_button("删除",Rect2(1024,y+34,120,44),_confirm.bind(i,true),false,"quiet")
+		else:
+			_button("开始新游戏",Rect2(959,y+34,185,44),_confirm.bind(i,false),false,"primary")
+		grid.append(buttons.slice(row_start))
+	var toggle := _button("仅显示 1 份" if Settings.multi_save else "显示 3 份存档",Rect2(934,82,234,49),_toggle,false,"quiet")
+	var back := _button("返回",Rect2(112,594,168,50),_home,false,"quiet")
+	_slot_focus(grid,toggle,back)
+	Ui.label(menu,"切换显示数量不会删除存档。",Rect2(299,597,600,45),17,MenuStyle.QUIET)
+	MenuStyle.footer(menu,"方向键 / WASD 选择  ·  K 确认")
+
+## 左右选同一份存档的操作，上下移到相邻存档的最近按键。
+func _slot_focus(grid: Array[Array], top: Button, bottom: Button) -> void:
+	for i in grid.size():
+		var row := grid[i]
+		for j in row.size():
+			var button: Button = row[j]
+			var up: Button = top if i==0 else _near_button(grid[i-1],button.position.x)
+			var down: Button = bottom if i==grid.size()-1 else _near_button(grid[i+1],button.position.x)
+			button.focus_neighbor_left = button.get_path_to(row[maxi(0,j-1)])
+			button.focus_neighbor_right = button.get_path_to(row[mini(row.size()-1,j+1)])
+			button.focus_neighbor_top = button.get_path_to(up)
+			button.focus_neighbor_bottom = button.get_path_to(down)
+	top.focus_neighbor_bottom = top.get_path_to(_near_button(grid[0],top.position.x))
+	bottom.focus_neighbor_top = bottom.get_path_to(_near_button(grid[-1],bottom.position.x))
+
+func _near_button(row: Array, x: float) -> Button:
+	var best: Button = row[0]
+	for candidate: Button in row:
+		if absf(candidate.position.x-x) < absf(best.position.x-x):
+			best = candidate
+	return best
 
 func _toggle() -> void:
 	Settings.set_multi_save(not Settings.multi_save)
@@ -160,14 +199,21 @@ func _toggle() -> void:
 
 func _confirm(slot:int,erase:bool) -> void:
 	if not SaveSystem.occupied(slot):
-		_new(slot)
+		if erase:
+			_slots()
+		else:
+			_new(slot)
 		return
 	_show("confirm")
-	var msg:="删除本地存档和备份" if erase else "新旅程将覆盖这个槽位的进度"
-	Ui.label(menu,msg,Rect2(181,197,992,80),33)
-	Ui.label(menu,SaveSystem.slot_summary(slot),Rect2(185,288,906,41),20,Ui.GOLD)
-	_button("取消",Rect2(185,395,236,56),_slots)
-	_button("确认删除" if erase else "确认开始",Rect2(455,395,236,56),_delete.bind(slot) if erase else _new.bind(slot))
+	MenuStyle.plate(menu,Rect2(297,179,686,346),MenuStyle.DECK,MenuStyle.COPPER)
+	Ui.label(menu,"删除这段旅程？" if erase else "覆盖这段旅程？",Rect2(336,212,600,59),34)
+	Ui.label(menu,"存档 %02d" % (slot+1),Rect2(338,275,553,31),18,MenuStyle.COPPER)
+	Ui.rule(menu,Vector2(339,320),601)
+	var line := "这份存档的进度和备份都会被删除。" if erase else "新的旅程会替换这份存档。"
+	Ui.label(menu,line,Rect2(338,336,593,61),20,MenuStyle.QUIET)
+	_button("取消",Rect2(338,428,185,51),_slots,false,"quiet")
+	_button("确认删除" if erase else "开始新旅程",Rect2(730,428,209,51),_delete.bind(slot) if erase else _new.bind(slot),false,"danger")
+	MenuStyle.footer(menu,"Esc 返回")
 
 func _delete(slot:int) -> void:
 	SaveSystem.delete_slot(slot)
@@ -207,7 +253,8 @@ func _on_quit_pressed() -> void:
 func _input(event:InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo or _leaving: return
 	if event.keycode==KEY_ESCAPE and page!="home":
-		_home()
+		if page=="confirm": _slots()
+		else: _home()
 	elif event.keycode==KEY_K:
 		var b:=get_viewport().gui_get_focus_owner() as Button
 		if b and not b.disabled: b.pressed.emit()

@@ -99,6 +99,8 @@ func _update_shake(delta: float) -> void:
 
 	if _shake_time <= 0.0:
 		offset = Vector2(0, _dip_offset)
+		_shake_strength = 0.0
+		_shake_duration = 0.0
 		return
 	_shake_time = maxf(_shake_time - delta, 0.0)
 	var fade := _shake_time / maxf(_shake_duration, 0.001)
@@ -108,6 +110,8 @@ func _update_shake(delta: float) -> void:
 	) * _shake_strength * fade + Vector2(0, _dip_offset)
 	if _shake_time <= 0.0:
 		offset = Vector2(0, _dip_offset)
+		_shake_strength = 0.0
+		_shake_duration = 0.0
 
 ## 镜头下压：只动 offset，不影响跟随目标
 func dip(amount: float = 6.0, duration: float = 0.16) -> void:
@@ -117,6 +121,12 @@ func dip(amount: float = 6.0, duration: float = 0.16) -> void:
 
 func _snap_to_target() -> void:
 	_dash_inertia_timer = 0.0
+	_shake_time = 0.0
+	_shake_duration = 0.0
+	_shake_strength = 0.0
+	_dip_time = 0.0
+	_dip_offset = 0.0
+	offset = Vector2.ZERO
 	global_position = _target.global_position + Vector2(0, -player_screen_offset)
 	_clamp_to_limits()
 
@@ -128,5 +138,6 @@ func _clamp_to_limits() -> void:
 	var r := limit_right - half_w
 	var t := limit_top + half_h
 	var b := limit_bottom - half_h
-	global_position.x = clampf(global_position.x, minf(l, r), maxf(l, r))
-	global_position.y = clampf(global_position.y, minf(t, b), maxf(t, b))
+	# 视口比房间还宽/高时锁到中线，不能把反转后的范围当成可移动范围。
+	global_position.x = clampf(global_position.x, l, r) if l <= r else (l + r) * 0.5
+	global_position.y = clampf(global_position.y, t, b) if t <= b else (t + b) * 0.5

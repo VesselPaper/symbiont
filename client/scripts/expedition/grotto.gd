@@ -87,7 +87,7 @@ static func _pool(r: Plan) -> void:
 	r.point("pool_cache", "coins", 221, 198, "18")
 	r.enemy("wing", "moth", 421, 156, 276, 627)
 	r.point("pool_stone", "ore", 692, 389)
-	r.point("pool_spire", "spire", 799, 319)
+	r.point("pool_spire", "spire", 758, 389)
 
 static func _gallery(r: Plan) -> void:
 	r.stone(0, 605, 606)
@@ -112,8 +112,8 @@ static func _gallery(r: Plan) -> void:
 	r.enemy("fly", "moth", 1042, 333, 816, 1160)
 	r.enemy("sentry", "skeleton", 1485, 590, 1422, 1594)
 	r.point("chalk", "ore", 800, 462)
-	r.point("rib", "spire", 1055, 659)
-	r.point("rib2", "spire", 1527, 526)
+	r.point("rib", "spire", 1055, 717)
+	r.point("rib2", "spire", 1527, 590)
 	r.hint(714, 548, 150, "落下时按 J 下劈，击中敌人会弹起")
 	r.prop("bones", 780, 717)
 	r.exit_to("ossuary", 769, 717)

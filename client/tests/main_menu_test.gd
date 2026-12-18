@@ -16,6 +16,11 @@ func _process(delta: float) -> bool:
 	if _menu == null:
 		_gm = root.get_node("/root/GameManager")
 		_save = root.get_node("/root/SaveSystem")
+		# 用独立的测试存档目录，别让本机已有的三个存档槽把开始按钮挡到确认框
+		_save.set("_directory", "user://qa_main_menu")
+		DirAccess.make_dir_recursive_absolute(str(_save.get("_directory")))
+		for slot in range(int(_save.get("MAX_SLOTS"))):
+			_save.call("delete_slot", slot)
 		_gm.set("flags", {})
 		_gm.set("sacrifice_count", 0)
 		_gm.set("state", 0)

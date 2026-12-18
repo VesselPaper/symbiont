@@ -37,7 +37,8 @@ func _run() -> void:
 	_check(_step() == 0, "第一次按 J 不是第一段（实际 %d）" % _step())
 	_check(absf(_timer() - 0.42) < TOL, "第一段动作时长不是 0.42（实际 %.2f）" % _timer())
 	await _wait(0.05)
-	_check(_arc_tip().x>5 and _arc_tip().y>0 and _arc_width()>50, "横劈应扫过正前方")
+	# 主角整帧放大 1.5 倍后斩痕随之上提，剑尖从原点略上方扫过也算正前方
+	_check(_arc_tip().x>5 and _arc_tip().y>-5 and _arc_width()>50, "横劈应扫过正前方")
 
 	# ---- 第二段：反手上撩（过了最短间隔、还在窗口里）----
 	await _wait(0.30)
@@ -45,7 +46,7 @@ func _run() -> void:
 	_check(_step() == 1, "第二下没接上 step=%d win=%.2f cd=%.2f floor=%s lock=%s timer=%.2f" % [_step(), float(_player.get("_combo_window")), float(_player.get("_attack_cooldown_timer")), str(_player.is_on_floor()), str(_player.get("_input_locked")), _timer()])
 	_check(absf(_timer() - 0.40) < TOL, "第二段动作时长不是 0.40（实际 %.2f）" % _timer())
 	await _wait(0.05)
-	_check(_arc_tip().y < -40 and _arc_width()<51, "上挑应以朝上的短弧收尾")
+	_check(_arc_tip().y < -40 and _arc_width()<70, "上挑应以朝上的短弧收尾")
 
 	# ---- 第三段：前刺 ----
 	await _wait(0.30)

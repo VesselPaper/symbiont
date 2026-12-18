@@ -7,24 +7,35 @@ const Controls = preload("res://scripts/player/controls.gd")
 const Timeline = preload("res://scripts/player/timeline.gd")
 const Contacts = preload("res://scripts/player/contacts.gd")
 const HeroBody = preload("res://scripts/player/hero_body.gd")
-const Rig = preload("res://scripts/player/rig.gd")
+const JumpAnim = preload("res://scripts/player/jump_anim.gd")
 var controls := Controls.new()
 var timeline := Timeline.new()
 var contacts := Contacts.new()
+var jump_anim := JumpAnim.new()
 
 # ---- 水平移动 ----
 const RUN_SPEED := 250.0        # 最大跑速 px/s
 const WALK_MIN_SPEED := 12.0
 const RUN_MIN_SPEED := 190.0
 
-# ---- 垂直移动 ----
-const GRAVITY := 1850.0
-const MAX_FALL_SPEED := 780.0
-const CHARACTER_HEIGHT := 57.0    # 角色视觉身高：原 38 扩大 1.5 倍，脚底仍对齐碰撞盒底边 +13
-const JUMP_VELOCITY := -619.0     # 跳跃初速：√(2×1850×3.7×28)≈619 → 跳高≈3.7 倍身高，与调整前同高
-const AIR_JUMP_VELOCITY := -545.0 # 二段跳略低于一段，避免拿靴后跳跃高度失控
-const COYOTE_TIME := 0.1        # 离开平台边缘后仍可起跳的宽容时间
-const JUMP_BUFFER_TIME := 0.15  # 落地前提前按跳的输入缓冲
+# ---- 垂直移动（检查器里可调；手感是原来的固定跳高，不随按键长短变）----
+const CHARACTER_HEIGHT := 57.0    # 角色视觉身高，原 38 的 1.5 倍，脚底仍对齐碰撞盒底边 +13
+@export_group("跳跃手感")
+@export var jump_velocity := -619.0      # 起跳初速 px/s，负值向上
+@export var air_jump_velocity := -545.0  # 蒸汽靴二段跳初速，略低于一段
+@export var gravity := 1850.0            # 上升和下落共用的重力 px/s²
+@export var max_fall_speed := 780.0      # 最大下落速度 px/s
+@export var coyote_time := 0.10          # 走出平台后仍可起跳的容错秒数
+@export var jump_buffer_time := 0.15     # 落地前按跳的输入缓冲秒数
+@export_group("跳跃动画")
+@export var apex_threshold := 80.0       # |竖直速度| 小于它算到最高点 px/s（动画分段用）
+@export var jump_start_time := 0.08      # 起跳段时长（0.06 到 0.10）
+@export var jump_apex_time := 0.10       # 最高点段时长（0.08 到 0.12）
+@export var jump_land_time := 0.13       # 落地段时长（0.10 到 0.16）
+@export var jump_rise_fps := 12.0        # 上升段循环的正常帧率
+@export var jump_fall_fps := 10.0        # 下落段循环的正常帧率
+@export var jump_anim_min_speed := 0.8   # 循环段最慢倍率
+@export var jump_anim_max_speed := 1.3   # 循环段最快倍率
 
 # ---- 攻击 ----
 const ATTACK_DAMAGE := 1
@@ -63,7 +74,7 @@ const HURT_ANIM_TIME := 0.25    # 受击缩身时长
 const DEATH_ANIM_TIME := 1.15   # 化雾 → 头盔落地躺住 → 才复活。留够时间让"盔掉下来"看得清
 const DEATH_DISSOLVE_TIME := 0.26  # 身体化雾用的时间，剩下都留给头盔落地
 const DEATH_HELMET_GRAVITY := 1450.0
-const HELMET_PROP_TEX := preload("res://assets/art/player/helmet_prop.png")
+const HELMET_PROP_TEX := preload("res://assets/art/player/folio/hollow_helm.png")
 ## 摘下来那一帧要和头上的盔重合，所以定位直接按画布坐标算。
 const REVIVE_ANIM_TIME := 0.4   # 复活起身时长
 const INTRO_LAND_TIME := 0.62
@@ -153,7 +164,7 @@ var _spark: CPUParticles2D      # 命中火花
 var _impact_ring: Line2D        # 命中扩散环
 var _impact_tween: Tween
 var _faction := ""               # 第二层阵营：engineer / heretic
-var _faction_visual: Node2D      # 阵营外观：工程师蒸汽靴 / 祭司污化腿
+var _faction_visual: Node2D      # 阵营标记跟随披风后缘，保持手脚的圆形剪影
 var _slash_glow: Line2D         # 横砍外层柔光
 var _trail_started := false
 var _sparks: Node2D
@@ -181,15 +192,16 @@ func _ready() -> void:
 		side_shape.shape = side_shape.shape.duplicate()
 		_side_hitbox_size = (side_shape.shape as RectangleShape2D).size
 	_slash.position = Vector2(8, -6)
-	_slash.width = 8.0
+	_slash.width = 13.0
 	_slash.default_color = Color(0.94, 1.0, 1.0, 0.95)
 	_slash.points = _make_arc(Vector2.ZERO, SLASH_ARC_RADIUS, 12.0, -1.65, 1.0, 12)
 	_slash_down.position = Vector2(5, 8)
-	_slash_down.width = 4.0
+	_slash_down.width = 6.5
 	_slash_down.default_color = Color(0.94, 1.0, 1.0, 0.9)
 	_slash_down.points = _make_arc(Vector2.ZERO, SLASH_DOWN_RADIUS, 9.0, 0.15, 2.95, 10)
 	_build_slash_layers()
 	_build_fx()
+	_apply_jump_settings()
 	# 献祭后会长出寄生组织；先连信号，再按当前献祭数恢复（读档/重生不丢）
 	var gm := get_node_or_null("/root/GameManager")
 	if traversal == null and gm != null and int(gm.get("sacrifice_count")) > 0:
@@ -213,14 +225,14 @@ func _physics_process(delta: float) -> void:
 	if locked:
 		controls.clear()
 	else:
-		controls.sample(delta,has_weapon,JUMP_BUFFER_TIME)
+		controls.sample(delta,has_weapon,jump_buffer_time)
 	if _hitstop_timer > 0:
 		_hitstop_timer = maxf(0,_hitstop_timer-delta)
 		return
 	_update_anim_timers(delta)
 	_update_attack_state(delta)
 	_recoil_timer = maxf(_recoil_timer-delta,0)
-	_coyote_timer = COYOTE_TIME if is_on_floor() else maxf(0,_coyote_timer-delta)
+	_coyote_timer = coyote_time if is_on_floor() else maxf(0,_coyote_timer-delta)
 	if is_on_floor():
 		_air_jumps_left = int(has_steam_boots)
 	var previous_y := global_position.y
@@ -263,7 +275,7 @@ func _apply_horizontal_movement(delta: float) -> void:
 
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
-		velocity.y = minf(velocity.y+GRAVITY*delta,MAX_FALL_SPEED)
+		velocity.y = minf(velocity.y + gravity * delta, max_fall_speed)
 
 func _handle_jump() -> void:
 	if controls.jump <= 0 or _pogo_active:
@@ -271,11 +283,29 @@ func _handle_jump() -> void:
 	if _coyote_timer > 0:
 		controls.jump = 0
 		_coyote_timer = 0
-		velocity.y = JUMP_VELOCITY
+		velocity.y = jump_velocity
 		_air_jumps_left = int(has_steam_boots)
+		jump_anim.begin_jump()
 		GameManager.play_sfx("jump",-3)
 	elif try_air_jump():
 		controls.jump = 0
+
+## 把检查器里的跳跃动画参数交给状态机（每段时长与循环帧率）。
+func _apply_jump_settings() -> void:
+	jump_anim.start_time = jump_start_time
+	jump_anim.apex_time = jump_apex_time
+	jump_anim.land_time = jump_land_time
+	jump_anim.rise_fps = jump_rise_fps
+	jump_anim.fall_fps = jump_fall_fps
+	jump_anim.apex_threshold = apex_threshold
+	jump_anim.max_rise_speed = absf(jump_velocity)
+	jump_anim.min_speed_scale = jump_anim_min_speed
+	jump_anim.max_speed_scale = jump_anim_max_speed
+
+## 每物理帧在移动分量算完后喂给跳跃状态机：只读落地、竖直速度、撞顶、水平输入。
+func _update_jump_anim(delta: float) -> void:
+	_apply_jump_settings()
+	jump_anim.update(delta, is_on_floor(), velocity.y, is_on_ceiling(), not is_zero_approx(controls.axis))
 
 func _try_start_attack() -> void:
 	if not has_weapon or controls.strike <= 0 or _pogo_active:
@@ -325,6 +355,7 @@ func reset_motion() -> void:
 	_cancel_attack()
 	controls.clear()
 	timeline.reset()
+	jump_anim.reset()
 	velocity = Vector2.ZERO
 	_attack_cooldown_timer = 0
 	_air_attack_recovery = 0
@@ -337,7 +368,7 @@ func reset_motion() -> void:
 	_intro_land_timer = 0
 	_was_on_floor = false
 	_body.visible = true
-	_body.bones.reset()
+	_body.reset_pose()
 	_body.pose("idle",0,velocity,0,has_weapon)
 
 func _on_dialogue_started(_dialogue_id: String) -> void:
@@ -380,8 +411,8 @@ func _build_slash_layers() -> void:
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(1.0,1.0,1.0,1.0))
 	gradient.set_color(1, Color(0.68,0.91,1.0,0.0))
-	gradient.add_point(0.41,Color.WHITE)
-	gradient.add_point(0.76,Color(0.82,0.98,1,0.77))
+	gradient.add_point(0.48,Color.WHITE)
+	gradient.add_point(0.84,Color(0.84,0.97,1,0.9))
 	_slash.gradient = gradient
 	_slash.width_curve = _make_width_curve(0.02, 1.0, 0.02)
 	_slash_down.gradient = gradient
@@ -389,8 +420,8 @@ func _build_slash_layers() -> void:
 
 	_slash_glow = Line2D.new()
 	_slash_glow.name = "SlashGlow"
-	_slash_glow.width = 20.0
-	_slash_glow.default_color = Color(0.50, 0.80, 1.0, 0.34)
+	_slash_glow.width = 27.0
+	_slash_glow.default_color = Color(0.46, 0.78, 1.0, 0.46)
 	_slash_glow.antialiased = true
 	_slash_glow.points = _slash.points
 	_slash_glow.position = _slash.position
@@ -417,8 +448,8 @@ func _build_slash_layers() -> void:
 
 	_slash_down_glow = Line2D.new()
 	_slash_down_glow.name = "SlashDownGlow"
-	_slash_down_glow.width = 12.0
-	_slash_down_glow.default_color = Color(0.55, 0.82, 1.0, 0.30)
+	_slash_down_glow.width = 17.0
+	_slash_down_glow.default_color = Color(0.50, 0.80, 1.0, 0.42)
 	_slash_down_glow.antialiased = true
 	_slash_down_glow.points = _slash_down.points
 	_slash_down_glow.position = _slash_down.position
@@ -429,7 +460,7 @@ func _build_slash_layers() -> void:
 
 	_slash_down_core = Line2D.new()
 	_slash_down_core.name = "SlashDownCore"
-	_slash_down_core.width = 1.4
+	_slash_down_core.width = 2.0
 	_slash_down_core.default_color = Color(1.0, 1.0, 1.0, 0.95)
 	_slash_down_core.antialiased = true
 	_slash_down_core.points = _slash_down.points
@@ -454,16 +485,16 @@ func _set_side_slash(visible_now: bool, alpha: float) -> void:
 	_slash_glow.visible = visible_now
 	_slash_core.visible = visible_now
 	_slash.modulate = Color(1, 1, 1, alpha)
-	_slash_glow.modulate = Color(1, 1, 1, alpha * 0.42)
-	_slash_core.modulate = Color(1, 1, 1, minf(1.0, alpha * 1.15))
+	_slash_glow.modulate = Color(1, 1, 1, alpha * 0.56)
+	_slash_core.modulate = Color(1, 1, 1, minf(1.0, alpha * 1.3))
 
 func _set_down_slash(visible_now: bool, alpha: float) -> void:
 	_slash_down.visible = visible_now
 	_slash_down_glow.visible = visible_now
 	_slash_down_core.visible = visible_now
 	_slash_down.modulate = Color(1, 1, 1, alpha)
-	_slash_down_glow.modulate = Color(1, 1, 1, alpha * 0.40)
-	_slash_down_core.modulate = Color(1, 1, 1, minf(1.0, alpha * 1.1))
+	_slash_down_glow.modulate = Color(1, 1, 1, alpha * 0.54)
+	_slash_down_core.modulate = Color(1, 1, 1, minf(1.0, alpha * 1.25))
 
 func _hide_slash_layers() -> void:
 	_set_side_slash(false, 0.0)
@@ -472,8 +503,12 @@ func _hide_slash_layers() -> void:
 func _update_visual_anim(delta: float) -> void:
 	_update_contact_shadow()
 	_hide_slash_layers()
+	_update_jump_anim(delta)
 	var state := timeline.travel(is_on_floor(),velocity,delta,RUN_MIN_SPEED)
-	var phase := 1-timeline.landing/Timeline.LAND if state=="jump_land" else 0.0
+	var phase := 0.0
+	if jump_anim.active():
+		state = jump_anim.clip()
+		phase = jump_anim.phase01()
 	var color := Color.WHITE
 	var facing := _attack_dir if _attack_anim_timer>0 or _pogo_active else _facing
 	_body.scale = Vector2(facing,1)
@@ -482,7 +517,8 @@ func _update_visual_anim(delta: float) -> void:
 	if _death_timer > 0:
 		var fade := clampf((DEATH_ANIM_TIME-_death_timer)/DEATH_DISSOLVE_TIME,0,1)
 		color.a = 1-fade
-		state = "rest"
+		state = "collapse"
+		phase = fade
 	elif _revive_timer > 0:
 		color.a = 1-_revive_timer/REVIVE_ANIM_TIME
 		phase = color.a
@@ -496,19 +532,23 @@ func _update_visual_anim(delta: float) -> void:
 		if absf(controls.axis)>0.1 or not is_on_floor() or _attack_anim_timer>0 or _rest_timer<=0:
 			_end_rest_pose()
 		else:
-			state = "jump_land"
-			phase = 1-smoothstep(0.0,0.35,minf(_rest_timer,_rest_total-_rest_timer))
+			var settle := smoothstep(0.0,0.35,minf(_rest_timer,_rest_total-_rest_timer))
+			state = "rest" if settle>=1.0 else "jump_land"
+			phase = lerpf(1.0,0.34,settle)
 	elif _show_combat_pose(delta):
 		combat = true
 		if _hurt_timer > 0:
 			color = color.lerp(Color("ff8177"),_hurt_timer/HURT_ANIM_TIME)
 	elif traversal != null and traversal.left > 0:
 		state = "dash"
+		phase = 1.0-traversal.left/traversal.DURATION
 	if _weapon_flash_timer>0:
 		color = color.lerp(Color(1.5,1.6,1.4),_weapon_flash_timer/WEAPON_FLASH_TIME)
 	_body.modulate = color
 	if not combat:
 		_body.pose(state,phase,velocity,delta,has_weapon)
+	if is_instance_valid(_faction_visual):
+		_faction_visual.position = _body.marker("charm")
 
 func _show_combat_pose(delta := 0.0) -> bool:
 	if _is_dead or _revive_timer>0 or _intro_land_timer>0:
@@ -520,10 +560,13 @@ func _show_combat_pose(delta := 0.0) -> bool:
 		return false
 	var age := _attack_anim_total-_attack_anim_timer
 	var air := _attack_anim_kind == AttackAnimation.AIR
+	if air and not _pogo_active and is_on_floor():
+		# 保留逻辑后摇，触地的那一帧就开始用脚踩地、披风回落的画面。
+		return false
 	var side := _attack_anim_kind == AttackAnimation.SIDE
 	var key: String = SIDE_ATTACK_SHEETS[_combo_step] if side else "attack_air" if air else "attack_down"
 	var index := Timeline.strike_phase(age,_attack_anim_total,ATTACK_ACTIVE_TIME,air,_pogo_active,_hitstop_timer>0)
-	_body.pose(key,index,velocity,delta,true)
+	_body.pose(key,index,velocity,delta,true,_attack_running and side)
 	var peak := Timeline.AIR_STRIKE if air else Timeline.STRIKE
 	var alpha := smoothstep(peak-1.0,peak,index)*(1-smoothstep(peak+0.42,peak+1.0,index))
 	if air and _pogo_active:
@@ -571,75 +614,24 @@ func apply_faction(faction: String) -> void:
 		_faction_visual.queue_free()
 	_faction_visual = Node2D.new()
 	_faction_visual.name = "FactionVisual"
-	# 改成 0 + show_behind_parent：仍然画在身体后面，但不再掉到背景下面。
-	_faction_visual.z_index = 0
 	_faction_visual.show_behind_parent = true
-	_faction_visual.scale = Vector2.ONE * Rig.MODEL_MULT
-	_faction_visual.position = Vector2(0.0, 13.0 * (1.0 - Rig.MODEL_MULT))
+	_faction_visual.scale = Vector2.ONE * HeroBody.ART_SCALE
 	_body.add_child(_faction_visual)
-	if faction == "engineer":
-		# 这是阵营身份（工程师一族的装束），和宝箱里那双“二段跳靴子”不是一回事：
-		_build_steam_boots(_faction_visual)
-	else:
-		_build_tainted_leg()
+	# 小挂坠悬在披风下沿，随布料起落，保留短肢轮廓。
+	var cord := Line2D.new()
+	cord.points = PackedVector2Array([Vector2(.35,-.34),Vector2(-.62,1.33)])
+	cord.width = .32
+	cord.default_color = Color("8d704d")
+	_faction_visual.add_child(cord)
+	var mark := Polygon2D.new()
+	mark.polygon = PackedVector2Array([Vector2(0,-1),Vector2(.78,0),Vector2(0,1),Vector2(-.78,0)])
+	mark.position = cord.points[1]
+	mark.color = Color("ffc36a") if faction=="engineer" else Color("d493ff")
+	_faction_visual.add_child(mark)
+	_faction_visual.position = _body.marker("charm")
 
 func get_faction() -> String:
 	return _faction
-
-func _build_steam_boots(parent: Node2D) -> void:
-	for dx in [-6.0, 7.0]:
-		var boot := Polygon2D.new()
-		boot.color = Color(0.48, 0.36, 0.20, 1)
-		boot.polygon = PackedVector2Array([
-			Vector2(dx - 6, 8), Vector2(dx + 5, 7), Vector2(dx + 7, 14),
-			Vector2(dx - 7, 14), Vector2(dx - 8, 10),
-		])
-		parent.add_child(boot)
-		var rim := Line2D.new()
-		rim.width = 1.0
-		rim.default_color = Color(0.92, 0.72, 0.36, 0.9)
-		rim.points = PackedVector2Array([
-			Vector2(dx - 7, 10), Vector2(dx + 6, 9),
-		])
-		parent.add_child(rim)
-		var pipe := Line2D.new()
-		pipe.width = 1.4
-		pipe.default_color = Color(0.58, 0.42, 0.23, 0.9)
-		pipe.points = PackedVector2Array([
-			Vector2(dx + (4.0 if dx > 0 else -4.0), 3),
-			Vector2(dx + (6.0 if dx > 0 else -6.0), 8),
-		])
-		parent.add_child(pipe)
-	var tank := Polygon2D.new()
-	tank.color = Color(0.25, 0.24, 0.20, 0.95)
-	tank.polygon = PackedVector2Array([
-		Vector2(-18, -12), Vector2(-10, -13), Vector2(-9, 0), Vector2(-17, 1),
-	])
-	parent.add_child(tank)
-	var tank_rim := Line2D.new()
-	tank_rim.width = 1.0
-	tank_rim.default_color = Color(0.60, 0.46, 0.26, 0.8)
-	tank_rim.points = PackedVector2Array([Vector2(-18, -11), Vector2(-10, -12)])
-	parent.add_child(tank_rim)
-
-func _build_tainted_leg() -> void:
-	for i in range(3):
-		var tendril := Line2D.new()
-		tendril.width = 1.8 - i * 0.3
-		tendril.default_color = Color(0.40, 0.18, 0.50, 0.9)
-		tendril.points = PackedVector2Array([
-			Vector2(5, 2 + i * 2),
-			Vector2(11 + i * 2, 7 + i * 2),
-			Vector2(15 + i * 3, 14 + i * 2),
-		])
-		_faction_visual.add_child(tendril)
-	var knee_eye := Polygon2D.new()
-	knee_eye.color = Color(0.86, 0.58, 1.0, 0.95)
-	knee_eye.position = Vector2(9, 8)
-	knee_eye.polygon = PackedVector2Array([
-		Vector2(-2, -1), Vector2(1, -2), Vector2(2, 1), Vector2(-1, 2),
-	])
-	_faction_visual.add_child(knee_eye)
 
 func _spawn_hit_spark(pos: Vector2, strength: float = 3.6, duration: float = 0.12) -> void:
 	if _spark == null:
@@ -765,7 +757,8 @@ func try_air_jump() -> bool:
 	if not has_steam_boots or _air_jumps_left <= 0:
 		return false
 	_air_jumps_left -= 1
-	velocity.y = AIR_JUMP_VELOCITY
+	velocity.y = air_jump_velocity
+	jump_anim.begin_jump()
 	_spawn_air_jump_fx()
 	GameManager.play_sfx("double_jump", -4.0)
 	return true
@@ -1101,9 +1094,9 @@ func _drop_helmet() -> void:
 	holder.name = "DroppedHelmet"
 	var sp := Sprite2D.new()
 	sp.texture = HELMET_PROP_TEX
-	sp.centered = true     # 道具图是贴着盔边裁出来的，中心就是盔心
-	var sc := Vector2(float(_facing),1)*Rig.SCALE*1.85   # 和帧图同一套像素尺寸
-	sp.scale = sc
+	sp.centered = true
+	sp.scale = Vector2(_body.scale.x,1)*HeroBody.HELMET_SCALE*HeroBody.ART_SCALE
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	holder.add_child(sp)
 	level.add_child(holder)
 	holder.global_position = _body.to_global(_body.helmet_center())
@@ -1172,7 +1165,7 @@ func _find_helmet_ground(from: Vector2) -> float:
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
 		return INF
-	return float((hit["position"] as Vector2).y) - 1.0
+	return float((hit["position"] as Vector2).y) - 124.0 * HeroBody.HELMET_SCALE * HeroBody.ART_SCALE
 
 func _update_helmet_prop(delta: float) -> void:
 	if _dropped_helmet == null or not is_instance_valid(_dropped_helmet):

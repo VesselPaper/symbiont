@@ -35,7 +35,7 @@ func _physics_process(_delta: float) -> bool:
 	if _frame == 30:
 		_check_frames()
 		if _fail != 0:
-			printerr("[player_frames] 骨架检查就没过，后面的状态切换不再跑")
+			printerr("[player_frames] 帧图检查没有通过，后面的状态切换不再跑")
 			quit(1)
 			return true
 		return false
@@ -66,33 +66,89 @@ func _check_frames() -> void:
 	var rig = _player.get_node("Body")
 	_check(rig.current_sheet()=="idle","初始姿势")
 	_check(not rig.has_node("Grip"),"不使用独立剑模型")
-	var poses = load("res://scripts/player/poses.gd")
-	var rig_type = load("res://scripts/player/rig.gd")
-	var bones = rig_type.new()
-	var contacts := {}
-	var ok := true
 	var low := INF
 	var high := -INF
+	var seen := {}
 	for i in 150:
-		bones.sample("idle",0,Vector2.ZERO,1.0/60.0)
-		low = minf(low,bones.neck.y)
-		high = maxf(high,bones.neck.y)
-	_check(high-low>3,"呼吸有起伏")
-	for name in ["walk","run","jump_start","jump_rise","jump_apex","jump_fall","jump_land","dash",
-			"attack_side","attack_rise","attack_thrust","attack_down","attack_air","hurt"]:
-		for i in 61:
-			var p := i/60.0
-			var phase := p*(5 if name=="attack_air" else 6) if poses.STRIKES.has(name) else p
-			bones.sample(name,phase,Vector2(223,p*1100-550),1.0/60.0)
-			for limb in [bones.front_leg,bones.back_leg,bones.front_arm,bones.back_arm]:
-				ok = ok and absf(limb.base.distance_to(limb.hinge)-limb.length)<0.005
-				ok = ok and absf(limb.hinge.distance_to(limb.end)-limb.length)<0.005
-			if poses.STRIKES.has(name) and i==(24 if name=="attack_air" else 30):
-				contacts[Vector2i(bones.neck)] = true
-			if name in ["walk","run"]:
-				ok = ok and absf(maxf(bones.front_leg.end.y,bones.back_leg.end.y)-125)<0.01
-	_check(ok,"全动作双臂和双腿骨长稳定，跑步始终有支撑脚")
-	_check(contacts.size()==5,"五种攻击的重心和出手轮廓可区分")
+		rig.pose("idle",0,Vector2.ZERO,1.0/60.0,false)
+		var y: float = rig.marker("neck").y
+		seen[rig.current_frame()] = true
+		low = minf(low,y)
+		high = maxf(high,y)
+	_check(seen.size()==5,"待机五帧斗篷循环全部播到")
+	var ok := true
+	var count := 0
+	var contacts := {}
+	for name in ["idle","walk","run","jump_start","jump_rise","jump_apex","jump_fall","jump_land",
+			"dash","attack_side","attack_rise","attack_thrust","attack_down","attack_air","hurt","rest","collapse"]:
+		var sheet: Dictionary = rig.sheet_info(name)
+		var striking := sheet.has("phase")
+		var n: int = sheet.equipped.size()
+		count += n
+		ok = ok and n>0 and sheet.unarmed.size()==n
+		for i in n:
+			rig.select_frame(name,i,false)
+			var plain: Dictionary = rig.drawing()
+			rig.select_frame(name,i,true)
+			var equipped: Dictionary = rig.drawing()
+			ok = ok and plain.neck == equipped.neck and plain.eye == equipped.eye
+			ok = ok and plain.hand == equipped.hand and plain.mount == equipped.mount
+			ok = ok and (not striking or sheet.unarmed[i]==sheet.equipped[i])
+			ok = ok and rig.current_frame()==i
+		if striking:
+			var air: bool = name=="attack_air"
+			var rest: int = rig.sheet_info("jump_fall" if air else "idle").equipped[0]
+			ok = ok and sheet.equipped[0]==rest and sheet.equipped[-1]==rest
+			var contact := 2.0 if air else 3.0
+			rig.pose(name,contact,Vector2.ZERO,0,true)
+			contacts[rig.marker("neck")] = true
+			ok = ok and rig.glow.position == rig.marker("eye")
+			var held: int = rig.current_frame()
+			rig.pose(name,contact,Vector2.ZERO,.1,true)
+			ok = ok and rig.current_frame()==held
+	_check(ok and count==198,"整帧切换、拾剑对位、攻击首尾和停顿稳定")
+	_check(contacts.size()==3,"横劈、上挑、下劈的出手轮廓可区分")
+	_check_drawn_counts()
+	rig.reset_pose()
+	rig.pose("jump_start",0,Vector2(250,-600),0,true)
+	var start: Dictionary = rig.sheet_info("jump_start")
+	_check(rig.current_sheet()=="jump_start" and rig.current_frame()==0,"起跳从第一帧起步")
+	_check(_jump_order(start.equipped)==[0,1,2,3,4],"起跳取 1 到 5 帧")
+	_check(start.variants.running.equipped.size()==start.equipped.size(),"跑跳沿用同一组跳跃帧")
+	rig.pose("attack_air",2,Vector2(0,450),0,true)
+	rig.pose("jump_land",0,Vector2.ZERO,0,true)
+	var land: Dictionary = rig.sheet_info("jump_land")
+	_check(rig.current_sheet()=="jump_land" and land.variants.plunge.equipped.size()==land.equipped.size(),"下劈落地沿用落地帧")
+	rig.reset_pose()
+	rig.pose("idle",0,Vector2.ZERO,0,false)
+
+func _check_drawn_counts() -> void:
+	var rig = _player.get_node("Body")
+	var expect := {
+		"idle":5,"walk":16,"run":16,"jump_start":5,"jump_rise":6,"jump_apex":2,"jump_fall":2,"jump_land":6,
+		"attack_side":27,"attack_rise":15,"attack_thrust":27,"attack_down":24,"attack_air":24}
+	var ok := true
+	for name in expect:
+		ok = ok and rig.sheet_info(name).equipped.size()==int(expect[name])
+	_check(ok,"跳跃和攻击改用手绘帧")
+	_check(_jump_order(rig.sheet_info("jump_start").equipped)==[0,1,2,3,4],"起跳取 1 到 5 帧")
+	_check(_jump_order(rig.sheet_info("jump_rise").equipped)==[5,6,7,8,7,6],"上升取 6 到 9 帧，首尾接不上用往返")
+	_check(_jump_order(rig.sheet_info("jump_apex").equipped)==[9,10],"最高点取 10 到 11 帧")
+	_check(_jump_order(rig.sheet_info("jump_fall").equipped)==[11,12],"下落取 12 到 13 帧")
+	_check(_jump_order(rig.sheet_info("jump_land").equipped)==[13,14,15,16,17,18],"落地取 14 到 19 帧")
+	var covered := {}
+	for name in ["jump_start","jump_rise","jump_apex","jump_fall","jump_land"]:
+		for off in _jump_order(rig.sheet_info(name).equipped):
+			covered[int(off)] = true
+	_check(covered.size()==19 and covered.has(0) and covered.has(18),"跳跃五段用完 19 帧不重不漏")
+
+## 手绘帧在图集里按 jump_01 起始的编号连续存放，返回相对第一帧的偏移
+func _jump_order(ids: Array) -> Array:
+	var base: int = int(_player.get_node("Body").sheet_info("jump_start").equipped[0])
+	var out := []
+	for id in ids:
+		out.append(int(id)-base)
+	return out
 
 func _check_life_cycle() -> void:
 	var eye := _player.get_node_or_null("Body/EyeGlow") as PointLight2D

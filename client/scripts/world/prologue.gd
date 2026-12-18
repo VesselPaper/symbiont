@@ -2,7 +2,7 @@ extends Node2D
 ## 交班钟、失落的名牌、落井。井底最后一段下落交给可操作角色的物理系统。
 const Art = preload("res://scripts/expedition/illustrations.gd")
 const Atlas = preload("res://scripts/expedition/atlas.gd")
-const Rig = preload("res://scripts/player/rig.gd")
+const HeroBody = preload("res://scripts/player/hero_body.gd")
 const Ui = preload("res://components/folio.gd")
 const LENGTH := 15.6
 const HOLD := 1.2
@@ -57,7 +57,7 @@ func _process(dt: float) -> void:
 		var turn := lerpf(-1.16,0.0,smoothstep(5.1,10,age))+0.09*sin(fall*2.8)
 		diver.visible = true
 		diver.position = center
-		diver.scale = Vector2.ONE*size*(4.15/Rig.MODEL_MULT)
+		diver.scale = Vector2.ONE*size*(4.15/HeroBody.ART_SCALE)
 		diver.rotation = turn
 		diver.pose("jump_fall",0,Vector2(0,320+sin(fall*3)*115+leave*160),dt,false)
 
