@@ -7,6 +7,9 @@ const Journal = preload("res://scripts/expedition/journal.gd")
 const Shop = preload("res://scripts/expedition/workshop.gd")
 const Chart = preload("res://scripts/expedition/chart.gd")
 const Options = preload("res://components/options.gd")
+const MenuStyle = preload("res://components/menu_style.gd")
+const COMPACT_PAGES := ["pause","return","settings","controls"]
+const MAIN_MENU := "res://scenes/main/main.tscn"
 var world
 var book: Journal
 var page: Control
@@ -15,6 +18,7 @@ var dialogue := ""
 var actions: Array[Button] = []
 var by_fire := false
 var status: Label
+var returning_to_menu := false
 
 func setup(host) -> void:
 	world = host
@@ -28,6 +32,7 @@ func _clear() -> void:
 		page.queue_free()
 		page = null
 	actions.clear()
+	status = null
 	if dialogue != "":
 		EventBus.dialogue_finished.emit(dialogue)
 		dialogue = ""
@@ -48,16 +53,21 @@ func _begin(key: String, title: String, subtitle := "") -> void:
 	page = Control.new()
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(page)
-	Ui.fill(page, Rect2(0,0,1280,720), Color("04091494") if key=="talk" else Color("030915ec"))
-	if key != "talk":
+	if key in COMPACT_PAGES:
+		Ui.fill(page, Rect2(0,0,1280,720), Color("070e18b8") if key in ["pause","return"] else Color("07101bec"))
+	else:
+		Ui.fill(page, Rect2(0,0,1280,720), Color("04091494") if key=="talk" else Color("030915ec"))
+	if key != "talk" and key not in COMPACT_PAGES:
 		Ui.label(page,title,Rect2(92,46,570,59),35)
 		Ui.label(page,subtitle,Rect2(531,60,657,40),18,Ui.GOLD,Ui.RIGHT)
 		Ui.rule(page,Vector2(94,125),1092)
-		Ui.label(page,"方向键选择     K 确认     Esc 返回",Rect2(685,646,500,35),16,Ui.FOG,Ui.RIGHT)
+		Ui.label(page,"方向键 / WASD 选择     K 确认     Esc 返回",Rect2(635,646,550,35),16,Ui.FOG,Ui.RIGHT)
 	GameManager.play_sfx("ui", -9)
 
-func _option(line: String, box: Rect2, callback: Callable, disabled := false) -> Button:
+func _option(line: String, box: Rect2, callback: Callable, disabled := false, role := "plain", left := false) -> Button:
 	var b := Ui.button(page,line,box,callback,18)
+	if mode in COMPACT_PAGES:
+		MenuStyle.action(b,role,left)
 	b.disabled = disabled
 	actions.append(b)
 	Ui.bound_focus(actions)
@@ -66,7 +76,7 @@ func _option(line: String, box: Rect2, callback: Callable, disabled := false) ->
 	return b
 
 func _back() -> void:
-	if mode=="settings":
+	if mode in ["settings","return","controls"]:
 		pause_page()
 	elif mode=="map" and by_fire:
 		pack(true)
@@ -74,7 +84,7 @@ func _back() -> void:
 		close()
 
 func _input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo or world == null:
+	if returning_to_menu or not event is InputEventKey or not event.pressed or event.echo or world == null:
 		return
 	var code: int = event.keycode
 	if mode == "":
@@ -88,9 +98,13 @@ func _input(event: InputEvent) -> void:
 	elif code == KEY_ESCAPE:
 		_back()
 	elif code == KEY_K:
-		var b := get_viewport().gui_get_focus_owner() as Button
+		var viewport := get_viewport()
+		var b := viewport.gui_get_focus_owner() as Button
+		# 确认键先消费，再执行可换页或换场景的回调。
+		viewport.set_input_as_handled()
 		if b and not b.disabled and page.is_ancestor_of(b):
 			b.pressed.emit()
+		return
 	elif code == KEY_M and mode in ["bag","map"]:
 		if mode=="map": _back()
 		else: map_page()
@@ -200,37 +214,81 @@ func map_page() -> void:
 	_option("返回",Rect2(97,632,159,47),_back)
 
 func pause_page() -> void:
-	_begin("pause","暂停",Atlas.area(book.room)+"    /    "+Atlas.title(book.room))
-	for i in range(5):
-		_option(["继续游戏","保存进度","查看旅记","声音设置","返回主菜单"][i],Rect2(101,176+i*79,298,54),[close,_save,pack,settings,_return_prompt][i])
-	Ui.label(page,"操作",Rect2(565,157,390,50),23,Ui.GOLD)
-	var lines := "A  D     移动            空格     跳跃\nS  +  空格     下穿薄台          Shift     移动能力\nJ     攻击，连续按三次可连击，空中按下劈\nK     互动或确认         Q     饮用药剂\nM     地图        Tab     旅记        Esc     返回"
-	Ui.label(page,lines,Rect2(565,214,614,246),19,Ui.PAPER,HORIZONTAL_ALIGNMENT_LEFT,true)
-	status=Ui.label(page,"",Rect2(565,492,612,67),18,Ui.SEA)
+	_begin("pause","暂停")
+	MenuStyle.plate(page,Rect2(100,75,427,571),MenuStyle.DECK,MenuStyle.EDGE)
+	Ui.label(page,"暂停",Rect2(133,93,356,70),43)
+	Ui.rule(page,Vector2(135,180),356)
+	var rows := [
+		["继续游戏",close,"primary"],
+		["保存进度",_save,"plain"],
+		["查看旅记",pack,"plain"],
+		["声音设置",settings,"quiet"],
+		["返回主菜单",_return_prompt,"quiet"]]
+	for i in rows.size():
+		var row: Array = rows[i]
+		_option(row[0],Rect2(134,204 + i*70,355,54),row[1],false,row[2],true)
+	MenuStyle.plate(page,Rect2(580,154,610,362))
+	Ui.label(page,"当前旅程",Rect2(611,180,543,36),19,MenuStyle.COPPER)
+	Ui.label(page,Atlas.title(book.room),Rect2(610,225,544,70),36)
+	Ui.label(page,Atlas.area(book.room)+"   ·   "+MenuStyle.time_label(book.elapsed),Rect2(613,298,544,36),18,MenuStyle.QUIET)
+	Ui.rule(page,Vector2(613,353),545)
+	status=Ui.label(page,"存档 %02d" % (GameManager.active_slot+1),Rect2(614,374,351,39),18,MenuStyle.QUIET)
+	_option("操作提示",Rect2(612,431,171,48),_controls,false,"quiet")
+	MenuStyle.footer(page,"Esc 继续  ·  K 确认")
+
+func _controls() -> void:
+	_begin("controls","操作提示")
+	MenuStyle.header(page,"操作提示")
+	MenuStyle.controls(page)
+	_option("返回",Rect2(112,616,170,48),pause_page,false,"quiet")
+	MenuStyle.footer(page,"Esc 返回")
 
 func settings() -> void:
-	_begin("settings","声音设置","修改后自动保存")
-	Options.build(page)
-	_option("返回",Rect2(104,571,193,50),pause_page)
+	_begin("settings","声音设置")
+	MenuStyle.header(page,"声音设置")
+	var sliders := Options.build(page)
+	var back := _option("返回",Rect2(112,604,170,50),pause_page,false,"quiet")
+	Options.wire_focus(sliders,back)
+	MenuStyle.footer(page,"← → / A D 调节  ·  自动保存")
 
 func _save() -> void:
-	status.text="已保存到存档 %d"%(GameManager.active_slot+1) if SaveSystem.save(GameManager.active_slot) else "写入失败，进度未保存"
+	status.text="已保存 · 存档 %02d"%(GameManager.active_slot+1) if SaveSystem.save(GameManager.active_slot) else "没能保存，请重试。"
 
 func _return_prompt() -> void:
-	_begin("return","返回主菜单","")
-	Ui.label(page,"离开前要保存当前进度吗？",Rect2(110,229,1010,65),24)
-	_option("取消",Rect2(110,366,210,52),pause_page)
-	_option("保存并退出",Rect2(346,366,210,52),_main.bind(true))
-	_option("不保存退出",Rect2(582,366,210,52),_main.bind(false))
-	status=Ui.label(page,"",Rect2(110,446,900,60),18,Ui.DANGER)
+	_begin("return","返回主菜单")
+	MenuStyle.plate(page,Rect2(254,173,772,364),MenuStyle.DECK,MenuStyle.COPPER)
+	Ui.label(page,"返回主菜单",Rect2(292,206,693,56),36)
+	Ui.label(page,"离开前，保存这段旅程吗？",Rect2(294,272,691,45),21,MenuStyle.QUIET)
+	Ui.rule(page,Vector2(295,333),687)
+	_option("取消",Rect2(292,372,150,52),pause_page,false,"quiet")
+	_option("保存并返回",Rect2(478,372,248,52),_main.bind(true),false,"primary")
+	_option("不保存并返回",Rect2(748,372,238,52),_main.bind(false),false,"quiet")
+	status=Ui.label(page,"",Rect2(294,451,690,53),18,Ui.DANGER,HORIZONTAL_ALIGNMENT_LEFT,true)
 
 func _main(save_first: bool) -> void:
-	if save_first and not SaveSystem.save(GameManager.active_slot):
-		status.text="保存失败，请检查剩余空间。"
+	if returning_to_menu:
 		return
-	close()
-	GameManager.state=GameManager.GameState.MAIN_MENU
-	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+	returning_to_menu = true
+	# 不在按钮/输入回调中拆掉当前关卡。连按 K 或双击也只转场一次。
+	_finish_return.call_deferred(save_first)
+
+func _finish_return(save_first: bool) -> void:
+	if save_first and not SaveSystem.save(GameManager.active_slot):
+		_return_failed("保存失败，当前进度还在，请检查存档位置后重试。")
+		return
+	var tree := get_tree()
+	# 失败时保持暂停页可操作，不先清 UI，也不把游戏状态切到主菜单。
+	if tree.change_scene_to_file(MAIN_MENU) != OK:
+		_return_failed("无法打开主菜单，请重试。")
+		return
+	GameManager.state = GameManager.GameState.MAIN_MENU
+	tree.paused = false
+
+func _return_failed(message: String) -> void:
+	returning_to_menu = false
+	if not is_instance_valid(status):
+		status = Ui.label(page, "", Rect2(110,565,1050,48), 18, Ui.DANGER)
+	status.text = message
 
 func ending() -> void:
 	var ending_id := "true_he" if book.has("relic") else "transformed" if book.has("covenant") else "human"

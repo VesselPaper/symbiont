@@ -1,0 +1,10 @@
+{
+  "name": "symbiont-cels",
+  "private": true,
+  "description": "Offline paint and atlas tools for the traveller",
+  "scripts": {
+    "build": "node render.cjs",
+    "check": "node verify.cjs"
+  },
+  "dependencies": { "@napi-rs/canvas": "0.1.80" }
+}

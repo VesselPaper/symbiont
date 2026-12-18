@@ -26,7 +26,6 @@ var marker_y := -54.0
 var ink := AMBER
 var sealed := false
 var done := false
-var icon_base := Vector2.ZERO
 
 func place(spec: Dictionary, plan: Plan, journal: Journal) -> void:
 	site = spec
@@ -47,17 +46,15 @@ func place(spec: Dictionary, plan: Plan, journal: Journal) -> void:
 	time = position.x / 31.0
 	var kind: String = spec.kind
 	if kind in COLLECT:
-		actor = Art.figure(self, kind, SIZES[kind])
+		actor = Art.grounded_figure(self, kind, SIZES[kind])
 		marker_y = -float(SIZES[kind]) - 13
-		if kind != "sword":
-			icon_base.y = -4
 		ink = HEAL if kind == "tonic" else Color("a8fafa") if kind in ["fuse", "sword"] else AMBER
 		light = Art.halo(self, Vector2(0, -14), Vector2(62, 58), Color(ink, 0.31))
 	elif kind in NPC:
 		ink = Color("ffe6ab")
 		marker_y = -77 if kind == "priest" else -65
 		Art.halo(self, Vector2(0, -19), Vector2(97, 100), Color("ffca7529"))
-		actor = Art.figure(self, kind, 65 if kind == "priest" else 53)
+		actor = Art.grounded_figure(self, kind, 65 if kind == "priest" else 53)
 		if kind == "keeper":
 			light = Art.halo(self, Vector2(-14, -35), Vector2(40, 40), Color("ffc56859"))
 	else:
@@ -68,10 +65,10 @@ func _setup_fixture(kind: String) -> void:
 	match kind:
 		"exit", "lift":
 			marker_y = -81
-			actor = Art.figure(self, "arch", 77, Vector2(0, 2))
+			actor = Art.grounded_figure(self, "arch", 77)
 			light = Art.halo(self, Vector2(0, -21), Vector2(56, 86), Color("8bbade4c"))
 		"fire":
-			Art.figure(self, "coals", 29, Vector2(0, 2))
+			Art.grounded_figure(self, "coals", 29)
 			var fire := Fire.new()
 			fire.scenery_only = true
 			fire.scale = Vector2.ONE * 0.62
@@ -80,26 +77,26 @@ func _setup_fixture(kind: String) -> void:
 			light = Art.halo(self, Vector2(0, -16), Vector2(91, 106), Color("ff8b384d"))
 			marker_y = -51
 		"altar", "graft":
-			actor = Art.figure(self, "altar", 48, Vector2(0, 2))
+			actor = Art.grounded_figure(self, "altar", 48)
 			if kind == "graft":
 				actor.modulate = Color("c297fe")
 				ink = Color("f0acff")
 			light = Art.halo(self, Vector2(0, -26), Vector2(44, 50), Color(ink, 0.4))
 			marker_y = -58
 		"cart":
-			actor = Art.figure(self, kind, 40, Vector2(0, -1))
+			actor = Art.grounded_figure(self, kind, 40, Vector2(0, -1))
 			ink = Color("b6e5e2")
 		"bell":
-			actor = Art.figure(self, "bell", 74, Vector2(0, 1))
+			actor = Art.grounded_figure(self, "bell", 74)
 			marker_y = -83
 		"valve", "console":
-			actor = Art.figure(self, "pipe", 53, Vector2(0, 1))
+			actor = Art.grounded_figure(self, "pipe", 53)
 			marker_y = -62
 		"shop":
 			actor = Art.figure(self, "tonic", 18, Vector2(11, -22))
 			Art.figure(self, "coins", 15, Vector2(-9, -22))
 		"memory", "relic":
-			actor = Art.figure(self, "tag", 22, Vector2(0, -6))
+			actor = Art.grounded_figure(self, "tag", 22)
 			light = Art.halo(self, Vector2(0, -16), Vector2(67, 66), Color("fee6aa86"))
 		"lever": marker_y = -39
 
@@ -146,9 +143,7 @@ func _process(delta: float) -> void:
 	time += delta
 	if light:
 		light.modulate.a = 0.27 + sin(time * 3.2) * 0.081
-	if site.kind in COLLECT and site.kind != "sword":
-		actor.position.y = icon_base.y + 1.6 * sin(time * 2.7)
-	elif site.kind in NPC:
+	if site.kind in NPC:
 		actor.rotation = 0.015 * sin(time * 1.9)
 		if _player_near:
 			var player := get_tree().get_first_node_in_group("player") as Node2D

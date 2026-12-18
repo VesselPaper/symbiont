@@ -44,6 +44,14 @@ const FRAMES := {
 	"ram": [FOES, Rect2(990, 547, 537, 412)],
 }
 
+## 裁片底部的透明像素（原图像素）；只对明确贴地的道具和建筑补偿。
+const FOOT_INSET := {
+	"arrows": 8, "coals": 13, "sword": 6, "coins": 14, "tonic": 15,
+	"tag": 10, "fuse": 12, "part": 16, "derrick": 1, "cart": 2,
+	"bell": 5, "lantern": 5, "bones": 13, "shrub": 2, "altar": 14,
+	"ore": 13, "pipe": 22, "keeper": 12, "engineer": 7, "priest": 7
+}
+
 static func cutout(id: String) -> AtlasTexture:
 	var texture := AtlasTexture.new()
 	texture.atlas = FRAMES[id][0]
@@ -59,6 +67,12 @@ static func figure(parent: Node, key: String, height: float, at: Vector2 = Vecto
 	sprite.scale = Vector2.ONE * height / sprite.texture.get_height()
 	sprite.offset.y = -sprite.texture.get_height() * 0.5
 	parent.add_child(sprite)
+	return sprite
+
+## 让真正可见的底部略压进地表，不让透明底边把物体抬离地面。
+static func grounded_figure(parent: Node, key: String, height: float, at := Vector2.ZERO) -> Sprite2D:
+	var sprite := figure(parent, key, height, at)
+	sprite.offset.y += float(FOOT_INSET.get(key, 0)) + 1.25 / sprite.scale.y
 	return sprite
 
 static func halo(parent: Node, at: Vector2, size: Vector2, color: Color) -> Sprite2D:

@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://ipsq6yde64m7"]
+[gd_scene format=3 uid="uid://dftw70bc04vcp"]
 
 [ext_resource type="Script" uid="uid://dncyibwvj170s" path="res://components/abyss_backdrop.gd" id="2_backdrop"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_player"]

@@ -46,14 +46,14 @@ func _add_prop(key: String, point: Vector2, s: float) -> void:
 		spoke.modulate = Color("8d87a2cc")
 		wheels.append(spoke)
 	elif key == "arrows":
-		Art.figure(self, "arrows", 43 * s, point + Vector2(0, 2)).modulate = Color("ddd4c0")
+		Art.grounded_figure(self, "arrows", 43 * s, point).modulate = Color("ddd4c0")
 	elif key == "ruins":
 		Art.figure(self, "arch", 81, point + Vector2(-18, 36)).modulate = Color("969b92")
 		_add_prop("shrub", point, 0.55)
 	elif key == "cascade":
 		_waterfall(point, s)
 	elif HEIGHTS.has(key):
-		var prop := Art.figure(self, key, float(HEIGHTS[key]) * s, point + Vector2(0, 2))
+		var prop := Art.grounded_figure(self, key, float(HEIGHTS[key]) * s, point)
 		match key:
 			"lantern":
 				var at := point + Vector2(20, -48) * s

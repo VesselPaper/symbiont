@@ -13,6 +13,8 @@ const HALF_HEIGHT := 13.0
 ## 允许的误差：画的底边可以比脚底线低（踩进地里）到 1.5，但**不能高**过 0.2
 const MAX_ABOVE := 0.2
 const MAX_BELOW := 1.5
+## 手绘奔跑帧自带腾空和落地，组内最低的一帧落地，其余帧最多抬起这么多
+const RUN_LIFT := 3.7
 
 var _failed := false
 
@@ -47,17 +49,21 @@ func _run() -> void:
 	_check(art_bottom >= HALF_HEIGHT - MAX_ABOVE,
 		"画的底边比脚底线高 %.2f（会看着悬空）" % (HALF_HEIGHT - art_bottom))
 
-	# 待机 1.5 秒：Body 只许往下沉，不许往上抬
-	var worst_idle: float = await _sample_body_y(player, 90, 0.0)
+	# 待机 2 秒：Body 只许往下沉，不许往上抬
+	var worst_idle: float = await _sample_body_y(player, 120)
 	_check(worst_idle >= -0.05, "待机时身体被抬起了 %.2f（离地）" % worst_idle)
 
-	# 走路 1.5 秒：同样只许往下
+	# 走路 2 秒：同样只许往下
 	Input.action_press("move_right")
-	var worst_walk: float = await _sample_body_y(player, 90, 0.0)
+	var worst_walk: float = await _sample_body_y(player, 120)
 	Input.action_release("move_right")
 	_check(worst_walk >= -0.05, "走路时身体被抬起了 %.2f（离地）" % worst_walk)
 
-	# 走路过程中再量一次画的底边：Body 下沉只会让它更低，不会更高
+	# 松手减速到走路或待机后，再量一次画的底边：Body 下沉只会让它更低，不会更高
+	for _i in range(40):
+		await physics_frame
+		if str(player.get_node("Body").current_sheet()) == "idle":
+			break
 	var walk_bottom := _art_bottom(player)
 	_check(walk_bottom >= HALF_HEIGHT - MAX_ABOVE,
 		"走路时画的底边高于脚底线 %.2f" % (HALF_HEIGHT - walk_bottom))
@@ -69,19 +75,51 @@ func _run() -> void:
 	print("[grounding] %s" % ("PASS" if not _failed else "FAIL"))
 	quit(0 if not _failed else 1)
 
-func _art_bottom(player: Node2D) -> float:
-	var rig = player.get_node("Body")
-	var low := maxf(rig.bones.front_leg.end.y,rig.bones.back_leg.end.y)
-	return rig.model_to_body(Vector2(0,low)).y + rig.position.y
+var _pages := {}
+var _bottoms := {}
 
-func _sample_body_y(player: Node, frames: int, _unused: float) -> float:
+func _art_bottom(player: Node2D) -> float:
+	# 检查透明像素的实际边界。直接取已导入的图页，每页只读一次。
+	var body = player.get_node("Body")
+	var cel: Dictionary = body.drawing()
+	var page := int(cel.page)
+	var r: Array = cel.rect
+	var key := Vector3i(page,r[0],r[1])
+	if not _bottoms.has(key):
+		if not _pages.has(page):
+			var texture: Texture2D = body.CATALOG.get_meta("pages")[page]
+			_pages[page] = texture.get_image()
+		var image: Image = _pages[page]
+		var bottom := 0
+		for y in range(int(r[3])-1,-1,-1):
+			for x in range(int(r[0]),int(r[0])+int(r[2])):
+				if image.get_pixel(x,r[1]+y).a >= 0.5:
+					bottom = y+1
+					break
+			if bottom:
+				break
+		_bottoms[key] = float(cel.offset[1]) + bottom*float(cel.units)
+	return float(_bottoms[key]) + body.position.y
+
+func _sample_body_y(player: Node, frames: int) -> float:
 	var worst := 0.0
+	var run_grounded := false
 	for _i in range(frames):
 		await physics_frame
-		_check(absf(_art_bottom(player as Node2D)-HALF_HEIGHT)<0.2,"脚底应当逐帧贴地")
+		var art_bottom := _art_bottom(player as Node2D)
+		var sheet := str(player.get_node("Body").current_sheet())
+		if sheet in ["walk","run"]:
+			_check(art_bottom <= HALF_HEIGHT + MAX_BELOW, "奔跑时画沉进地里 %.2f" % (art_bottom-HALF_HEIGHT))
+			_check(art_bottom >= HALF_HEIGHT - RUN_LIFT, "奔跑帧抬起超过组内幅度 %.2f" % (HALF_HEIGHT-art_bottom))
+			if art_bottom <= HALF_HEIGHT + 0.3:
+				run_grounded = true
+		else:
+			_check(absf(art_bottom-HALF_HEIGHT)<0.2,"脚底应当逐帧贴地")
 		var body := player.get_node_or_null("Body") as Node2D
 		if body != null:
 			worst = minf(worst, body.position.y)
+	if str(player.get_node("Body").current_sheet()) in ["walk","run"]:
+		_check(run_grounded, "奔跑循环里至少有一帧踩到地面")
 	return worst
 
 func _check(ok: bool, msg: String) -> void:

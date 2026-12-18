@@ -78,7 +78,7 @@ func _run() -> void:
 	_check(rig.current_sheet() == "attack_air", "空中下劈应使用独立帧")
 	player.call("_pogo_bounce_on", slime)
 	player.call("_show_combat_pose")
-	_check(rig.bones.strike == 2 and rig.bones.front_arm.end.y>rig.bones.neck.y+60, "下劈顿帧应展示刀尖朝下的姿势")
+	_check(rig.strike == 2 and rig.current_frame() == 6 and rig.marker("hand").y>rig.marker("neck").y+3.57, "下劈顿帧应展示刀尖朝下的姿势")
 	_check(player.velocity.y < 0.0, "下劈命中后没有向上反弹")
 	_check(float(player.get("_hitstop_timer")) >= 0.05, "下劈顿帧过短")
 	_check(slime.velocity.x < 0.0, "下劈没把史莱姆反向推开")

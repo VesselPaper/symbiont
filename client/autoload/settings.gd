@@ -19,8 +19,27 @@ var fullscreen: bool = false
 var multi_save := false
 
 func _ready() -> void:
+	_bind_menu_directions()
 	load_settings()
 	apply_master()
+
+## 菜单方向沿用引擎的方向键动作，再补上 A/D/W/S 四个物理键；方向键和手柄的默认绑定不动
+func _bind_menu_directions() -> void:
+	var bindings: Dictionary = {"ui_left": KEY_A, "ui_right": KEY_D, "ui_up": KEY_W, "ui_down": KEY_S}
+	for action in bindings:
+		if not InputMap.has_action(action):
+			continue
+		var code: Key = bindings[action]
+		var present := false
+		for event in InputMap.action_get_events(action):
+			if event is InputEventKey and (event.physical_keycode == code or event.keycode == code):
+				present = true
+				break
+		if present:
+			continue
+		var key := InputEventKey.new()
+		key.physical_keycode = code
+		InputMap.action_add_event(action, key)
 
 func load_settings() -> void:
 	var cf := ConfigFile.new()

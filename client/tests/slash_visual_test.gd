@@ -45,6 +45,9 @@ func _process(_delta: float) -> bool:
 		if slash.width < 5.0:
 			push_error("[slash] FAIL 刀光太细")
 			_failed = true
+		if slash.width < 12.0 or glow == null or glow.width < 24.0:
+			push_error("[slash] FAIL 剑弧没有加深到建模的比例")
+			_failed = true
 		if glow == null or core == null:
 			push_error("[slash] FAIL 缺少外层柔光/内层白芯")
 			_failed = true
@@ -62,7 +65,7 @@ func _process(_delta: float) -> bool:
 		_player.call("_start_side_slash", 0)
 		_player.set("_attack_anim_timer", anim_time - 0.07)
 		_player.call("_update_visual_anim", 0.0)
-		if rig.current_sheet() != "attack_side" or absf(rig.bones.strike-3.0)>0.2 or not slash.visible:
+		if rig.current_sheet() != "attack_side" or absf(rig.strike-3.0)>0.2 or not slash.visible:
 			push_error("[slash] FAIL 挥砍时未显示场景刀光")
 			_failed = true
 		var paths := {}

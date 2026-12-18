@@ -326,6 +326,16 @@ func _wood(box: Rect2) -> void:
 		draw_texture_rect_region(TIMBERS, dest, Rect2(10, 265, 1232, 230), Color("dbdfdf"))
 	for n in [0.1, 0.9]:
 		var foot := box.position + Vector2(width * n, 0)
-		var top := foot + Vector2(0, -rng.randf_range(137, 225))
-		draw_line(foot, top, Color("16122160"), 1.0, true)
+		var top := Vector2(foot.x, _hanger_y(foot))
+		draw_line(foot, top, Color("16122182"), 1.0, true)
 		draw_line(foot, foot.lerp(top, 0.55), Color("16122144"), 1.15, true)
+
+
+## 取正上方最近的结构底边；无梁或平台时，挂索延伸到房间顶部。
+func _hanger_y(foot: Vector2) -> float:
+	var anchor := 0.0
+	for surface in room.surfaces:
+		var box: Rect2 = surface.box
+		if box.position.x < foot.x and foot.x < box.end.x and box.end.y < foot.y - 1.0:
+			anchor = maxf(anchor, box.end.y)
+	return anchor
