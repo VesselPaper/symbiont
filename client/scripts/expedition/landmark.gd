@@ -6,6 +6,8 @@ const Plan = preload("res://scripts/expedition/room_plan.gd")
 const Journal = preload("res://scripts/expedition/journal.gd")
 const Fire = preload("res://scripts/world/campfire.gd")
 const COLLECT := ["sword", "coins", "tonic", "tag", "part", "fuse"]
+const Cels = preload("res://scripts/expedition/actor_cels.gd")
+var greeting := 0.0
 const NPC := ["keeper", "engineer", "priest"]
 const PROMPTS := {
 	"sword": "拔起旧剑", "altar": "献祭残肢", "fire": "在火边休息", "coins": "拾取钱袋", "tonic": "拾取药剂",
@@ -86,14 +88,14 @@ func _setup_fixture(kind: String) -> void:
 			light = Art.halo(self, Vector2(0, -16), Vector2(91, 106), Color("ff8b384d"))
 			marker_y = -51
 		"altar", "graft":
-			actor = Art.grounded_figure(self, "altar", 48)
+			actor = Art.grounded_figure(self, "altar", 41 if kind=="graft" else 46)
 			if kind == "graft":
 				actor.modulate = Color("c297fe")
 				ink = Color("f0acff")
 			light = Art.halo(self, Vector2(0, -26), Vector2(44, 50), Color(ink, 0.4))
 			marker_y = -58
 		"cart":
-			actor = Art.grounded_figure(self, kind, 40, Vector2(0, -1))
+			actor = Art.grounded_figure(self, kind, 46, Vector2(0, 0))
 			light = Art.halo(self, Vector2(0, -18), Vector2(72, 60), Color("86efe840"))
 			ink = Color("b6e5e2")
 		"bell":
@@ -147,6 +149,8 @@ func can_reach() -> bool:
 	return visible and _player_near
 
 func prompt() -> String:
+	if site.id=="name_cut": return "摸索刻痕"
+	if site.id=="chapel_record": return "重读回信" if book.has("echo") else "检查信匣"
 	match site.kind:
 		"exit":
 			if _is_house_door():
@@ -168,13 +172,20 @@ func _process(delta: float) -> void:
 	if light:
 		light.modulate.a = 0.27 + sin(time * 3.2) * 0.081
 	if site.kind in NPC:
-		actor.rotation = 0.015 * sin(time * 1.9)
+		greeting = move_toward(greeting, 1.0 if _player_near else 0.0,delta*1.53)
+		var pose := int(greeting*4.65)
+		if greeting==0.0:
+			pose = [0,0,0,0,0,1,2,1,0,0,0,0][int(time*3.0)%12]
+		elif greeting==1.0 and site.kind=="priest":
+			pose = 3+int(time*1.7)%2
+		var flip := actor.flip_h
 		if _player_near:
 			var player := get_tree().get_first_node_in_group("player") as Node2D
 			if player and absf(player.position.x - position.x) > 8:
-				actor.flip_h = player.position.x > position.x
-				if light:
-					light.position.x = 14 if actor.flip_h else -14
+				flip = (player.position.x > position.x) != (site.kind=="priest")
+		Cels.set_pose(actor,site.kind,pose,62.0 if site.kind=="priest" else 53.0,flip)
+		if light:
+			light.position = Vector2(25 if flip else -25,[-7,-8,-12,-27,-34][pose])
 
 func _draw() -> void:
 	if site.is_empty():

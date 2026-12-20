@@ -14,6 +14,7 @@ var master_volume: float = 1.0
 var bgm_volume: float = 1.0
 var sfx_volume: float = 1.0
 var fullscreen: bool = false
+var reduced_motion := false
 ## 多存档开关（M5-06）：默认关 = 只用槽位 1，存档界面不给选，玩家不用挑；
 ## 想在同一个进度上开三条线（不同打法/不同楼层）才打开，打开后存档可以分别命名。
 var multi_save := false
@@ -48,6 +49,7 @@ func load_settings() -> void:
 	master_volume = clampf(float(cf.get_value("audio", "master_volume", 1.0)), 0.0, 1.0)
 	bgm_volume = clampf(float(cf.get_value("audio", "bgm_volume", 1.0)), 0.0, 1.0)
 	sfx_volume = clampf(float(cf.get_value("audio", "sfx_volume", 1.0)), 0.0, 1.0)
+	reduced_motion = bool(cf.get_value("display", "reduced_motion", false))
 	fullscreen = bool(cf.get_value("display", "fullscreen", false))
 	multi_save = bool(cf.get_value("game", "multi_save", false))
 
@@ -57,6 +59,7 @@ func save_settings() -> void:
 	cf.set_value("audio", "bgm_volume", bgm_volume)
 	cf.set_value("audio", "sfx_volume", sfx_volume)
 	cf.set_value("display", "fullscreen", fullscreen)
+	cf.set_value("display", "reduced_motion", reduced_motion)
 	cf.set_value("game", "multi_save", multi_save)
 	cf.save(SETTINGS_PATH)
 

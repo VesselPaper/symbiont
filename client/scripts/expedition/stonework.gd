@@ -26,7 +26,7 @@ const TRIM_TINTS := {
 }
 const WALL_WIDTH := 34.0
 const WALL_PROTRUDE := 6.0
-const FILL_TILE_WORLD := 148.0
+const FILL_TILE_WORLD := 224.0
 const WALL_TILE_WORLD := 78.0
 const BOTTOM_HEIGHT := 34.0
 const BOTTOM_INSET := 12.0
@@ -154,6 +154,11 @@ func _draw_bedrock_rect(bounds: Rect2) -> void:
 
 func _bedrock_shading(box: Rect2, rocks: Array[Rect2], self_idx: int, floor_ref_y: float) -> void:
 	var top_segs := _exposed_top_segments(box, rocks, self_idx)
+	if box.position.y<0 and box.size.x>=68:
+		var depth := minf(box.size.y,138.0)
+		var umbra := Color("0407109e")
+		draw_rect(Rect2(box.position,Vector2(box.size.x,box.size.y-depth)),umbra)
+		_draw_faded_color_rect(Rect2(box.position.x,box.end.y-depth,box.size.x,depth),umbra,Color("04071012"),0,0)
 	# 仅在暴露顶面下方投射柔和阴影，遇到相邻高墙时水平渐隐，防止地下产生竖直硬接缝。
 	if box.position.y >= -4.0:
 		var lip_shadow := minf(26.0, maxf(0.0, box.size.y - 4.0))
@@ -175,7 +180,7 @@ func _bedrock_shading(box: Rect2, rocks: Array[Rect2], self_idx: int, floor_ref_
 	var fade_end := floor_ref_y + 225.0
 	var y0 := maxf(box.position.y + 4.0, fade_start)
 	var y1 := minf(box.end.y, fade_end)
-	var deep := Color("05081466")
+	var deep := Color("040811ba")
 	if y1 > y0:
 		var t0 := clampf((y0 - fade_start) / (fade_end - fade_start), 0.0, 1.0)
 		var t1 := clampf((y1 - fade_start) / (fade_end - fade_start), 0.0, 1.0)

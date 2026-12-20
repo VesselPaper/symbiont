@@ -8,8 +8,9 @@ enum Phase { GROUND, START, RISE, APEX, FALL, LAND }
 const CLIP := ["", "jump_start", "jump_rise", "jump_apex", "jump_fall", "jump_land"]
 ## 循环段的序列长度（和 catalog 里 jump_rise / jump_fall 的帧数一致），
 ## rise_fps / fall_fps 按每秒换几帧折算，不能直接拿整段周期当帧率。
-const RISE_FRAMES := 6
-const FALL_FRAMES := 2
+const RISE_FRAMES := 3
+const FALL_FRAMES := 9
+const WINDUP := 4  # 首次下落张开衣摆，稳态时只循环后面的风动帧
 
 var phase: int = Phase.GROUND
 var time := 0.0                # 当前段已走的秒数；循环段按倍率累计
@@ -56,9 +57,12 @@ func phase01() -> float:
 		Phase.LAND:
 			return clampf(time / land_time, 0.0, 0.9999)
 		Phase.RISE:
-			return fposmod(time * rise_fps / RISE_FRAMES, 1.0)
+			return minf(time * rise_fps / RISE_FRAMES, 0.9999)
 		Phase.FALL:
-			return fposmod(time * fall_fps / FALL_FRAMES, 1.0)
+			var f := time * fall_fps
+			if f>=FALL_FRAMES:
+				f = WINDUP+fposmod(f-WINDUP,FALL_FRAMES-WINDUP)
+			return f/FALL_FRAMES
 	return 0.0
 
 func _enter(next: int) -> void:

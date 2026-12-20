@@ -4,50 +4,22 @@ const Ui=preload("res://components/folio.gd")
 const Options=preload("res://components/options.gd")
 const MenuStyle=preload("res://components/menu_style.gd")
 const Atlas=preload("res://scripts/expedition/atlas.gd")
-const Art=preload("res://components/art_util.gd")
+const Ambience=preload("res://components/still_life.gd")
+const Icons=preload("res://components/relic_icons.gd")
 const PROLOGUE="res://scenes/world/prologue.tscn"
 var _leaving:=false
 var ui:=CanvasLayer.new()
 var menu: Control
 var buttons: Array[Button]=[]
 var page:=""
-var last_focus: Button
-var mist: Sprite2D
-var age:=0.0
 
 func _ready() -> void:
 	GameManager.state=GameManager.GameState.MAIN_MENU
 	EventBus.log_event("boot",{"state":"main_menu"})
 	ui.name="MenuUI"
 	add_child(ui)
-	Ui.picture(ui,preload("res://assets/art/hollows/title.png"),Rect2(0,0,1280,720)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	Ui.shade(ui,Rect2(0,0,832,720),Color("030c17d1"),Color("030c1700"),Vector2.RIGHT)
-	mist=Sprite2D.new()
-	mist.texture=Art.radial_texture(256)
-	mist.scale=Vector2(3.3,1.4)
-	mist.modulate=Color("9fdcda2c")
-	ui.add_child(mist)
-	var motes:=CPUParticles2D.new()
-	motes.position=Vector2(857,541)
-	motes.emission_shape=CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	motes.emission_rect_extents=Vector2(432,239)
-	motes.amount=57
-	motes.lifetime=8
-	motes.preprocess=8
-	motes.texture=Art.radial_texture(8)
-	motes.scale_amount_min=0.26
-	motes.scale_amount_max=0.72
-	motes.direction=Vector2(-0.6,-1)
-	motes.gravity=Vector2.ZERO
-	motes.initial_velocity_min=11
-	motes.initial_velocity_max=34
-	motes.color=Color("ffdda2c0")
-	ui.add_child(motes)
+	Ambience.install(ui,preload("res://assets/art/hollows/lantern_title.png"),Ambience.TITLE,Vector2(902,514))
 	_home()
-
-func _process(delta: float) -> void:
-	age+=delta
-	mist.position=Vector2(798+sin(age*0.23)*81,475+cos(age*0.38)*23)
 
 func _show(key:String) -> void:
 	if menu:
@@ -59,53 +31,52 @@ func _show(key:String) -> void:
 	ui.add_child(menu)
 	page=key
 	if key!="home":
-		Ui.fill(menu,Rect2(0,0,1280,720),Color("07101be8"))
+		Ui.shade(menu,Rect2(0,0,1280,720),Color("04090af7"),Color("01080cd7"),Vector2.RIGHT)
+		Ui.unveil(menu,Vector2(0,8),0,.23,.28)
 
 func _button(line:String,box:Rect2,action:Callable,disabled:=false,role:="plain",left:=false) -> Button:
 	var b:=Ui.button(menu,line,box,action,19)
 	MenuStyle.action(b,role,left)
 	b.disabled=disabled
-	b.focus_entered.connect(_focus.bind(b))
+	if page=="home":
+		b.add_theme_font_size_override("font_size",22 if role!="quiet" else 19)
+		Ui.unveil(b,Vector2(-19,0),.054+.031*buttons.size(),.31,.28)
 	buttons.append(b)
 	Ui.bound_focus(buttons)
 	if not disabled and get_viewport().gui_get_focus_owner()==null:
 		b.grab_focus()
 	return b
 
-func _focus(b:Button) -> void:
-	if is_instance_valid(last_focus) and last_focus!=b:
-		GameManager.play_sfx("ui_hover",-11)
-	last_focus=b
-
-func _home() -> void:
+func _home()->void:
 	_show("home")
-	var latest := _latest_save_slot()
-	MenuStyle.plate(menu,Rect2(82,70,416,571),Color("0d1823e8"),Color("927858a8"))
-	Ui.fill(menu,Rect2(108,92,45,2),MenuStyle.COPPER)
-	var title := Ui.label(menu,"共生之缚",Rect2(112,111,360,96),64)
-	title.name = "Title"
-	var chapter := "第一幕 · 落钟井"
-	if latest >= 0:
-		var data := SaveSystem._peek(latest)
-		chapter = "上次停在 · " + Atlas.title(data.game_progress.expedition.room)
-	Ui.label(menu,chapter,Rect2(116,209,348,40),18,MenuStyle.COPPER)
-	var y := 268
-	var cont := _button("继续游戏",Rect2(116,y,348,48),_on_continue_pressed,latest<0,"primary",true)
-	cont.name = "ContinueButton"
-	cont.visible = latest >= 0
-	if latest >= 0:
-		y += 55
-	_button("开始新游戏",Rect2(116,y,348,48),_on_start_pressed,false,"plain" if latest>=0 else "primary",true).name="StartButton"
-	_button("存档管理",Rect2(116,y+55,348,48),_slots,false,"plain",true).name="SlotsButton"
-	_button("声音设置",Rect2(116,y+110,348,43),_settings,false,"quiet",true)
-	var guide := _button("井下手册",Rect2(116,y+160,166,43),_guide,false,"quiet")
-	guide.name = "GuideButton"
-	var quit_btn := _button("退出",Rect2(298,y+160,166,43),_on_quit_pressed,false,"quiet")
-	quit_btn.name = "QuitButton"
-	guide.focus_neighbor_right = guide.get_path_to(quit_btn)
-	quit_btn.focus_neighbor_left = quit_btn.get_path_to(guide)
+	var latest:=_latest_save_slot()
+	Ui.shade(menu,Rect2(0,0,630,720),Color("04060998"),Color("03090b00"),Vector2.RIGHT)
+	var title:=Ui.heading(menu,"共生之缚",Rect2(76,71,505,130),105,Color("fff1d1"))
+	title.name="Title"
+	Ui.unveil(title,Vector2(0,13),0.,.61,.24)
+	var logo:=Ui.label(menu,"S   Y   M   B   I   O   N   T",Rect2(103,195,378,35),16,MenuStyle.COPPER,Ui.CENTER)
+	logo.add_theme_font_override("font",Ui.inscription())
+	Ui.rule(menu,Vector2(117,241),350)
+	var y:=279
+	var cont:=_button("继续游戏",Rect2(145,y,263,46),_on_continue_pressed,latest<0,"primary",true)
+	cont.name="ContinueButton"
+	cont.visible=latest>=0
+	if latest>=0:
+		var data:=SaveSystem._peek(latest)
+		Ui.label(menu,Atlas.title(data.game_progress.expedition.room),Rect2(283,y+6,230,35),16,MenuStyle.COPPER)
+		y+=53
+	_button("开始新游戏",Rect2(145,y,265,46),_on_start_pressed,false,"plain" if latest>=0 else "primary",true).name="StartButton"
+	_button("存档管理",Rect2(145,y+53,265,46),_slots,false,"plain",true).name="SlotsButton"
+	_button("声音设置",Rect2(145,y+106,265,46),_settings,false,"plain",true)
+	var guide:=_button("井下手册",Rect2(145,y+159,130,46),_guide,false,"quiet",true)
+	guide.name="GuideButton"
+	var leave:=_button("退出",Rect2(336,y+159,90,46),_on_quit_pressed,false,"quiet",true)
+	leave.name="QuitButton"
+	guide.focus_neighbor_right=guide.get_path_to(leave)
+	leave.focus_neighbor_left=leave.get_path_to(guide)
 	Ui.bound_focus(buttons)
-	Ui.label(menu,"方向键 / WASD 选择  ·  K 确认",Rect2(116,588,348,27),15,MenuStyle.QUIET)
+	Ui.label(menu,"第 一 幕     落 钟 井",Rect2(99,627,350,42),17,MenuStyle.COPPER)
+	Ui.label(menu,"方向键  选择      K  确认",Rect2(872,646,345,36),15,Ui.FOG,Ui.RIGHT)
 
 func _guide() -> void:
 	_show("guide")
@@ -116,7 +87,7 @@ func _guide() -> void:
 
 func _settings() -> void:
 	_show("settings")
-	MenuStyle.header(menu,"声音设置")
+	MenuStyle.header(menu,"声音和画面")
 	var sliders := Options.build(menu)
 	var back := _button("返回",Rect2(112,604,170,50),_home,false,"quiet")
 	Options.wire_focus(sliders,back)
@@ -133,8 +104,8 @@ func _slots() -> void:
 		var occupied := SaveSystem.occupied(i)
 		var y := 185 + i*125
 		MenuStyle.plate(menu,Rect2(112,y,1056,110),MenuStyle.CARD,MenuStyle.COPPER if i==recent else MenuStyle.EDGE)
-		MenuStyle.plate(menu,Rect2(131,y+22,62,62),Color("222c35"),Color("a1855e"))
-		Ui.label(menu,"%02d" % (i+1),Rect2(132,y+23,60,60),25,MenuStyle.COPPER,Ui.CENTER)
+		Ui.picture(menu,Icons.get_icon("lamp" if occupied else "spent"),Rect2(121,y+28,35,47)).modulate=Color.WHITE if occupied else Color("94999a")
+		Ui.label(menu,"%02d" % (i+1),Rect2(157,y+23,51,60),25,MenuStyle.COPPER,Ui.CENTER)
 		var heading := "空存档" if not occupied else "无法读取"
 		var detail := "还没有开始旅程。" if not occupied else "可清除这份记录，或从头开始。"
 		var tag := ""
@@ -155,7 +126,6 @@ func _slots() -> void:
 		var meta := Ui.label(menu,detail,Rect2(216,y+61,550,28),16,MenuStyle.QUIET)
 		meta.clip_text = true
 		if tag!="":
-			MenuStyle.plate(menu,Rect2(654,y+16,103,31),Color("302a26"),Color("867055"))
 			Ui.label(menu,tag,Rect2(655,y+16,101,31),14,MenuStyle.COPPER,Ui.CENTER)
 		if not data.is_empty():
 			_button("读档",Rect2(776,y+34,111,44),_load_game.bind(i),false,"primary")
@@ -264,7 +234,6 @@ func _input(event:InputEvent) -> void:
 func _enter_scene(path:String) -> void:
 	_leaving=true
 	for b in buttons: b.disabled=true
-	GameManager.play_sfx("ui",-7)
 	var curtain:=Ui.fill(ui,Rect2(0,0,1280,720),Color.BLACK)
 	curtain.modulate.a=0.0
 	var tw:=create_tween()

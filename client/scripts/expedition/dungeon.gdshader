@@ -1,51 +1,39 @@
 shader_type canvas_item;
 render_mode unshaded;
-
-// 背景画留作墙内的光色，近处岩层跟随镜头缓慢掠过。
 uniform sampler2D rock : source_color, repeat_enable, filter_linear;
-uniform vec4 tint : source_color = vec4(0.2,0.36,0.34,1.0);
+uniform vec4 tint : source_color;
 uniform vec2 travel;
+uniform vec2 span;
 uniform float seed;
-uniform float vault = 0.18;
+uniform float vault;
 
-varying vec4 wash;
-
-void vertex() {
-	wash = COLOR;
-}
-
-float broken(float x) {
+float broken(float x){
 	float k = floor(x);
 	return mix(fract(sin(k * 73.081 + seed) * 142.163),
 			fract(sin((k+1.) * 73.081 + seed) * 142.163),fract(x));
 }
 
 void fragment() {
-	vec2 q = SCREEN_UV;
-	vec2 p = q + travel;
-	vec2 dl = TEXTURE_PIXEL_SIZE * 1.45;
-	vec3 paint = texture(TEXTURE,UV).rgb * 0.40;
-	paint += (texture(TEXTURE,UV+dl).rgb + texture(TEXTURE,UV-dl).rgb
-		+ texture(TEXTURE,UV+vec2(dl.x,-dl.y)).rgb + texture(TEXTURE,UV+vec2(-dl.x,dl.y)).rgb)*0.15;
-	paint *= wash.rgb;
-	float luma = dot(paint,vec3(0.27,0.6,0.13));
-	vec3 shade = vec3(0.028,0.043,0.073);
-	vec3 wall = texture(rock,p*vec2(1.25,0.77)+seed*0.036).rgb;
-	vec3 hue = mix(tint.rgb,vec3(0.65,0.75,0.89),0.24);
-	vec3 ground = mix(paint,vec3(luma)*hue,0.29);
-	ground = ground*(0.78 - smoothstep(0.25,0.95,luma)*0.24) + shade*0.41 + hue*0.047;
-	float flank = abs(q.x-0.5)*2.;
-	float low = smoothstep(0.55,1.0,q.y);
-	float ceiling = vault + 0.20*flank*flank + 0.054*sin(10.0*p.x+seed)
-		+ 0.058*(broken(13.0*p.x)-0.5) + 0.039*(broken(35.0*p.x)-0.5)
-		+ 0.058*pow(broken(73.0*p.x),5.) + (wall.g-0.15)*0.4;
-	float ledge = q.y-ceiling;
-	vec3 stone = shade*0.68 + wall * (hue+0.13)*0.72;
-	float arch = smoothstep(-0.18,0.32,ledge);
-	ground = mix(stone*1.18,ground,0.34+arch*0.66);
-	ground = mix(ground,stone*1.27+ground*0.18,1.0-smoothstep(-0.045,0.02,ledge));
-	ground = mix(ground,stone*0.81,1.0-smoothstep(-0.098,-0.091,ledge));
-	ground *= 1.0-0.38*pow(flank,3.0)-0.34*low;
-	ground = mix(ground,shade,0.21*(1.-smoothstep(0.0,0.5,q.y)));
-	COLOR = vec4(ground,1.0);
+	vec2 screen = UV - .5;
+	vec2 w = travel * .68 + screen * span + vec2(131.,49.) * seed;
+	vec2 p = w / vec2(241.,198.);
+	vec3 stone = texture(rock,p).rgb;
+	vec3 slate = texture(TEXTURE,w/vec2(394.,315.)).rgb;
+	float grain = dot(slate,vec3(.23,.65,.12));
+	float vein = dot(stone,vec3(.27,.6,.13));
+	float band = w.x + w.y*.26 + 23.*broken(w.y/117.) + grain*14.;
+	float ridge = broken(band/84.)*.56 + broken(band/24.)*.16;
+	float opening = smoothstep(.13,.94, .53 + .19*cos(w.x*.028 + seed) + .21*sin(w.y*.026 + w.x*.014)+ridge*.35);
+	vec3 sky = mix(vec3(.062,.081,.115), tint.rgb, .55);
+	vec3 base = vec3(.028,.038,.062)+sky*(.20+grain*.95+vein*.60+ridge*.28) * (.53+opening*.67);
+	// 近一层的倒悬岩脊截断光线，裂缝固定在世界空间，不随镜头伸缩。
+	vec2 q = (travel*.85+screen*span)/vec2(196.,187.);
+	float facet = broken(q.x*2.48+.3*q.y)*.35 + broken(q.x*7.3+.2*q.y)*.13;
+	float lip = UV.y-vault-facet*.58 + .115 - abs(screen.x)*.13 + .076*sin(q.x*3.1+seed);
+	base = mix(base*.37,base,.12+.88*smoothstep(-.095,.18,lip));
+	float fracture = broken((w.x + 0.28*w.y + 3.0*grain)/37.0) - 0.55*grain;
+	base *= .70 + .44*smoothstep(.14,.59,fracture) + .14*vein;
+	base *= .64+.36*smoothstep(-.01,.004,lip+vein*.16);
+	base *= 1.0-.65*dot(screen,screen)-.29*smoothstep(.64,1.,UV.y);
+	COLOR = vec4(base,1.);
 }

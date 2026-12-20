@@ -1,8 +1,8 @@
 {
   "id": "hollow_warden",
   "name": "鸣钟守卫",
-  "hp": 28,
-  "speed": 76.0,
+  "hp": 38,
+  "speed": 93.0,
   "behavior": "boss",
   "attack_damage": 1,
   "drops": {

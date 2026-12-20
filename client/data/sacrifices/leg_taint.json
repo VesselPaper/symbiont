@@ -2,7 +2,7 @@
   "id": "leg_taint",
   "part": "leg",
   "route": "heretic",
-  "desc": "腿部改造：长按跳跃为大跳（与蒸汽靴跳高相同）。",
+  "desc": "在工坊献出一截残肢，落地后按 Shift 跃上高台。无法再穿蒸汽靴。",
   "effect": {
     "jump": "big_jump"
   }

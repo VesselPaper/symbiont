@@ -96,11 +96,11 @@ func objective() -> String:
 		return "沿白骨栈道向东，穿过撞角巢"
 	if not has("commission"): return "到守灯街的工坊找机械师"
 	if not has("part"):
-		if room != "cistern": return "从工坊右侧下到旧泵房"
+		if room != "cistern": return "顺工坊右边的管道登上高架，向东进泵房"
 		if not has("west"): return "转动靠近泵房入口的进水阀"
 		if not has("east"): return "登上泵房东侧高台，转动排气阀"
 		return "在泵房右下方取走调压器"
-	if not has("regulator"): return "把调压器交还守灯街的机械师"
+	if not has("regulator"): return "回守灯街找夏弥，决定怎么过断桥"
 	if not has("sky_fuse") or not has("deep_fuse"):
 		if not visited.has("junction"): return "从守灯街东口进入矿井"
 		if has("sky_fuse"): return "走转辙站下轨，取回地轮齿芯"
@@ -109,7 +109,7 @@ func objective() -> String:
 	if not has("oath"): return "乘矿车回村，在机械师和祭司之间作出选择"
 	if not has("power"): return "回双轮绞盘，装入两枚齿芯"
 	if not has("warden"): return "穿过升井闸门，击败鸣钟守卫"
-	if has("release"): return "升降机已开启，可回到各地继续探索"
+	if has("release"): return "第一幕已完成，可以回到各地继续探索"
 	if has("relic"): return "带着本心回到升降机"
 	return "乘升降机离开，或带三块名牌回落钟井"
 

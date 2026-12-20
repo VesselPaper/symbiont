@@ -11,6 +11,7 @@ const Camera = preload("res://scripts/world/camera_follow.gd")
 const Hero = preload("res://scenes/player/player.tscn")
 const Story = preload("res://scripts/expedition/story.gd")
 const Overlay = preload("res://scripts/expedition/overlay.gd")
+var lens:=preload("res://scripts/expedition/contact_lens.gd").new()
 var overlay := Overlay.new()
 var story: Story
 
@@ -22,8 +23,10 @@ var vista := Vista.new()
 var hud := Hud.new()
 var safe: Vector2
 var travelling := false
+var entry_hold := 0
 var dying := false
 var falling := false
+var discarded_helm:Sprite2D
 var heal_delay := 0.0
 var save_delay := 0.0
 
@@ -43,6 +46,7 @@ func _ready() -> void:
 	camera.limit_top = 0
 	add_child(camera)
 	add_child(vista)
+	add_child(lens)
 	add_child(hud)
 	hud.build(hero, book)
 	add_child(overlay)
@@ -63,23 +67,77 @@ func _ready() -> void:
 	elif falling:
 		hud.curtain.modulate.a = 1
 		create_tween().tween_property(hud.curtain,"modulate:a",0,0.32)
-		camera.zoom = Vector2.ONE * 2.57
+		camera.zoom=Vector2.ONE*(4.8 if Settings.reduced_motion else 3.52)
+		camera.player_screen_offset=3.
+		# 只在开场演出中放在湿石上，拿起的第一帧就由完整人物接手。
+		discarded_helm=Sprite2D.new()
+		discarded_helm.name="HelmetOnStone"
+		discarded_helm.texture=preload("res://assets/art/player/folio/hollow_helm.png")
+		discarded_helm.position=Atlas.START_POINT+Vector2(35,-10.2)
+		discarded_helm.scale=Vector2.ONE*.065
+		discarded_helm.z_index=4
+		discarded_helm.modulate=Color("9aadc4")
+		add_child(discarded_helm)
 		hero._input_locked = true
+		hero.opening_pose("well_fall")
 		hero.position = Vector2(Atlas.START_POINT.x, 90)
 		hero.velocity.y = 235
 		_snap()
 	else:
 		checkpoint()
 
-func _stand_up() -> void:
+func _last_breath() -> void:
+	hero.opening_pose("well_breath")
+	await get_tree().create_timer(1.18,false).timeout
+	overlay.pact()
+
+func accept() -> void:
+	if overlay.mode!="pact" or book.has("pact"):return
+	overlay.mode="waking"
+	overlay.view.awaken()
+	book.set_mark("pact")
+	hero.opening_pose("well_wake")
+	GameManager.play_sfx("inhale")
+	var t:float=hero.WAKE_SECONDS
+	await get_tree().create_timer(t*.16,false).timeout
+	Art.sparks(self,hero.position-Vector2(7,0),Color("64c6df"),22,64)
+	GameManager.play_sfx("first_light",-2.)
+	await get_tree().create_timer(t*.32,false).timeout
+	GameManager.play_sfx("cloth",-3.)
+	await get_tree().create_timer(t*.265,false).timeout
+	GameManager.play_sfx("helm",-3.)
+	await get_tree().create_timer(t*.255,false).timeout
+	if is_instance_valid(discarded_helm):discarded_helm.queue_free()
+	hero.opening_pose("")
 	hero._input_locked = false
+	hero.safety_timer = 1.0
 	hud.opening = false
+	hud.awakening=0
+	overlay.close()
+	var pull:=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	pull.tween_property(camera,"zoom",Vector2.ONE*2.21,1.03)
+	pull.tween_property(camera,"player_screen_offset",24.,1.03)
+	checkpoint()
+
+func _wake_focus()->void:
+	var age:float=hero.opening_age
+	var part:float=age/hero.WAKE_SECONDS
+	if is_instance_valid(discarded_helm):
+		discarded_helm.visible=hero._body.current_frame()<7
+	var lift:=smoothstep(.2,.62,part)
+	var pull:=smoothstep(.71,1.,part)
+	var bloom:=smoothstep(.06,.18,part)*(1.-smoothstep(.21,.49,part))
+	hud.awakening=bloom
+	camera.player_screen_offset=lerpf(3.,13.,lift)
+	if not Settings.reduced_motion:
+		camera.zoom=Vector2.ONE*(6.12+bloom*.48-.51*lift-1.62*pull)
 
 func _unbeaten() -> bool:
 	return (book.room == "shell" and not book.has("ram")) or (book.room == "warden" and not book.has("warden"))
 
 func enter(id: String, entry := "") -> void:
 	hero.reset_motion()
+	lens.clear()
 	if is_instance_valid(stage):
 		remove_child(stage)
 		stage.queue_free()
@@ -91,10 +149,14 @@ func enter(id: String, entry := "") -> void:
 	stage.killed.connect(_on_killed)
 	stage.build(plan, book)
 	safe = stage.spawn_point(entry)
+	entry_hold = 0
+	if travelling and entry.begins_with("to_"):
+		var arrival: Dictionary = plan.exits.get(entry.trim_prefix("to_"),{})
+		entry_hold = int(arrival.get("side",0))
 	hero.position = safe
 	hero._spawn_point = safe
 	hero.safety_timer = 0.68
-	hero.travel_guard = book.has("alliance")
+	hero.travel_guard = book.has("alliance") or (book.has("echo") and hero.travel_guard)
 	hero._facing = -1 if safe.x > plan.size.x * 0.72 else 1
 	hero.velocity = Vector2.ZERO
 	camera.limit_right = int(plan.size.x)
@@ -141,15 +203,24 @@ func _physics_process(delta: float) -> void:
 	if falling:
 		if hero.is_on_floor():
 			falling = false
-			hero.play_intro_land()
-			Art.sparks(self, hero.position+Vector2(0,11), Color("cde495"), 16, 76)
-			create_tween().tween_interval(hero.INTRO_LAND_TIME).finished.connect(_stand_up)
-			create_tween().set_trans(Tween.TRANS_SINE).tween_property(camera,"zoom",Vector2.ONE*2.21,0.93)
-			camera.shake(3.4, 0.23)
-			checkpoint()
+			hero.opening_pose("well_impact")
+			if not Settings.reduced_motion:
+				var dolly:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				dolly.tween_property(camera,"zoom",Vector2.ONE*6.12,1.67)
+			Art.sparks(self, hero.position+Vector2(0,11), Color("c0ae8d"), 18, 86)
+			GameManager.play_sfx("boss_slam",-7.0,0.69)
+			create_tween().tween_interval(0.49).finished.connect(_last_breath)
+			camera.shake(4.3, 0.24)
 		return
 	if hero._input_locked:
+		if hero.opening_cel=="well_wake":_wake_focus()
 		return
+	if Input.get_axis("move_left","move_right") * entry_hold < .35:
+		entry_hold = 0
+	for passage in stage.passages:
+		if passage.side != entry_hold and passage.crossing(hero):
+			travel(passage.destination, "to_" + book.room)
+			return
 	hero.position.x = clampf(hero.position.x, 8.0, stage.plan.size.x - 8)
 	if hero.position.y > stage.plan.size.y + 40:
 		hero.position = safe
@@ -234,12 +305,8 @@ func activate(spec: Dictionary) -> void:
 			if book.has("vision"):
 				hud.tell("石眼的缝隙里传来第二道心跳。")
 				return
-			if not GameManager.try_consume_monster_limb():
-				hud.tell("石眼渴望一截黏菌的残肢。")
-				return
-			GameManager.record_sacrifice("stone_eye")
-			hud.tell("石眼睁开了    ·    沿灯火向上走")
-			camera.shake(3.2, 0.25)
+			overlay.offer("vision")
+			return
 		"coins":
 			book.coins += int(spec.detail)
 			hud.tell("铜币  +" + spec.detail, 1.8)
@@ -257,9 +324,7 @@ func activate(spec: Dictionary) -> void:
 	book.set_mark(spec.id)
 	stage.renew()
 	Art.sparks(stage, spec.pos - Vector2(0, 16), Color("ffda8b"), 13, 101)
-	if spec.kind=="altar":
-		story._talk("voice","altar")
-	elif spec.kind!="sword":
+	if spec.kind!="sword":
 		GameManager.play_sfx("pickup")
 	checkpoint()
 
@@ -279,7 +344,7 @@ func drink() -> void:
 
 func checkpoint() -> void:
 	save_delay = 0
-	if not dying and not falling and OS.get_environment("SYMBIONT_NO_AUTOSAVE") != "1":
+	if not dying and not falling and not hud.opening and OS.get_environment("SYMBIONT_NO_AUTOSAVE") != "1":
 		GameManager.autosave()
 
 func _on_death() -> void:

@@ -44,7 +44,10 @@ function draw(ctx,art,pose,armed=true,naked=false) {
   withFrame(ctx,p.neck,0,()=>{
     drape(ctx,m);
     const f=fastening(ctx,m,p,armed);
-    if(p.bare) ellipse(ctx,"#151418",4,-9,64,32);
+    if(p.bare) {
+      ellipse(ctx,"#0b0c13",4,-78,99,93);
+      ellipse(ctx,"#253542",58,-77,8,Math.max(1,12-p.drop*.12));
+    }
     const head=p.bare ? {helmet:[0,-168],eye:[0,0]}:crown(ctx,art,p);
     scarf(ctx,art,m);
     for(const [name,local] of Object.entries({eye:head.eye,helmet:head.helmet,

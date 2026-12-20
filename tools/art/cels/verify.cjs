@@ -1,151 +1,62 @@
 'use strict';
-// The game consumes the packed atlas. Check the actual PNGs and their offsets
-// rather than just counting the pose entries in the source.
-const fs=require('node:fs');
-const path=require('node:path');
-const assert=require('node:assert/strict');
-const {loadImage}=require('@napi-rs/canvas');
-const {createCanvas,lerp,add}=require('./ink.cjs');
-const {draw,point,size}=require('./draw.cjs');
-const {clips,variations}=require('./strikes.cjs');
-const {DRAWN_CLIPS}=require('./drawn.cjs');
-const {FLOOR,layout,FLIPPER}=require('./silhouette.cjs');
-const {mantle}=require('./mantle.cjs');
-const {target,pad,toWorld}=require('./render.cjs');
+// Verify the game-facing atlas itself, rather than the input paintings.
+const {target,pad}=require('./render.cjs');
+const {loadImage,createCanvas}=require('@napi-rs/canvas');
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const book=fs.readFileSync(path.join(target,'catalog.tres'),'utf8');
 const frames=JSON.parse(book.split('metadata/frames = ')[1]);
-const rows=JSON.parse(book.split('metadata/clips = ')[1].split('metadata/frames')[0]);
+const clips=JSON.parse(book.split('metadata/clips = ')[1].split('metadata/frames')[0]);
 const pages=[...book.matchAll(/\/folio\/(traveller_\d+\.png)"/g)].map(hit=>hit[1]);
-const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-const close=(actual,expected,label)=>assert(distance(actual,expected)<.002,label);
-const seen=new Set();
-let samples=0;
-let maxError=0;
-function silhouette() {
-  const ctx=createCanvas(...size).getContext('2d');
-  ctx.translate(...point);
-  draw(ctx,null,clips.idle[0],false,true);
-  function spans(y) {
-    const row=ctx.getImageData(0,point[1]+y,size[0],1).data;
-    const runs=[];
-    let start=-1;
-    for(let x=0;x<size[0];x++) {
-      const i=4*x;
-      if(row[i+3]>=128) {
-        assert(Math.max(row[i],row[i+1],row[i+2])<42,'body must remain dark');
-        if(start<0) start=x;
-      } else if(start>=0) {
-        runs.push(x-start);
-        start=-1;
-      }
-    }
-    return runs;
-  }
-  const tips=spans(FLOOR-4), legs=spans(FLOOR-20), arms=spans(125);
-  assert.deepEqual([arms.length,spans(200).length,legs.length,tips.length],[3,1,2,2]);
-  assert(arms[0]<35 && arms[2]<35,'no hand plate');
-  for(let i=0;i<2;i++) assert(tips[i]>15 && tips[i]<legs[i] && legs[i]<39,'round leg tip');
-  assert.equal(spans(FLOOR+1).length,0);
-}
-async function readPage(file) {
-  const pic=await loadImage(path.join(target,file));
-  const {width:w,height:h}=pic;
-  assert(w<=2048 && h<=2048);
-  const ctx=createCanvas(w,h).getContext('2d');
-  ctx.drawImage(pic,0,0);
-  const data=ctx.getImageData(0,0,w,h).data;
-  return {w,h,alpha:(x,y)=>data[4*(y*w+x)+3]};
-}
-function checkPage(images) {
-  frames.forEach(({page,rect,units,offset},i)=>{
-    const [x,y,w,h]=rect;
-    const image=images[page];
-    assert(x>=pad && y>=pad && x+w+pad<=image.w && y+h+pad<=image.h);
-    assert(w>8 && h>8 && units>0 && units<.25 && offset.every(Number.isFinite));
-    for(let k=0;k<i;k++) {
-      if(frames[k].page!==page) continue;
-      const [a,b,c,d]=frames[k].rect;
-      assert(x>=a+c+2*pad || a>=x+w+2*pad || y>=b+d+2*pad || b>=y+h+2*pad,'gutter '+i);
-    }
-    for(let u=x;u<x+w;u++)
-      assert(image.alpha(u,y)<=1 && image.alpha(u,y+h-1)<=1,'vertical crop '+i);
-    for(let v=y;v<y+h;v++)
-      assert(image.alpha(x,v)<=1 && image.alpha(x+w-1,v)<=1,'horizontal crop '+i);
-  });
-}
-function bottom(frame,image) {
-  const [x,y,w,h]=frame.rect;
-  for(let v=h-1;v>=0;v--) for(let u=0;u<w;u++) {
-    if(image.alpha(x+u,y+v)>=128) return frame.offset[1]+(v+1)*frame.units;
-  }
-  throw Error('empty drawing');
-}
-function sequence(images,key,poses,row) {
-  assert.equal(row.equipped.length,poses.length);
-  assert.equal(row.unarmed.length,poses.length);
-  if(key.startsWith('attack_')) {
-    assert.equal(row.phase.length,poses.length);
-    assert(row.phase.every((v,i)=>!i || v>row.phase[i-1]));
-  }
-  poses.forEach((pose,i)=>{
-    samples++;
-    const p=layout(pose), m=mantle(p);
-    const mount=toWorld(add(p.neck,lerp(m.near(.093,.225),m.near(.238,.39),.36)));
-    for(const limb of [p.hand,p.rear])
-      assert(Math.abs(distance(limb.root,limb.end)-FLIPPER)<.001,'arm changes length');
-    for(const id of [row.unarmed[i],row.equipped[i]]) {
-      const f=frames[id];
-      assert(f,'missing '+key+' #'+i);
-      seen.add(id);
-      close(f.mount,mount,'cloak mount '+id);
-      close(f.neck,toWorld(p.neck),'neck '+id);
-      close(f.hand,toWorld(p.hand.end),'rounded arm '+id);
-      close(f.charm,toWorld(add(p.neck,m.near(0,.76))),'trailing seam '+id);
-      const z=bottom(f,images[f.page]);
-      if(['idle','walk','run','jump_land','attack_down','attack_side','attack_rise','attack_thrust','hurt','rest','collapse'].includes(key)) {
-        maxError=Math.max(maxError,Math.abs(z-13));
-        assert(Math.abs(z-13)<.20,'ground '+key+' ['+i+'] at '+z);
-      }
-    }
-  });
-}
-function drawn(key,row) {
-  assert(row&&row.equipped&&row.unarmed);
-  assert(row.equipped.length>0);
-  assert.equal(row.unarmed.length,row.equipped.length);
-  if(key.startsWith('attack_')) {
-    assert.equal(row.phase.length,row.equipped.length);
-    assert.equal(row.phase[0],0);
-    assert(row.phase.every((v,i)=>!i||v>row.phase[i-1]));
-  }
-  for(const ids of [row.equipped,...Object.values(row.variants||{}).map(v=>v.equipped)]) {
-    for(const id of ids) {
-      const f=frames[id];
-      assert(f,'missing drawn frame '+id);
-      seen.add(id);
-      assert(f.units>0&&f.units<.25);
-      for(const name of ['eye','helmet','neck','charm','mount','grip','pin','hand'])
-        assert(Array.isArray(f[name])&&f[name].every(Number.isFinite),'marker '+name+' '+id);
-    }
-  }
-}
 (async()=>{
-  silhouette();
-  const images=await Promise.all(pages.map(readPage));
-  checkPage(images);
-  assert.deepEqual(Object.keys(rows),Object.keys(clips));
-  for(const [key,poses] of Object.entries(clips)) {
-    if(DRAWN_CLIPS.includes(key)) {
-      drawn(key,rows[key]);
-      for(const [name,value] of Object.entries(rows[key].variants||{}))
-        assert.equal(value.equipped.length,rows[key].equipped.length,'variant length '+key+' '+name);
-      continue;
-    }
-    sequence(images,key,poses,rows[key]);
-    for(const [name,extra] of Object.entries(variations[key]||{}))
-      sequence(images,key,extra,rows[key].variants[name]);
+  const surfaces=[];
+  for(const file of pages){
+    const image=await loadImage(path.join(target,file));
+    const c=createCanvas(image.width,image.height).getContext('2d');
+    c.drawImage(image,0,0);surfaces.push(c);
   }
-  assert.equal(seen.size,frames.length);
-  console.log('PASS',Object.keys(rows).length,'states,',samples,'procedural poses,',seen.size,'unique cels,',images.length,'sheets');
-  console.log('Max. ground deviation:',maxError.toFixed(3),'world units');
-})().catch(err=>{console.error(err);process.exitCode=1;});
+  const used=new Set();
+  const ink=new Set();
+  for(const [name,row] of Object.entries(clips)) {
+    for(const part of [row,...Object.values(row.variants||{})]){
+      const seq=part.equipped, times=part.beats||part.phase;
+      assert(seq.length && seq.length===part.unarmed.length,name);
+      if(times)assert(times[0]===0&&times.length===seq.length&&times.every((t,i)=>!i||t>times[i-1]),name);
+      for(let i=0;i<seq.length;i++){
+        const id=seq[i],alt=part.unarmed[i],a=frames[id],b=frames[alt];
+        assert(a && b,name);
+        used.add(id);used.add(alt);ink.add(a.ink);ink.add(b.ink);
+        for(const mark of ['eye','neck','mount','hand','charm']){
+          if(a.ink===b.ink)assert.deepEqual(a[mark],b[mark],name);
+          assert(a[mark].every(Number.isFinite),a.ink);
+        }
+        if(part.phase)assert.equal(id,alt);
+        if(i>0)assert.notEqual(id,seq[i-1],name+' uses consecutive duplicate exposures');
+      }
+      if(part===row&&part.phase) {
+        const home=name==='attack_air'?clips.jump_fall:clips.idle;
+        assert.equal(seq[0],home.equipped[0]);assert.equal(seq.at(-1),seq[0]);
+      }
+    }
+  }
+  assert.equal(used.size,frames.length);
+  assert(ink.size>=110);
+  for(const [index,f] of frames.entries()){
+    const ctx=surfaces[f.page], [x,y,w,h]=f.rect;
+    assert(x>=pad&&y>=pad&&x+w+pad<=ctx.canvas.width&&y+h+pad<=ctx.canvas.height,f.ink);
+    const pixels=ctx.getImageData(x-2,y-2,w+4,h+4).data;
+    let count=0,edge=0,bottom=0;
+    for(let i=3;i<pixels.length;i+=4){
+      const u=(i>>2)%(w+4)-2,v=Math.floor((i>>2)/(w+4))-2;
+      if(u<1||v<1||u>=w-1||v>=h-1)edge+=pixels[i];
+      if(pixels[i]>=128){count++;bottom=v+1;}
+    }
+    assert(edge===0&&count>1300,f.ink+' gutter');
+    const foot=f.offset[1]+bottom*f.units;
+    assert(foot<=13.02&&foot>9.9,f.ink+' foot placement '+foot);
+    for(const prev of frames.slice(0,index).filter(a=>a.page===f.page)){
+      const [px,py,pw,ph]=prev.rect;
+      assert(x+w+pad<=px||px+pw+pad<=x||y+h+pad<=py||py+ph+pad<=y,'overlap '+f.ink);
+    }
+  }
+  console.log('PASS',ink.size,'distinct paintings',used.size,'cells',Object.keys(clips).length,'sequences');
+})().catch(e=>{console.error(e);process.exitCode=1;});

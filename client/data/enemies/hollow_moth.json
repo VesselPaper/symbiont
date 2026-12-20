@@ -2,12 +2,12 @@
   "id": "hollow_moth",
   "name": "纸翅蛾",
   "hp": 2,
-  "speed": 63.0,
+  "speed": 78.0,
   "behavior": "dive",
   "attack_damage": 1,
   "drops": {
     "coins": 6,
     "limbs": 1
   },
-  "desc": "收拢双翼后朝原先看见你的位置俯冲。"
+  "desc": "它先在头顶打个转，再贴地扑来。有时会回身再扑一次。"
 }

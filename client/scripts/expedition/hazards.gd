@@ -8,6 +8,7 @@ const BURST := 2.21
 const STOP := 2.96
 var room: Plan
 var time := 0.0
+var vented := false
 var mist: Texture2D
 
 func configure(plan: Plan) -> void:
@@ -24,6 +25,7 @@ func step(delta: float, hero, safe: Vector2) -> void:
 		return
 	var bounds := Rect2(hero.position - Vector2(6, 12), Vector2(12, 25))
 	for hazard in room.hazards:
+		if hazard.kind=="steam" and vented: continue
 		var area: Rect2 = hazard.box
 		var t := fposmod(time + hazard.phase, PERIOD)
 		if hazard.kind == "steam" and t >= BURST and t < BURST + delta and hero.position.distance_to(area.get_center()) < 320:
@@ -55,6 +57,7 @@ func _jet(box: Rect2, phase: float) -> void:
 	var x := box.position.x
 	var floor_y := box.end.y
 	var w := box.size.x
+	if vented: phase=0.0
 	var hot := phase >= BURST and phase < STOP
 	var warning := phase >= WARNING and phase < BURST
 	var tint := Color("ffc975") if warning else Color("ff7651") if hot else Color("baaea0")
@@ -62,6 +65,7 @@ func _jet(box: Rect2, phase: float) -> void:
 	draw_rect(Rect2(x, floor_y, w, 4), Color("976547"))
 	for n in range(7):
 		draw_rect(Rect2(x + w * n / 7.0, floor_y - 1, w / 11, 4), tint)
+	if vented: return
 	if warning or hot:
 		draw_rect(box, Color(tint, 0.1 if hot else 0.058))
 		var glow := (sin(time * 32) * 0.15 + 0.55) if warning else 0.7
@@ -93,6 +97,14 @@ func _river(box: Rect2) -> void:
 			var d := sin(time * 3 + x * 0.08) * 1.4 + sin(time * 6 - x * 0.14 + i) * 1.1
 			points.append(p + Vector2(x, d + i * 3))
 		draw_polyline(points, Color(Color("b4fff4"), 0.9 - i * 0.28), 1.6, true)
+	for item in room.decor:
+		if item.kind!="cascade": continue
+		for n in 5:
+			var t:=fposmod(time*.92+n*.2,1)
+			var base:Vector2=item.pos+Vector2(12*t,1+t*11)
+			draw_set_transform(base,0,Vector2(1,.13))
+			draw_arc(Vector2.ZERO,6+t*54,.1,PI-.15,22,Color(.86,1,1,(1-t)*.42),3.5,true)
+			draw_set_transform(Vector2.ZERO)
 	for j in range(52):
 		var x := fposmod(j * 57.5 + time * (25 + j % 6 * 9), box.size.x - 22)
 		var y := fposmod(j * 5.7, 40.0)

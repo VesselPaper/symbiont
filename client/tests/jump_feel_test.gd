@@ -390,22 +390,29 @@ func _check_jump_anchors() -> void:
 	var ok := true
 	var worst := 0.0
 	var count := 0
+	var tuck := 0.0
 	for clip in JUMP_CLIPS:
 		var n: int = int(body.sheet_info(clip).equipped.size())
 		for k in n:
 			body.select_frame(clip, k, true)
 			var cel: Dictionary = body.drawing()
 			var bottom := _dark_foot_bottom(cel, body)
-			worst = maxf(worst, absf(bottom - FOOT_LINE))
-			ok = ok and absf(bottom - FOOT_LINE) <= 0.3
+			if clip=="jump_land" or (clip=="jump_start" and k<3):
+				worst = maxf(worst,absf(bottom-FOOT_LINE))
+				ok = ok and absf(bottom-FOOT_LINE)<=0.30
+			else:
+				# 脚离地收膝，碰撞盒保持不变。
+				ok = ok and bottom<=FOOT_LINE+0.30 and bottom >= FOOT_LINE-3.0
+				if clip=="jump_apex":
+					tuck = maxf(tuck,FOOT_LINE-bottom)
 			count += 1
-	_check(ok and count == 21, "跳跃 %d 帧的暗色脚掌下沿都贴着脚底线 13（最大偏差 %.2f）" % [count, worst])
+	_check(ok and count==21 and tuck>1.4,"跳跃 %d 帧，支撑脚误差 %.2f，腾空收腿 %.2f" % [count,worst,tuck])
 	var units_ok := true
 	for clip in JUMP_CLIPS:
 		var n: int = int(body.sheet_info(clip).equipped.size())
 		for k in n:
 			body.select_frame(clip, k, true)
-			units_ok = units_ok and absf(float(body.drawing().units) - 0.238) < 0.0001
+			units_ok = units_ok and absf(float(body.drawing().units) - 1.0/(16.8*0.375)) < 0.0001
 	_check(units_ok, "跳跃所有帧同一缩放比例")
 	# 图内自带的腾空位移已经拿掉：上升帧的眼睛高度互相接近，不再整段往上飘
 	var eyes: Array = []

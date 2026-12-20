@@ -8,7 +8,11 @@ const Shop = preload("res://scripts/expedition/workshop.gd")
 const Chart = preload("res://scripts/expedition/chart.gd")
 const Options = preload("res://components/options.gd")
 const MenuStyle = preload("res://components/menu_style.gd")
-const COMPACT_PAGES := ["pause","return","settings","controls"]
+const StillLife=preload("res://components/still_life.gd")
+const Icons=preload("res://components/relic_icons.gd")
+const TalkPanel=preload("res://scripts/expedition/talk_panel.gd")
+const Inventory=preload("res://scripts/expedition/inventory.gd")
+const COMPACT_PAGES := ["pact","lost","ending","pause","return","settings","controls"]
 const MAIN_MENU := "res://scenes/main/main.tscn"
 var world
 var book: Journal
@@ -18,6 +22,10 @@ var dialogue := ""
 var actions: Array[Button] = []
 var by_fire := false
 var status: Label
+var reader:TalkPanel
+var from_pause:=false
+var from_bag:=false
+var view:Control
 var returning_to_menu := false
 
 func setup(host) -> void:
@@ -32,6 +40,8 @@ func _clear() -> void:
 		page.queue_free()
 		page = null
 	actions.clear()
+	reader=null
+	view=null
 	status = null
 	if dialogue != "":
 		EventBus.dialogue_finished.emit(dialogue)
@@ -41,6 +51,8 @@ func close() -> void:
 	_clear()
 	mode = ""
 	by_fire = false
+	from_pause = false
+	from_bag = false
 	world.hud.panel.visible = true
 	get_tree().paused = false
 	GameManager.state = GameManager.GameState.PLAYING
@@ -53,20 +65,37 @@ func _begin(key: String, title: String, subtitle := "") -> void:
 	page = Control.new()
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(page)
-	if key in COMPACT_PAGES:
-		Ui.fill(page, Rect2(0,0,1280,720), Color("070e18b8") if key in ["pause","return"] else Color("07101bec"))
+	page.size=Vector2(1280,720)
+	if key=="map":
+		GameManager.play_sfx("paper",-8.)
+		Ui.unveil(page,Vector2.ZERO,0,.27,.25)
+		return
+	if key in ["pact","lost","ending","traveller","rite","bargain"]:return
+	if key=="hearth":
+		StillLife.install(page,preload("res://assets/art/hollows/shelter.png"),StillLife.HEARTH,Vector2(791,479))
+		Ui.shade(page,Rect2(0,0,647,720),Color("060608db"),Color("08070900"),Vector2.RIGHT)
+		Ui.unveil(page,Vector2.ZERO,0,.34,.19)
+		return
+	if key=="pause":
+		Ui.shade(page,Rect2(0,0,1280,720),Color("030608fa"),Color("060c1160"),Vector2.RIGHT)
+		Ui.shade(page,Rect2(0,407,1280,313),Color("06090e00"),Color("05080dee"))
+		GameManager.play_sfx("pause",-6)
 	else:
-		Ui.fill(page, Rect2(0,0,1280,720), Color("04091494") if key=="talk" else Color("030915ec"))
-	if key != "talk" and key not in COMPACT_PAGES:
-		Ui.label(page,title,Rect2(92,46,570,59),35)
-		Ui.label(page,subtitle,Rect2(531,60,657,40),18,Ui.GOLD,Ui.RIGHT)
+		if key=="talk":Ui.fill(page,Rect2(0,0,1280,720),Color("04081031"))
+		else:
+			Ui.shade(page,Rect2(0,0,1280,720),Color("030709fb"),Color("0c1116ec"),Vector2.RIGHT)
+			Ui.shade(page,Rect2(0,0,1280,456),Color("141c1f82"),Color("05060800"))
+			Ui.unveil(page,Vector2.ZERO,0,.21,.31)
+		if key=="bag":GameManager.play_sfx("paper",-8.)
+	if key in ["shop","cart","letters"]:
+		Ui.heading(page,title,Rect2(91,36,574,77),50)
+		if subtitle!="":Ui.label(page,subtitle,Rect2(531,60,657,40),18,Ui.GOLD,Ui.RIGHT)
 		Ui.rule(page,Vector2(94,125),1092)
-		Ui.label(page,"方向键 / WASD 选择     K 确认     Esc 返回",Rect2(635,646,550,35),16,Ui.FOG,Ui.RIGHT)
-	GameManager.play_sfx("ui", -9)
+		Ui.label(page,"方向键选择      K 确认      Esc 返回",Rect2(635,646,550,35),16,Ui.FOG,Ui.RIGHT)
 
 func _option(line: String, box: Rect2, callback: Callable, disabled := false, role := "plain", left := false) -> Button:
 	var b := Ui.button(page,line,box,callback,18)
-	if mode in COMPACT_PAGES:
+	if mode in COMPACT_PAGES or left or role!="plain":
 		MenuStyle.action(b,role,left)
 	b.disabled = disabled
 	actions.append(b)
@@ -75,16 +104,55 @@ func _option(line: String, box: Rect2, callback: Callable, disabled := false, ro
 		b.grab_focus()
 	return b
 
+func offer(key:String,preview:=true)->void:
+	_begin("bargain" if preview else "rite","")
+	view=preload("res://scripts/expedition/ritual.gd").new()
+	page.add_child(view)
+	view.build(self,key,preview)
+
+func after_rite(key:String)->void:
+	if mode!="rite" or view.key!=key:return
+	close()
+	world.hero.safety_timer=maxf(world.hero.safety_timer,.71)
+	var color:Color=preload("res://scripts/expedition/ritual.gd").Rows[key][1]
+	Art.sparks(world.stage,world.hero.position-Vector2(0,7),color,22,106)
+	world.camera.shake(2.3,.17)
+	world.lens.punch(world.hero.position,.49,color)
+	match key:
+		"vision":
+			world.hud.tell("石眼睁开了    ·    沿着灯火往上走")
+			world.story._talk("voice","altar")
+		"graft","regulator":
+			GameManager.play_sfx("steam")
+			world.hud.tell("矿车已通汽    ·    在地面按 Shift 高跳" if key=="graft" else "矿车已通汽    ·    按 Shift 冲刺")
+		"alliance","covenant":
+			world.hud.tell("得到护心铜片    ·    新房间抵挡一次伤害" if key=="alliance" else "接受共生    ·    第三击和下劈增强")
+
+func traveller(side:=0,confirm:=false)->void:
+	_begin("traveller","")
+	view=preload("res://scripts/expedition/fork.gd").new()
+	page.add_child(view)
+	view.present(self,side,confirm)
+
 func _back() -> void:
-	if mode in ["settings","return","controls"]:
+	if mode=="traveller":
+		view.back()
+	elif mode in ["settings","return","controls"]:
 		pause_page()
-	elif mode=="map" and by_fire:
-		pack(true)
+	elif mode=="letters" or (mode=="map" and from_bag):
+		pack()
+	elif mode in ["bag","map"] and by_fire:
+		hearth_page()
+	elif mode in ["map","bag"] and from_pause:
+		pause_page()
 	else:
 		close()
 
 func _input(event: InputEvent) -> void:
 	if returning_to_menu or not event is InputEventKey or not event.pressed or event.echo or world == null:
+		return
+	if mode in ["waking","rite"]:
+		get_viewport().set_input_as_handled()
 		return
 	var code: int = event.keycode
 	if mode == "":
@@ -96,7 +164,10 @@ func _input(event: InputEvent) -> void:
 			KEY_M: map_page()
 			_: return
 	elif code == KEY_ESCAPE:
-		_back()
+		if mode not in ["pact","lost"]:
+			_back()
+	elif mode=="talk" and reader and reader.active and code in [KEY_K,KEY_ENTER,KEY_SPACE]:
+		reader.finish()
 	elif code == KEY_K:
 		var viewport := get_viewport()
 		var b := viewport.gui_get_focus_owner() as Button
@@ -109,25 +180,51 @@ func _input(event: InputEvent) -> void:
 		if mode=="map": _back()
 		else: map_page()
 	elif code == KEY_TAB and mode=="bag":
-		close()
+		_back()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+func pact() -> void:
+	_begin("pact","")
+	get_tree().paused=false
+	view=preload("res://scripts/expedition/last_breath.gd").new()
+	page.add_child(view)
+	view.present(self)
+
+func _refuse() -> void:
+	if mode!="pact":return
+	_begin("lost","")
+	GameManager.state = GameManager.GameState.ENDING
+	GameManager.play_sfx("last_beat")
+	var fade:=Ui.fill(page,Rect2(0,0,1280,720),Color("010305"))
+	Ui.unveil(fade,Vector2.ZERO,0,1.73)
+	var last:=Ui.heading(page,"雨声停了。",Rect2(120,248,1040,82),54,Ui.PAPER,Ui.CENTER)
+	Ui.unveil(last,Vector2(0,4),1.01,1.1)
+	var word:=Ui.label(page,"落 钟 井       /       旅 途 终 止",Rect2(220,365,840,34),18,Ui.GOLD,Ui.CENTER)
+	Ui.unveil(word,Vector2.ZERO,1.58,.94)
+	var home:=_option("返回主菜单",Rect2(506,495,268,58),_main.bind(false))
+	Ui.unveil(home,Vector2.ZERO,1.97,.42)
 
 func ask(title: String, text: String, choices: Array, portrait: String, speech := "story") -> void:
 	_begin("talk","")
 	dialogue = speech
 	EventBus.dialogue_started.emit(dialogue)
-	GameManager.play_sfx("voice_whisper" if portrait=="priest" else "voice_murmur", -9)
-	Ui.shade(page, Rect2(0,230,1280,490), Color("08132200"), Color("060a12"))
-	Ui.fill(page,Rect2(0,387,1280,333),Color("080f1aef"))
-	Ui.fill(page,Rect2(0,387,1280,1),Ui.LINE)
-	var large := portrait in ["engineer","priest","keeper"]
-	Ui.picture(page,Art.cutout(portrait),Rect2(76,248,248,394) if large else Rect2(111,428,168,166))
-	Ui.label(page,title,Rect2(376,399,820,47),26,Ui.GOLD)
-	Ui.label(page,text,Rect2(376,452,798,130),18,Ui.PAPER,HORIZONTAL_ALIGNMENT_LEFT,true)
+	reader=TalkPanel.new()
+	page.add_child(reader)
+	reader.present(title,text,portrait,speech=="knock")
+	var span:=minf(273.,835./maxi(1,choices.size()))
 	for i in range(choices.size()):
-		_option(choices[i][0],Rect2(376+i*264,609,249,49),world.story.choose.bind(choices[i][1]))
+		var b:=_option(choices[i][0],Rect2(377+i*span,608,span-24,49),world.story.choose.bind(choices[i][1]))
+		if speech!="knock":Ui.unveil(b,Vector2(0,8),.08+i*.04,.23,.23)
+	_row(actions)
+	Ui.label(page,"K 确认     Esc 离开",Rect2(885,665,305,25),14,Color(Ui.FOG,.74),Ui.RIGHT)
+
+func _row(items:Array[Button])->void:
+	for b in items:
+		if b.disabled:continue
+		b.focus_neighbor_right=b.focus_next
+		b.focus_neighbor_left=b.focus_previous
 
 func shop(message := "") -> void:
 	_begin("shop","工坊货架",_money())
@@ -135,7 +232,7 @@ func shop(message := "") -> void:
 		var id: String = Shop.STOCK.keys()[i]
 		var offer: Array = Shop.STOCK[id]
 		var y := 153 + 83*i
-		Ui.picture(page,Art.cutout(offer[2]),Rect2(103,y+8,50,50))
+		Ui.picture(page,Icons.get_icon("lamp" if id=="ember" else "limb" if id=="sell" else offer[2]),Rect2(103,y+8,50,50))
 		Ui.label(page,offer[0],Rect2(178,y,205,64),21)
 		Ui.label(page,offer[1],Rect2(361,y,558,64),17,Ui.FOG)
 		var reason := Shop.reject(id,book)
@@ -147,7 +244,10 @@ func shop(message := "") -> void:
 func _buy(id: String) -> void:
 	if Shop.buy(id,book):
 		world.checkpoint()
-		shop("已成交    ·    "+str(Shop.STOCK[id][0]))
+		GameManager.play_sfx("coins",-4.)
+		shop("收下了"+str(Shop.STOCK[id][0]) if id!="sell" else "换得四枚铜币")
+		var index:=Shop.STOCK.keys().find(id)
+		if not actions[index].disabled:actions[index].grab_focus()
 
 func _money() -> String:
 	return "铜币  %d       晶矿  %d       残肢  %d" % [book.coins,book.ore,GameManager.monster_limb_count]
@@ -168,73 +268,91 @@ func _ride(id: String) -> void:
 	GameManager.play_sfx("chain")
 	world.travel(id,"station")
 
-func pack(rest := false) -> void:
-	by_fire = rest
-	_begin("bag","火边休整" if rest else "旅记",_money())
-	var inventory := [
-		["sword","晶矿锻刃" if book.has("forged") else "旧剑" if book.has("sword") else "空剑鞘","J 连击    空中下劈" if book.has("sword") else "尚未拾取"],
-		["tonic","灯草药剂   × %d"%book.tonics,"Q 使用，恢复 %d 点生命"%(3 if book.has("flask") else 2)],
-		["altar" if book.has("graft") else "part","跃足" if book.has("graft") else "蒸汽靴" if book.has("regulator") else "行路","Shift 高跳" if book.has("graft") else "Shift 冲刺" if book.has("regulator") else "S 加空格下穿木台"],
-		["fuse","绞盘齿芯   %d / 2"%book.tally(["sky_fuse","deep_fuse"]),"天轮和地轮"],
-		["tag","矿工名牌   %d / 3"%book.tally(Journal.TAGS),"本心已归还" if book.has("relic") else "带回落钟井"]]
-	for i in range(inventory.size()):
-		var row: Array=inventory[i]
-		var y:=159+i*80
-		Ui.picture(page,Art.cutout(row[0]),Rect2(101,y+5,46,46))
-		Ui.label(page,row[1],Rect2(172,y,211,51),19)
-		Ui.label(page,row[2],Rect2(376,y,270,51),17,Ui.FOG)
-		Ui.fill(page,Rect2(98,y+67,478,1),Ui.LINE)
-	Ui.label(page,"下一步",Rect2(661,155,437,40),22,Ui.GOLD)
-	Ui.label(page,book.objective(),Rect2(661,204,505,77),21,Ui.PAPER,HORIZONTAL_ALIGNMENT_LEFT,true)
-	var path := "护心铜片   ·   入房抵消一次伤害" if book.has("alliance") else "共生   ·   第三击和下劈增强" if book.has("covenant") else "尚未分配余汽"
-	Ui.label(page,path,Rect2(661,309,521,44),18,Ui.SEA)
-	Ui.label(page,"上次休整    "+(Atlas.title(book.hearth) if book.hearth!="" else "落钟井"),Rect2(661,370,516,43),18,Ui.FOG)
-	Ui.label(page,"旅时   %s      探索  %d / 13      击败  %d"%[Ui.clock(book.elapsed),book.visited.size(),book.kills],Rect2(661,420,520,48),17,Ui.FOG)
-	var found := book.tally(Journal.SLIPS)
-	var hint := "井底、街顶、断轨下方" if found<3 else "工钱已取出"
-	Ui.label(page,"交班残页   %d / 3       %s"%[found,hint],Rect2(661,467,513,38),17,Ui.SEA)
+func hearth_page()->void:
+	by_fire=true
+	from_bag=false
+	_begin("hearth","")
+	Ui.label(page,"歇  脚     /     "+Atlas.area(book.room),Rect2(103,75,421,41),17,Ui.GOLD)
+	var nameplate:=Ui.heading(page,Atlas.title(book.room),Rect2(92,113,543,90),67)
+	Ui.unveil(nameplate,Vector2(-12,3),.04)
+	var effect:="生命已回满。"
+	if book.has("echo"):effect+="  铜片又暖了起来。"
+	elif book.has("ember"):effect+="  灯草药剂已经补足。"
+	Ui.label(page,effect,Rect2(104,214,493,41),19,Ui.PAPER)
+	for i in world.hero.MAX_HP:
+		Ui.picture(page,Icons.get_icon("life"),Rect2(104+30*i,261,23,31))
+	Ui.label(page,"药剂   %d / 5"%book.tonics,Rect2(277,259,176,34),17,Ui.SEA)
+	for i in 4:
+		var row:Array=[["继续旅程",close],["打开行囊",pack],["查看地图",map_page],["保存进度",_save]][i]
+		var b:=_option(row[0],Rect2(139,330+i*58,248,45),row[1],false,"primary" if i==0 else "plain",true)
+		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size",22)
+		Ui.unveil(b,Vector2(-15,0),.047*i,.34,.13)
+	status=Ui.label(page,"在这里重新出发",Rect2(105,596,407,50),17,Ui.GOLD)
+	Ui.label(page,"Esc  离开火堆",Rect2(104,643,314,33),15,Ui.FOG)
+
+func pack(rest:=false)->void:
 	if rest:
-		Ui.label(page,"生命已恢复    ·    在这里可以反复休息",Rect2(661,508,508,43),18,Ui.GOLD)
-	_option("继续旅程",Rect2(97,590,191,48),close)
-	_option("查看地图",Rect2(309,590,191,48),map_page)
-	_option("饮用药剂",Rect2(521,590,191,48),_drink,book.tonics<=0 or world.hero.hp>=world.hero.MAX_HP or world.heal_delay>0)
-	_option("保存进度",Rect2(733,590,191,48),_save)
-	status=Ui.label(page,"",Rect2(945,591,246,46),16,Ui.SEA)
+		hearth_page()
+		return
+	from_pause=from_pause or mode=="pause"
+	from_bag=false
+	_begin("bag","")
+	var inventory:=Inventory.new()
+	page.add_child(inventory)
+	inventory.populate(self)
+	_option("返回",Rect2(97,589,152,51),_back)
+	_option("查看地图",Rect2(293,589,166,51),map_page)
+	_option("饮用药剂",Rect2(499,589,166,51),_drink,book.tonics<=0 or world.hero.hp>=world.hero.MAX_HP or world.heal_delay>0)
+	_option("保存进度",Rect2(702,589,172,51),_save)
+	status=Ui.label(page,"",Rect2(904,589,275,51),16,Ui.SEA)
+	Ui.label(page,"选择物品查看详情        K  使用或阅读        Esc  返回",Rect2(376,658,762,33),15,Ui.FOG,Ui.RIGHT)
+	inventory.connect_row(actions)
+
+func show_letters()->void:
+	_begin("letters","交班残页","守灯街的旧事")
+	var slips:Dictionary=world.story.SLIPS
+	for i in Journal.SLIPS.size():
+		var id:String=Journal.SLIPS[i]
+		var owned:=book.has(id)
+		var y:=144+i*146
+		Ui.picture(page,Icons.get_icon("letter"),Rect2(115,y+26,71,67)).modulate=Color.WHITE if owned else Color("5a6064")
+		Ui.label(page,slips[id][0] if owned else "尚未找到",Rect2(224,y,859,42),23,Ui.GOLD if owned else Ui.FOG)
+		Ui.label(page,slips[id][1] if owned else ["井底","街灯下","空矿车里"][i],Rect2(224,y+40,873,77),19,Ui.PAPER,HORIZONTAL_ALIGNMENT_LEFT,true)
+	_option("收起残页",Rect2(105,600,192,51),pack)
 
 func _drink() -> void:
 	close()
 	world.drink()
 
 func map_page() -> void:
+	from_bag=mode=="bag"
+	from_pause=from_pause or mode=="pause"
 	_begin("map","井下舆图","已探索    %d / %d" % [book.visited.size(),Atlas.ROOMS.size()])
-	var chart := Chart.new()
-	page.add_child(chart)
-	chart.build(book)
-	Ui.label(page,book.objective(),Rect2(96,555,1110,56),21,Ui.PAPER,Ui.CENTER)
-	_option("返回",Rect2(97,632,159,47),_back)
+	view=Chart.new()
+	page.add_child(view)
+	view.build(book,world.hero.position)
+	_option("M  收起",Rect2(1091,641,136,47),_back)
 
-func pause_page() -> void:
+func pause_page()->void:
+	from_pause=false
+	from_bag=false
 	_begin("pause","暂停")
-	MenuStyle.plate(page,Rect2(100,75,427,571),MenuStyle.DECK,MenuStyle.EDGE)
-	Ui.label(page,"暂停",Rect2(133,93,356,70),43)
-	Ui.rule(page,Vector2(135,180),356)
-	var rows := [
-		["继续游戏",close,"primary"],
-		["保存进度",_save,"plain"],
-		["查看旅记",pack,"plain"],
-		["声音设置",settings,"quiet"],
-		["返回主菜单",_return_prompt,"quiet"]]
+	var mark:=Ui.heading(page,"暂停",Rect2(93,51,380,103),76)
+	Ui.unveil(mark,Vector2(-28,0),0,.29,.08)
+	Ui.label(page,"第 一 幕     落 钟 井",Rect2(106,152,325,43),16,MenuStyle.COPPER)
+	var rows:=[["继续游戏",close],["保存进度",_save],["查看旅记",pack],["井下舆图",map_page],["操作提示",_controls],["声音设置",settings],["返回主菜单",_return_prompt]]
 	for i in rows.size():
-		var row: Array = rows[i]
-		_option(row[0],Rect2(134,204 + i*70,355,54),row[1],false,row[2],true)
-	MenuStyle.plate(page,Rect2(580,154,610,362))
-	Ui.label(page,"当前旅程",Rect2(611,180,543,36),19,MenuStyle.COPPER)
-	Ui.label(page,Atlas.title(book.room),Rect2(610,225,544,70),36)
-	Ui.label(page,Atlas.area(book.room)+"   ·   "+MenuStyle.time_label(book.elapsed),Rect2(613,298,544,36),18,MenuStyle.QUIET)
-	Ui.rule(page,Vector2(613,353),545)
-	status=Ui.label(page,"存档 %02d" % (GameManager.active_slot+1),Rect2(614,374,351,39),18,MenuStyle.QUIET)
-	_option("操作提示",Rect2(612,431,171,48),_controls,false,"quiet")
-	MenuStyle.footer(page,"Esc 继续  ·  K 确认")
+		var b:=_option(rows[i][0],Rect2(135,222+i*54,269,44),rows[i][1],false,"primary" if i==0 else "quiet" if i>=4 else "plain",true)
+		b.add_theme_font_size_override("font_size",22 if i<4 else 20)
+		Ui.unveil(b,Vector2(-36,0),.018*i,.24,.12)
+	var loc:=Ui.heading(page,Atlas.title(book.room),Rect2(628,409,546,99),59,Ui.PAPER,Ui.RIGHT)
+	Ui.unveil(loc,Vector2(0,-14),.02)
+	Ui.label(page,Atlas.area(book.room)+"      "+MenuStyle.time_label(book.elapsed),Rect2(623,507,543,42),18,Ui.GOLD,Ui.RIGHT)
+	Ui.shade(page,Rect2(607,565,559,1),Color(Ui.GOLD,0.),Color(Ui.GOLD,.62),Vector2.RIGHT)
+	Ui.label(page,book.objective(),Rect2(524,575,642,52),18,Ui.FOG,Ui.RIGHT,true)
+	status=Ui.label(page,"存档 %02d"%(GameManager.active_slot+1),Rect2(104,630,446,41),16,Ui.SEA)
+	MenuStyle.footer(page,"Esc 继续      K 确认")
 
 func _controls() -> void:
 	_begin("controls","操作提示")
@@ -245,7 +363,7 @@ func _controls() -> void:
 
 func settings() -> void:
 	_begin("settings","声音设置")
-	MenuStyle.header(page,"声音设置")
+	MenuStyle.header(page,"声音和画面")
 	var sliders := Options.build(page)
 	var back := _option("返回",Rect2(112,604,170,50),pause_page,false,"quiet")
 	Options.wire_focus(sliders,back)
@@ -291,14 +409,23 @@ func _return_failed(message: String) -> void:
 	status.text = message
 
 func ending() -> void:
-	var ending_id := "true_he" if book.has("relic") else "transformed" if book.has("covenant") else "human"
-	var lines := {
-		"true_he":["本心","你再次念出三个人的名字。缆绳升入晨光，身后的影子松开了手。\n第三声钟响时，你听见了自己的心跳。"],
-		"human":["守灯人","升降机越过井沿。你低头望去，守灯街第一次亮起了一整排窗。\n有东西在胸腔里动了一下。你扣好斗篷，向前走去。"],
-		"transformed":["下一班钟声","缆绳停了。你想迈出一步，脚下却传来一声沉钟。\n地面上的人只听见井底又有了报时的守卫。"]}
-	_begin("ending","第一幕    "+str(lines[ending_id][0]),Ui.clock(book.elapsed))
-	GameManager.state=GameManager.GameState.ENDING
-	EventBus.ending_reached.emit(ending_id)
-	Ui.label(page,lines[ending_id][1],Rect2(123,206,1034,223),23,Ui.PAPER,Ui.CENTER,true)
-	_option("返回井下",Rect2(388,500,231,52),close)
-	_option("返回主菜单",Rect2(661,500,231,52),_main.bind(false))
+	_begin("ending","")
+	StillLife.install(page,preload("res://assets/art/hollows/lantern_title.png"),StillLife.TITLE,Vector2(822,455))
+	Ui.fill(page,Rect2(0,0,1280,720),Color("040a0ed8"))
+	Ui.unveil(page,Vector2.ZERO,0,.58)
+	GameManager.play_sfx("echo_answer")
+	GameManager.state = GameManager.GameState.ENDING
+	Ui.label(page,"第 一 幕    /    落 钟 井",Rect2(340,125,600,42),18,Ui.GOLD,Ui.CENTER)
+	Ui.rule(page,Vector2(501,192),278)
+	var lead := "最后一扇铁门升起时，守灯街的灯一盏接一盏地亮了。"
+	if book.has("covenant"):
+		lead = "汽笛没有响。礼堂的石眼，倒是一齐朝我转了过来。"
+	if book.has("relic"):
+		lead = "我把三块名牌摁进井壁。升降机里传出了第四个人的脚步声。"
+	var last := "隔着铁栅，有人用父亲的声音叫了我的小名。"
+	if book.has("echo"): last="父亲的声音叫我开门。隔着铁栅，我听见了三声短响。"
+	Ui.label(page,lead+"\n"+last,Rect2(169,225,942,122),23,Ui.PAPER,Ui.CENTER,true)
+	Ui.label(page,"后续内容敬请期待",Rect2(215,373,850,77),36,Ui.GOLD,Ui.CENTER)
+	Ui.label(page,"已探索 %d 处      交班残页 %d / 3      %s" % [book.visited.size(),book.tally(Journal.SLIPS),Ui.clock(book.elapsed)],Rect2(265,465,750,50),17,Ui.FOG,Ui.CENTER)
+	_option("返回井下",Rect2(388,553,231,52),close)
+	_option("返回主菜单",Rect2(661,553,231,52),_main.bind(false))

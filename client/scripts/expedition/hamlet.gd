@@ -1,5 +1,5 @@
 extends RefCounted
-## 石屋上层通礼堂，下层是泵房，沿街往东才会进入矿区。
+## 西侧高台通礼堂，东侧高架通泵房，沿街往东才会进入矿区。
 const Plan = preload("res://scripts/expedition/room_plan.gd")
 
 static func build(r: Plan) -> void:
@@ -20,21 +20,26 @@ static func _village(r: Plan) -> void:
 	r.point("village_fire", "fire", 426, 601)
 	# 两间色彩更鲜亮且敞开门户的可进入房屋：中段机械师铁匠铺、东段简陋矿车棚。
 	r.exit_to("smithy", 812, 567)
-	r.exit_to("cistern", 1231, 611, "commission")
+	r.ledge(1130, 531, 108, "plank")
+	r.ledge(1316, 452, 124, "plank")
+	r.ledge(1490, 374, 454, "plank")
+	r.prop("pipe", 1540, 374)
+	r.prop("lantern", 1790, 374)
+	r.exit_to("cistern", 1902, 374, "commission")
 	r.exit_to("shed", 1620, 575)
 	r.exit_to("junction", 1872, 575, "regulator")
 	r.ledge(475, 490, 114, "plank")
 	r.ledge(338, 416, 93, "plank")
 	r.ledge(172, 347, 112, "plank")
-	r.ledge(329, 270, 309, "plank")
-	r.exit_to("chapel", 434, 270)
+	r.ledge(36, 270, 602, "plank")
+	r.exit_to("chapel", 80, 270)
 	r.point("shift_lamp", "memory", 225, 347)
 	r.point("village_purse", "coins", 599, 270, "8")
 	# 远景及街边不可进入的暗色调村庄群落背景房屋，营造地下村落纵深。
 	r.prop("house_far", 148, 601, 1.38)
 	r.prop("house_far", 358, 601, 1.24)
 	r.prop("workshop_far", 632, 567, 1.32)
-	r.prop("house_far", 1015, 567, 1.42)
+	r.prop("house_far", 976, 567, 1.24)
 	r.prop("house_far", 1318, 611, 1.36)
 	r.prop("workshop_far", 1742, 575, 1.28)
 	r.prop("house_mid", 228, 601, 1.08)
@@ -45,14 +50,11 @@ static func _village(r: Plan) -> void:
 	r.prop("smithy_ext", 812, 567, 1.26)
 	r.prop("shed_ext", 1620, 575, 1.16)
 	r.prop("lantern", 321, 601)
-	r.prop("lantern", 538, 567)
-	r.prop("lantern", 1046, 567)
-	r.prop("lantern", 1330, 611)
+	r.prop("lantern", 639, 567, .84)
+	r.prop("lantern", 984, 567, .89)
+	r.prop("lantern", 1286, 611, .85)
 	r.prop("lantern", 1819, 575)
-	r.prop("arrows", 1168, 611)
-	r.hint(469, 558, 123, "从篝火右侧木台往上，去缄默礼堂")
-	r.hint(812, 556, 118, "炉火亮着，按 K 进入机械师铁匠铺", "commission")
-	r.hint(1620, 564, 118, "木棚门半开着，按 K 进屋查看矿车", "regulator")
+	r.prop("pipe", 1168, 611)
 
 static func _smithy(r: Plan) -> void:
 	# 机械师的室内铁匠铺：左侧大门回守灯街，室内陈列货架、锻炉、铁砧及工具墙。
@@ -78,7 +80,7 @@ static func _shed(r: Plan) -> void:
 	r.ledge(318, 412, 120, "plank")
 	r.exit_to("village", 148, 340)
 	r.point("station", "cart", 880, 580)
-	r.prop("shed_interior", 0, 0, 1.0)
+	r.prop("shed_interior", 753, 580)
 	r.hint(880, 566, 150, "轨道前段被落石封死，修好水泵解锁蒸汽矿车后即可通车", "regulator")
 
 static func _cistern(r: Plan) -> void:
@@ -93,11 +95,10 @@ static func _cistern(r: Plan) -> void:
 	r.ledge(548, 620, 118, "plank")
 	r.ledge(719, 607, 151, "plank")
 	r.point("graft", "graft", 798, 607)
-	r.hint(798, 737, 133, "蒸汽上方有一座石眼，靠近木台可选择改造双腿", "regulator")
-	r.prop("arch", 798, 607)
+	r.hint(798, 737, 133, "蒸汽上方的木梁上，好像挂着一只鞋。", "regulator")
 	r.prop("lantern", 363, 477)
 	r.prop("lantern", 1031, 687)
-	r.prop("pipe", 525, 689, 1.3)
+	r.prop("pipe", 587, 689, .91)
 	r.prop("pipe", 1529, 746, 1.15)
 	r.danger("steam", 681, 674, 41, 73, 0.2)
 	r.danger("steam", 935, 671, 42, 76, 1.3)
@@ -105,7 +106,7 @@ static func _cistern(r: Plan) -> void:
 	r.enemy("shaft", "moth", 1376, 539, 1250, 1556)
 	r.ledge(1256, 610, 116, "plank")
 	r.ledge(1433, 527, 109, "plank")
-	r.ledge(1578, 452, 242, "plank")
+	r.ledge(1578, 452, 206, "plank")
 	r.point("east", "valve", 1681, 452, "排气阀")
 	r.point("part", "part", 1719, 746)
 	r.point("supply", "tonic", 489, 689)
@@ -136,5 +137,5 @@ static func _chapel(r: Plan) -> void:
 	r.point("chapel_purse", "coins", 628, 265, "16")
 	r.prop("arch", 602, 573, 1.55)
 	r.prop("lantern", 430, 573)
-	r.prop("lantern", 760, 573)
+	r.prop("lantern", 731, 573)
 	r.prop("bones", 1011, 532)

@@ -7,11 +7,11 @@ static func build(page: Control) -> Array[HSlider]:
 	var sliders: Array[HSlider] = []
 	var volumes := [Settings.master_volume,Settings.bgm_volume,Settings.sfx_volume]
 	for i in range(3):
-		var y := 189+117*i
-		var panel := MenuStyle.plate(page,Rect2(112,y,1056,96))
-		Ui.label(page,["总音量","背景音乐","游戏音效"][i],Rect2(138,y+19,202,56),23)
+		var y := 173+91*i
+		var panel := MenuStyle.plate(page,Rect2(112,y,1056,84))
+		Ui.label(page,["总音量","背景音乐","游戏音效"][i],Rect2(138,y+12,202,56),23)
 		var slider := HSlider.new()
-		slider.position = Vector2(377,y+24)
+		slider.position = Vector2(377,y+19)
 		slider.size = Vector2(580,48)
 		slider.step = 1
 		slider.value = round(volumes[i]*100)
@@ -22,12 +22,22 @@ static func build(page: Control) -> Array[HSlider]:
 		for icon in ["grabber","grabber_highlight"]:
 			slider.add_theme_icon_override(icon,_diamond())
 		page.add_child(slider)
-		slider.focus_entered.connect(func(): panel.add_theme_stylebox_override("panel",Ui.style(MenuStyle.CARD,MenuStyle.COPPER,2,7)))
-		slider.focus_exited.connect(func(): panel.add_theme_stylebox_override("panel",Ui.style(MenuStyle.CARD,MenuStyle.EDGE,1,7)))
+		slider.focus_entered.connect(func(): panel.add_theme_stylebox_override("panel",Ui.style(Color(MenuStyle.CARD,.32),MenuStyle.COPPER,1,0)))
+		slider.focus_exited.connect(func(): panel.add_theme_stylebox_override("panel",Ui.style(Color(MenuStyle.CARD,.15),Color(MenuStyle.EDGE,.32),0,0)))
 		sliders.append(slider)
-		var line:=Ui.label(page,str(int(slider.value))+"%",Rect2(996,y+19,141,56),21,MenuStyle.COPPER,Ui.RIGHT)
+		var line:=Ui.label(page,str(int(slider.value))+"%",Rect2(996,y+12,141,56),21,MenuStyle.COPPER,Ui.RIGHT)
 		slider.value_changed.connect(_adjust.bind(i,line))
+	Ui.label(page,"减弱冲击",Rect2(138,463,202,46),23)
+	Ui.label(page,"降低震动、光闪和菜单位移",Rect2(377,467,518,42),18,Ui.FOG)
+	var motion:=Ui.button(page,"已开启" if Settings.reduced_motion else "已关闭",Rect2(967,459,169,49),func():pass)
+	motion.name="ReducedMotion"
+	motion.pressed.connect(_motion.bind(motion))
 	return sliders
+
+static func _motion(b:Button)->void:
+	Settings.reduced_motion=not Settings.reduced_motion
+	b.text="已开启" if Settings.reduced_motion else "已关闭"
+	Settings.save_settings()
 
 static func _diamond() -> ImageTexture:
 	if _knob:
@@ -46,6 +56,7 @@ static func wire_focus(sliders: Array[HSlider], back: Button) -> void:
 	var order: Array[Control] = []
 	for slider in sliders:
 		order.append(slider)
+	order.append(back.get_parent().get_node("ReducedMotion"))
 	order.append(back)
 	for i in order.size():
 		var item := order[i]

@@ -42,6 +42,7 @@ static func make(key: String) -> Plan:
 		"moss", "karst": Grotto.build(room)
 		"village": Hamlet.build(room)
 		"mine", "engine": Mine.build(room)
+	room.enclose()
 	return room
 
 static func title(key: String) -> String:

@@ -8,7 +8,20 @@ const FOES = preload("res://assets/art/hollows/denizens.png")
 const WARDEN = preload("res://assets/art/hollows/warden.png")
 const LOOT = preload("res://assets/art/hollows/loot.png")
 const TIMBERS = preload("res://assets/art/hollows/timbers.png")
+const WITNESS = preload("res://assets/art/hollows/witness.png")
 const FRAMES := {
+	"root": [WITNESS, Rect2(12, 34, 364, 286)],
+	"spire_bg": [WITNESS, Rect2(413, 9, 326, 300)],
+	"ribs": [WITNESS, Rect2(774, 39, 371, 265)],
+	"skull": [WITNESS, Rect2(1166, 22, 356, 286)],
+	"saint": [WITNESS, Rect2(60, 338, 278, 319)],
+	"banner": [WITNESS, Rect2(462, 346, 230, 318)],
+	"glass": [WITNESS, Rect2(800, 343, 322, 314)],
+	"bell_bg": [WITNESS, Rect2(1165, 355, 355, 296)],
+	"gantry": [WITNESS, Rect2(12, 701, 361, 292)],
+	"pump": [WITNESS, Rect2(429, 680, 281, 318)],
+	"mouth": [WITNESS, Rect2(754, 693, 396, 303)],
+	"crates": [WITNESS, Rect2(1170, 755, 358, 238)],
 	"wheel": [TIMBERS, Rect2(3, 613, 482, 491)],
 	"arrows": [TIMBERS, Rect2(486, 614, 318, 479)],
 	"coals": [TIMBERS, Rect2(759, 787, 491, 319)],
@@ -46,9 +59,9 @@ const FRAMES := {
 
 ## 裁片底部的透明像素（原图像素）；只对明确贴地的道具和建筑补偿。
 const FOOT_INSET := {
-	"arrows": 8, "coals": 13, "sword": 6, "coins": 14, "tonic": 15,
+	"arch": 1, "arrows": 8, "coals": 13, "sword": 6, "coins": 14, "tonic": 15,
 	"tag": 10, "fuse": 12, "part": 16, "derrick": 1, "cart": 2,
-	"bell": 5, "lantern": 5, "bones": 13, "shrub": 2, "altar": 14,
+	"bell": 5, "lantern": 5, "bones": 21, "shrub": 2, "altar": 14,
 	"ore": 13, "pipe": 22, "keeper": 12, "engineer": 7, "priest": 7
 }
 

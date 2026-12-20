@@ -1,111 +1,146 @@
 'use strict';
-// Build-time only. The live game draws one complete painted cel per pose.
-// npm ci && npm run build
+// Build with npm ci && npm run build. Each index names one complete painting.
+// There are no bones, runtime joints, separate heads, cloth or transformed limbs.
 const fs=require('node:fs');
 const path=require('node:path');
-const {createCanvas}=require('./ink.cjs');
-const {loadArt,baseDir,draw,point,size}=require('./draw.cjs');
-const {crown}=require('./details.cjs');
-const {FLOOR}=require('./silhouette.cjs');
-const {stand}=require('./pose.cjs');
-const {clips,ground,air,variations}=require('./strikes.cjs');
-const {applyDrawn,DRAWN_CLIPS}=require('./drawn.cjs');
-
-const target=path.join(baseDir,'client/assets/art/player/folio');
-const pxPerWorld=16.8;
-const pad=8; // transparent gutters keep each frame isolated in the mipmaps
-const pageWidth=2048;
-const pageHeight=2048;
+const {createCanvas}=require('@napi-rs/canvas');
+const {extract}=require('./extract.cjs');
+const target=path.resolve(__dirname,'../../../client/assets/art/player/folio');
+const pad=8, pageWidth=2048, pageHeight=1080;
+const density=6.3;
 const round=n=>Math.round(n*1000)/1000;
-const toWorld=([x,y])=>[round(x/pxPerWorld),round(13+(y-FLOOR)/pxPerWorld)];
 const write=(file,data)=>fs.writeFileSync(path.join(target,file),data);
-
-function bounds(ctx) {
-  const {width,height}=ctx.canvas;
-  const data=ctx.getImageData(0,0,width,height).data;
-  let l=width,r=-1,t=height,b=-1;
-  for(let y=0,n=3;y<height;y++) for(let x=0;x<width;x++,n+=4) {
-    if(data[n]>1) {
-      if(x<l)l=x;
-      if(x>r)r=x;
-      if(y<t)t=y;
-      if(y>b)b=y;
-    }
-  }
-  if(l<2||t<2||r>=width-2||b>=height-2||r<l) throw Error('Empty or clipped frame '+[l,t,r,b]);
-  return [l-1,t-1,r-l+3,b-t+3];
+const plates={W:['wind',4,16],D:['mood',4,16],M:['motion',4,16],S:['strikes',5,15],P:['plunge',4,16],A:['awakening',4,16],O:['offering',4,16]};
+// Uniform scan-to-paper registration. X is the eye's forward travel relative
+// to the pelvis, in game units. It is NOT the pivot. Feet own Y on the ground.
+const scale={
+  W:Array(16).fill(.82),
+  O:[.94,.92,.82,.82,.82,.82,.82,.82,.82,.82,.82,.82,.81,.81,.81,.81],
+  D:[.82,.82,.82,.82,.81,.81,.82,.82,.83,.83,.83,.83,.83,.83,.83,.83],
+  M:[.81,.81,.81,.81,.82,.82,.82,.82,.865,.86,.86,.86,.86,.86,.86,.865],
+  S:[.778,.778,.778,.778,.778,.79,.79,.79,.79,.79,.78,.78,.78,.78,.78],
+  P:[.79,.79,.79,.79,.82,.82,.82,.82,.82,.82,.82,.82,.82,.82,.82,.82],
+  A:[.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97],
+};
+const reach={
+ W:[4.55,4.65,4.74,4.8,4.73,4.7,4.6,4.54,6,8.2,9.1,6.44,4.12,4.5,4.86,4.16],
+ O:[7,-1.6,3.2,4.1,4.4,4.6,6,6.8,5.8,1,-1.4,4.1,-1,-5.1,-6,-13],
+ D:[3.95,4.02,4.17,4.23,4.1,4.2,4.4,4.2,4.2,4.3,4.4,4.25,-.5,-2.55,1.6,3.8],
+ M:[5.4,5.55,5.88,5.74,5.47,5.59,5.92,5.81,4.1,5.5,5,4.4,4.38,4.65,5.65,4.3],
+ S:[2.5,1.5,7.8,6.85,4.7,4.6,6.0,6.4,5.6,4.7,2,3.25,9.1,8,5],
+ P:[1.2,5.8,7.5,4.6,4.8,6,2.5,1.6,4.1,4.7,4.85,5.5,6,8,8.3,5.8],
+ A:[-11,-11,-11,-11,-11,-11,-11,-11,-11,-11,-10,-9.4,-7,-2.3,4.35,4]
+};
+// The item sits on the OUTSIDE of the cloak. This trim polygon excludes
+// the protruding hilt from the inventory-empty crop of the SAME drawing.
+const trims={
+ D:[[63,143],[83,143],[99,142],[116,140],[122,142],[120,142],[123,141],[122,140],[123,141],[122,141],[113,141],[125,142],[61,126],[62,129],[67,140],[111,142]],
+ M:[[132,151],[133,150],[143,143],[135,137],[140,141],[144,148],[139,142],[142,136],[90,143],[130,133],[108,128],[103,120],[115,123],[117,125],[118,135],[104,142]]
+};
+const palms={
+ S:[[211,226],[236,211],[286,195],[230,183],[204,223],[209,241],[229,231],[263,139],[271,111],[210,207],[207,224],[258,191],[336,182],[312,182],[202,221]],
+ P:[[192,96],[235,222],[186,222],[203,221],[215,126],[229,150],[107,293],[92,308],[241,150],[239,159],[203,192],[205,224],[216,181],[278,150],[275,174],[216,196]]
+};
+const contact={S3:[219,189],S8:[195,141],S13:[266,181],P3:[170,165],P7:[110,245],P8:[90,268]};
+// Small hang just before a transfer of weight. Fall height belongs to physics.
+const lifts={W1:2.4,W2:1.54,W3:1.02,W4:.74,W5:.62,W6:.72,W7:1,W8:1.18,W10:1.85,W11:2.32,M4:1.8,M8:1.75,M11:.55,M12:.77,M13:2.55,M14:.55,P5:1.6,P6:1.8,P7:1.4,P8:1.3,P9:2.3,P10:1.5,P11:.64,P14:1.5,O11:2.3};
+function lastInk(context,w,h){
+ const rgba=context.getImageData(0,0,w,h).data;
+ for(let i=w*h-1;i>=0;i--) if(rgba[4*i+3]>=128)return Math.floor(i/w)+1;
+ throw Error('Empty cel');
 }
-
-function drawSource(ctx,art,pose,armed) {
-  ctx.clearRect(0,0,...size);
-  ctx.save();
-  ctx.translate(...point);
-  const anchors=draw(ctx,art,pose,armed);
-  ctx.restore();
-  return anchors;
+function crop(p,id,plain) {
+ const code=id[0], n=+id.slice(1)-1;
+ const factor=scale[code][n];
+ const k=density/factor,w=Math.ceil(p.w*factor)+4,h=Math.ceil(p.h*factor)+4;
+ const surface=createCanvas(w,h),c=surface.getContext('2d');
+ c.save(); c.translate(2,2);c.scale(factor,factor);
+ if(plain && trims[code]){
+   const [x,y]=trims[code][n];
+   c.beginPath();c.rect(0,0,p.w,p.h);
+   c.moveTo(x-65,y-51);c.lineTo(x-14,y-51);c.lineTo(x-10,y-14);c.lineTo(x+1,y-4);
+   c.lineTo(x-17,y+11);c.lineTo(x-52,y-15);c.closePath();c.clip('evenodd');
+ }
+ c.imageSmoothingQuality='high';
+ c.drawImage(p.canvas,0,0);c.restore();
+ const bottom=lastInk(c,w,h);
+ const eye=p.eye||[p.w*.195,p.h-55], advance=reach[code][n];
+ const left=advance-(2+eye[0]*factor)/density,top=13-(lifts[id]||0)-bottom/density;
+ const pt=([x,y])=>[round(left+2/density+x/k),round(top+2/density+y/k)];
+ const neck=contact[id]||[eye[0]-13,eye[1]+39];
+ const hand=palms[code]?.[n]||[neck[0]+18,neck[1]+53];
+ const record={
+   page:-1,rect:[0,0,w,h],offset:[round(left),round(top)],units:0.15873016,
+   ink:id,eye:pt(eye),neck:pt(neck),hand:pt(hand),charm:pt([neck[0]-3,neck[1]+4]),
+   mount:pt([neck[0]-59,neck[1]-14])
+ };
+ return {surface,x:0,y:0,w,h,record};
 }
-
-function paint(art,largeDir) {
-  const full=createCanvas(...size);
-  const ctx=full.getContext('2d');
-  const library=[],rows={},cache=new Map();
-  function sprite(pose,armed,high) {
-    const key=JSON.stringify([pose,armed,high]);
-    if(cache.has(key)) return cache.get(key);
-    const anchors=drawSource(ctx,art,pose,armed);
-    const k=high?.5:.25;
-    const surface=createCanvas(size[0]*k,size[1]*k);
-    const small=surface.getContext('2d');
-    small.imageSmoothingQuality='high';
-    small.drawImage(full,0,0,surface.width,surface.height);
-    const [x,y,w,h]=bounds(small);
-    const scale=1/(k*pxPerWorld);
-    const record={
-      page:-1,rect:[0,0,w,h],offset:toWorld([x/k-point[0],y/k-point[1]]),
-      units:round(scale*100000)/100000,
-    };
-    for(const [name,pos] of Object.entries(anchors)) record[name]=toWorld(pos);
-    const index=library.length;
-    cache.set(key,index);
-    library.push({surface,x,y,w,h,record});
-    return index;
-  }
-  function sequence(name,poses,folder=name) {
-    const attack=name.startsWith('attack_');
-    const row={unarmed:[],equipped:[]};
-    if(attack) row.phase=name==='attack_air'?air:ground;
-    for(const [n,pose] of poses.entries()) {
-      // Combat requires a collected sword. The opening has a close shot of
-      // the unarmed plunge, so it keeps a separate double-resolution plate.
-      const plain=attack?-1:sprite(pose,false,name==='jump_fall');
-      const equipped=sprite(pose,true,false);
-      row.unarmed.push(attack?equipped:plain);
-      row.equipped.push(equipped);
-      if(largeDir) {
-        for(const armed of (attack?[true]:[false,true])) {
-          const dir=path.join(largeDir,armed?'equipped':'unarmed',folder);
-          fs.mkdirSync(dir,{recursive:true});
-          drawSource(ctx,art,pose,armed);
-          fs.writeFileSync(path.join(dir,String(n).padStart(2,'0')+'.png'),full.toBuffer('image/png'));
-        }
-      }
-    }
-    return row;
-  }
-  for(const [name,poses] of Object.entries(clips)) {
-    if(DRAWN_CLIPS.includes(name)) { rows[name]={}; continue; }
-    const clip=rows[name]=sequence(name,poses);
-    const options=variations[name];
-    if(!options) continue;
-    clip.variants={};
-    for(const [key,extra] of Object.entries(options)) {
-      if(extra.length!==poses.length) throw Error('Duration mismatch in '+name);
-      clip.variants[key]=sequence(name,extra,name+'_'+key);
-    }
-  }
-  return {library,rows};
+async function paint() {
+ const library=[],rows={},cache=new Map(),source={};
+ for(const [code,[name,columns,count]] of Object.entries(plates)) {
+   const strip=await extract(name,columns);
+   if(strip.length!==count)throw Error(name+' expected '+count+' got '+strip.length);
+   strip.forEach((p,i)=>source[code+(i+1)]=p);
+ }
+ function sprite(id,plain) {
+   const trimmed=plain&&!!trims[id[0]], key=id+(trimmed?'-bare':'');
+   if(!cache.has(key)){
+     if(!source[id])throw Error('Unknown painting '+id);
+     cache.set(key,library.length);library.push(crop(source[id],id,trimmed));
+   }
+   return cache.get(key);
+ }
+ function seq(list,cues=null) {
+   const ids=list.split(' ');
+   if(cues&&cues.length!==ids.length)throw Error('Missing timing for '+list);
+   const row={unarmed:[],equipped:[]};
+   if(cues)row.phase=cues;
+   for(const id of ids){
+     const frame=sprite(id,false);
+     row.equipped.push(frame);row.unarmed.push(cues?frame:sprite(id,true));
+   }
+   return row;
+ }
+ // Backlit falls and dashes use separate painted silhouettes for the
+ // unarmed actor. No handle is painted over the blowing cloak in those cels.
+ function costumes(equipped,bare) {
+   const armed=equipped.split(' '),unarmed=bare.split(' ');
+   if(armed.length!==unarmed.length)throw Error('Outfit timings');
+   return {equipped:armed.map(id=>sprite(id,false)),unarmed:unarmed.map(id=>sprite(id,true))};
+ }
+ const swing=[0,.60,1.62,2.96,3.7,4.65,5.65];
+ rows.idle=seq('D1 D2 D3 D4 D3 D2');
+ rows.idle.beats=[0,.20,.32,.43,.58,.78];
+ rows.walk=seq('D5 D6 D7 D8 D9 D10 D11 D12');
+ rows.run=seq('M1 M2 M3 M4 M5 M6 M7 M8');
+ rows.jump_start=seq('D1 M9 M10');
+ rows.jump_start.variants={running:seq('M2 M3 M10')};
+ rows.jump_rise=seq('M11 M12 M13');
+ rows.jump_rise.variants={running:seq('M4 M11 M12')};
+ rows.jump_apex=costumes('W1 W2','M13 P9');
+ rows.jump_fall=costumes('M14 W3 W4 W5 W6 W7 W8 W7 W6','M14 P9 P10 P11 P10 P11 P10 P11 P10');
+ rows.jump_land=seq('M15 M10 M16 D1');
+ rows.jump_land.variants={plunge:seq('P12 P3 P4 D1')};
+ rows.dash=costumes('W9 W10 W11 W12','P13 P14 P15 P16');
+ rows.attack_side=seq('D1 S1 S2 S3 S4 S5 D1',swing);
+ rows.attack_side.variants={running:seq('M1 P13 S2 S3 S4 P16 M2',swing)};
+ rows.attack_rise=seq('D1 S6 S7 S8 S9 S10 D1',swing);
+ rows.attack_thrust=seq('D1 S11 S12 S13 S14 S15 D1',swing);
+ rows.attack_down=seq('D1 P1 P2 P3 P4 D1',[0,.43,1.6,2.96,4.1,5.62]);
+ rows.attack_air=seq('M14 P6 P7 P8 P7 P6 P5 M14',[0,.37,1.05,1.96,2.65,3.14,3.82,4.71]);
+ rows.hurt=seq('D13 D14 D15 D16 D1');
+ rows.rest=costumes('W13 W14 W15 W16','D1 O5 O8 O9');
+ rows.collapse=seq('D13 O13 O14 O15 O16');
+ rows.well_fall=seq('A1 A2 A3 A4 A3 A2');
+ rows.well_impact=seq('A5 A6 A7 A8');
+ rows.well_breath=seq('A8 A9 A10 A9');
+ rows.well_wake=seq('A9 A11 A12 A13 A14 A15 A16 O1 O2 O3 O4 D1');
+ rows.well_wake.beats=[0,.08,.16,.27,.38,.48,.57,.65,.745,.81,.87,.96];
+ rows.offer=seq('D1 O5 O6 O7 O8 O9 O10 O11 O12 P4 D1');
+ rows.offer.beats=[0,.07,.14,.21,.31,.42,.57,.67,.78,.88,.95];
+ return {library,rows};
 }
-
 // Pack in descending height. Names keep their logical order in the catalog.
 function pack(library) {
   const pages=[];
@@ -163,25 +198,12 @@ function catalog(frames,rows,pages) {
   write('catalog.tres',lines.join('\n'));
 }
 
-function emptyHelmet(art) {
-  const helmet=createCanvas(292,360);
-  const ctx=helmet.getContext('2d');
-  ctx.translate(146,355);
-  crown(ctx,art,stand,true);
-  bounds(ctx);
-  write('hollow_helm.png',helmet.toBuffer('image/png'));
+async function main(){
+ fs.mkdirSync(target,{recursive:true});
+ const {library,rows}=await paint();
+ const pages=pack(library);
+ catalog(library,rows,pages);
+ console.log(Object.keys(rows).length,'clips,',new Set(library.map(f=>f.record.ink)).size,'full drawings,',library.length,'packed cels');
 }
-async function main() {
-  const art=await loadArt();
-  if(art.width!==1774||art.height!==887) throw Error('Use the original 1774 × 887 model sheet.');
-  fs.mkdirSync(target,{recursive:true});
-  const {library,rows}=paint(art,process.argv[2]);
-  await applyDrawn(library,rows);
-  const pages=pack(library);
-  emptyHelmet(art);
-  catalog(library,rows,pages);
-  const count=Object.values(rows).flatMap(c=>[c,...Object.values(c.variants||{})]).reduce((n,c)=>n+c.equipped.length,0);
-  console.log(Object.keys(rows).length,'clips,',count,'poses,',library.length,'unique cels.');
-}
-if(require.main===module) main().catch(e=>{console.error(e);process.exitCode=1;});
-module.exports={target,drawSource,pxPerWorld,toWorld,pad};
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={target,pad,paint};

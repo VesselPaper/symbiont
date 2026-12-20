@@ -2,6 +2,8 @@ extends CharacterBody2D
 
 const ArtUtil = preload("res://components/art_util.gd")
 ## 主角逻辑统一在物理步执行。输入队列、帧时间、空间检测和持剑绘制分别管理。
+const Impact = preload("res://scripts/expedition/impact.gd")
+var brush:=preload("res://scripts/player/blade_glint.gd").new()
 const Stroke = preload("res://scripts/player/stroke.gd")
 const Controls = preload("res://scripts/player/controls.gd")
 const Timeline = preload("res://scripts/player/timeline.gd")
@@ -31,8 +33,8 @@ const CHARACTER_HEIGHT := 57.0    # 角色视觉身高，原 38 的 1.5 倍，�
 @export var apex_threshold := 80.0       # |竖直速度| 小于它算到最高点 px/s（动画分段用）
 @export var jump_start_time := 0.08      # 起跳段时长（0.06 到 0.10）
 @export var jump_apex_time := 0.10       # 最高点段时长（0.08 到 0.12）
-@export var jump_land_time := 0.13       # 落地段时长（0.10 到 0.16）
-@export var jump_rise_fps := 12.0        # 上升段循环的正常帧率
+@export var jump_land_time := 0.15       # 落地段时长（0.10 到 0.16）
+@export var jump_rise_fps := 15.0        # 上升段循环的正常帧率
 @export var jump_fall_fps := 10.0        # 下落段循环的正常帧率
 @export var jump_anim_min_speed := 0.8   # 循环段最慢倍率
 @export var jump_anim_max_speed := 1.3   # 循环段最快倍率
@@ -52,7 +54,7 @@ const AIR_ATTACK_RECOVERY := 0.34
 
 ## 命中瞬间双方各停一拍，给刀“砍进去了”的顿挫；只停玩家物理，不改全局时间。
 const HITSTOP_SIDE := 0.035
-const HITSTOP_POGO := 0.060
+const HITSTOP_POGO := 0.079
 ## 小怪被横砍推开的初速；按 knockback_weight 反比缩放，大怪推得少。
 const ENEMY_KNOCKBACK_SPEED := 420.0
 ## 玩家反作用力 = 基础 + 每点重量；怪越大，玩家被推得越远。
@@ -71,11 +73,8 @@ const KNOCKBACK_UPWARD := -220.0
 # ---- 动画时长（表现层，不影响手感数值）----
 const ATTACK_ANIM_TIME := 0.42  # 一次挥砍的完整动作时长（预备、出手、回身）
 const HURT_ANIM_TIME := 0.25    # 受击缩身时长
-const DEATH_ANIM_TIME := 1.15   # 化雾 → 头盔落地躺住 → 才复活。留够时间让"盔掉下来"看得清
-const DEATH_DISSOLVE_TIME := 0.26  # 身体化雾用的时间，剩下都留给头盔落地
-const DEATH_HELMET_GRAVITY := 1450.0
-const HELMET_PROP_TEX := preload("res://assets/art/player/folio/hollow_helm.png")
-## 摘下来那一帧要和头上的盔重合，所以定位直接按画布坐标算。
+const DEATH_ANIM_TIME := 1.15
+const DEATH_DISSOLVE_TIME := 0.94  # 先倒地，眼光熄灭后连头盔一起化雾
 const REVIVE_ANIM_TIME := 0.4   # 复活起身时长
 const INTRO_LAND_TIME := 0.62
 const WEAPON_FLASH_TIME := 0.35 # 刚捡到剑时的亮一下
@@ -128,6 +127,17 @@ var _input_locked := false      # 对话期间锁输入：不能移动/跳跃/�
 var _spawn_point := Vector2.ZERO
 ## 这个量改成给整个身体加一点后仰，保留"打出力气"的读感。
 var _intro_land_timer := 0.0
+var opening_cel := ""
+var opening_age := 0.0
+const WAKE_SECONDS:=4.16
+
+func opening_pose(clip: String) -> void:
+	opening_cel = clip
+	opening_age = 0
+	_body.glow.energy = 0.0 if clip != "" else 0.5
+	if not clip.is_empty():
+		_body.pose(clip,0.0,velocity,0.0,false)
+
 ## 倾斜类的量已经拿掉 —— 角色本体不允许旋转。
 var _attack_anim_timer := 0.0   # 挥砍动作剩余时间（表现，不影响 0.12s 判定）
 var _attack_anim_total := ATTACK_ANIM_TIME  # 本次动作的总时长，用来算动画进度（三段各不同）
@@ -146,15 +156,6 @@ var _rest_total := 0.0          # 本次休息的总时长，用来分段：放�
 var _hurt_timer := 0.0          # 受击缩身剩余时间
 var _death_timer := 0.0         # 化雾/等复活剩余时间，走完才复活
 var _revive_timer := 0.0        # 复活起身剩余时间
-## 死亡后掉在地上的空头盔（挂在关卡里而不是玩家身上：玩家复活要传送走，盔得留在原地）
-var _dropped_helmet: Node2D
-var _helmet_vy := 0.0
-var _helmet_vx := 0.0
-var _helmet_spin := 0.0
-var _helmet_ground := 0.0
-var _helmet_bounces := 1
-var _helmet_rest := true
-var _helmet_rest_rot := 0.0
 var _weapon_flash_timer := 0.0  # 捡剑亮光
 var _land_impact_vy := 0.0       # 落地那一帧保留的冲击速度，供扬尘/落地声使用
 var _step_timer := 0.0           # 石面脚步的间隔
@@ -219,8 +220,6 @@ func _physics_process(delta: float) -> void:
 		return
 	safety_timer = maxf(0,safety_timer-delta)
 	_update_invincibility(delta)
-	if not _helmet_rest:
-		_update_helmet_prop(delta)
 	var locked := _input_locked or _is_dead or _revive_timer > 0.0 or _hurt_timer > 0.0
 	if locked:
 		controls.clear()
@@ -408,6 +407,8 @@ func _update_anim_timers(delta: float) -> void:
 # ---- 水平移动 ----
 
 func _build_slash_layers() -> void:
+	_body.add_child(brush)
+	brush.name="Brush"
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(1.0,1.0,1.0,1.0))
 	gradient.set_color(1, Color(0.68,0.91,1.0,0.0))
@@ -468,7 +469,7 @@ func _build_slash_layers() -> void:
 	_slash_down_core.z_index = 1
 	_slash_down_core.visible = false
 	_body.add_child(_slash_down_core)
-	for layer in [_slash_core,_slash_glow,_slash_down_core,_slash_down]:
+	for layer in [_slash_core,_slash_glow,_slash_down_core,_slash_down_glow,_slash_down]:
 		layer.width_curve = _make_width_curve(0,1,0)
 		layer.gradient = gradient
 
@@ -484,19 +485,20 @@ func _set_side_slash(visible_now: bool, alpha: float) -> void:
 	_slash.visible = visible_now
 	_slash_glow.visible = visible_now
 	_slash_core.visible = visible_now
-	_slash.modulate = Color(1, 1, 1, alpha)
-	_slash_glow.modulate = Color(1, 1, 1, alpha * 0.56)
-	_slash_core.modulate = Color(1, 1, 1, minf(1.0, alpha * 1.3))
+	_slash.modulate = Color(.56,.86,1,alpha*.095)
+	_slash_glow.modulate = Color(1, 1, 1, alpha * .084)
+	_slash_core.modulate = Color(1, 1, 1, alpha*.66)
 
 func _set_down_slash(visible_now: bool, alpha: float) -> void:
 	_slash_down.visible = visible_now
 	_slash_down_glow.visible = visible_now
 	_slash_down_core.visible = visible_now
-	_slash_down.modulate = Color(1, 1, 1, alpha)
-	_slash_down_glow.modulate = Color(1, 1, 1, alpha * 0.54)
-	_slash_down_core.modulate = Color(1, 1, 1, minf(1.0, alpha * 1.25))
+	_slash_down.modulate = Color(.56,.86,1,alpha*.095)
+	_slash_down_glow.modulate = Color(1, 1, 1, alpha * .091)
+	_slash_down_core.modulate = Color(1, 1, 1, alpha*.54)
 
 func _hide_slash_layers() -> void:
+	brush.hide()
 	_set_side_slash(false, 0.0)
 	_set_down_slash(false, 0.0)
 
@@ -512,11 +514,20 @@ func _update_visual_anim(delta: float) -> void:
 	var color := Color.WHITE
 	var facing := _attack_dir if _attack_anim_timer>0 or _pogo_active else _facing
 	_body.scale = Vector2(facing,1)
-	_body.helmet_visible = not _is_dead
 	var combat := false
-	if _death_timer > 0:
+	if opening_cel != "":
+		opening_age += delta
+		state = opening_cel
+		match opening_cel:
+			"well_fall": phase = fposmod(opening_age*1.59,1.0)
+			"well_impact": phase = minf(1.0,opening_age/0.49)
+			"well_breath": phase = fposmod(opening_age/1.85,1.0)
+			"well_wake":
+				phase = minf(1.0,opening_age/WAKE_SECONDS)
+				_body.glow.energy = smoothstep(.08,.27,phase)*0.55
+	elif _death_timer > 0:
 		var fade := clampf((DEATH_ANIM_TIME-_death_timer)/DEATH_DISSOLVE_TIME,0,1)
-		color.a = 1-fade
+		color.a = 1-smoothstep(0.78,1,fade)
 		state = "collapse"
 		phase = fade
 	elif _revive_timer > 0:
@@ -533,8 +544,8 @@ func _update_visual_anim(delta: float) -> void:
 			_end_rest_pose()
 		else:
 			var settle := smoothstep(0.0,0.35,minf(_rest_timer,_rest_total-_rest_timer))
-			state = "rest" if settle>=1.0 else "jump_land"
-			phase = lerpf(1.0,0.34,settle)
+			state = "rest"
+			phase = settle
 	elif _show_combat_pose(delta):
 		combat = true
 		if _hurt_timer > 0:
@@ -570,10 +581,11 @@ func _show_combat_pose(delta := 0.0) -> bool:
 	var peak := Timeline.AIR_STRIKE if air else Timeline.STRIKE
 	var alpha := smoothstep(peak-1.0,peak,index)*(1-smoothstep(peak+0.42,peak+1.0,index))
 	if air and _pogo_active:
-		alpha *= 1.0-smoothstep(0.08,0.20,age)
+		alpha = maxf(alpha * (1.0-smoothstep(.08,.22,age)), .29*smoothstep(.14,.21,age))
 	if alpha>0.001:
 		var layers := [_slash,_slash_glow,_slash_core] if side else [_slash_down,_slash_down_glow,_slash_down_core]
 		Stroke.draw(layers,key,index-peak,_attack_running and side)
+		brush.paint(key,index-peak,_attack_running and side,alpha)
 		if not _trail_started and index >= peak-0.04:
 			_trail_started = true
 			_burst(_slash if side else _slash_down)
@@ -647,14 +659,15 @@ func _spawn_impact_ring(pos: Vector2) -> void:
 		return
 	if _impact_tween != null and _impact_tween.is_valid():
 		_impact_tween.kill()
+	_impact_ring.top_level = true
 	_impact_ring.global_position = pos
 	_impact_ring.visible = true
 	_impact_ring.scale = Vector2(0.35, 0.35)
-	_impact_ring.modulate = Color(1, 1, 1, 0.95)
+	_impact_ring.modulate = Color(1, 1, 1, 0.48)
 	_impact_tween = create_tween().set_parallel()
 	_impact_tween.tween_property(_impact_ring, "scale", Vector2(1.9, 1.9), 0.16)
 	_impact_tween.tween_property(_impact_ring, "modulate:a", 0.0, 0.18)
-	_impact_tween.tween_callback(_hide_impact_ring)
+	_impact_tween.chain().tween_callback(_hide_impact_ring)
 
 func _hide_impact_ring() -> void:
 	if _impact_ring != null:
@@ -706,7 +719,7 @@ func _build_fx() -> void:
 	# 命中环：一圈细白线从命中点扩散，不和火花抢同一块像素
 	_impact_ring = Line2D.new()
 	_impact_ring.name = "HitRing"
-	_impact_ring.width = 2.0
+	_impact_ring.width = .86
 	_impact_ring.default_color = Color(0.82, 0.96, 1.0, 0.9)
 	_impact_ring.antialiased = true
 	var ring_points := PackedVector2Array()
@@ -847,8 +860,6 @@ func _start_pogo() -> void:
 
 func _pogo_bounce_on(target: Node2D) -> void:
 	_apply_hit(target)
-	# 以前只有一个腿部弹开的动作，看不出"这一刀劈进了什么东西"。
-	_spawn_pogo_soul(global_position + Vector2(float(_attack_dir) * 24.0, 16.0))
 	velocity.y = POGO_BOUNCE_VELOCITY
 	_end_pogo()
 	_pogo_kick_timer = 0.18
@@ -856,41 +867,22 @@ func _pogo_bounce_on(target: Node2D) -> void:
 	_attack_cooldown_timer = POGO_RETRIGGER_COOLDOWN
 	EventBus.log_event("pogo_bounce", {"target": target.name})
 
-func _spawn_pogo_soul(point: Vector2) -> void:
-	var level := get_parent()
-	if level == null:
-		return
-	var root := Node2D.new()
-	root.name = "PogoSoul"
-	root.position = point
-	root.z_index = 3
-	var glow := Sprite2D.new()
-	glow.texture = _puff_texture()
-	glow.modulate = Color(0.70, 0.90, 1.0, 0.80)
-	glow.scale = Vector2(3.4, 2.6)
-	root.add_child(glow)
-	# 两道斜着交叉的刀光：读作"一刀劈开"，比一个圆圈有方向
-	for ang in [-0.62, 0.62]:
-		var line := Line2D.new()
-		line.width = 3.0
-		line.default_color = Color(0.86, 0.96, 1.0, 0.95)
-		line.points = PackedVector2Array([Vector2(-20, -7), Vector2(0, 0), Vector2(20, -7)])
-		line.rotation = float(ang)
-		root.add_child(line)
-	# 往上飘的魂丝
-	for i in range(3):
-		var streak := Line2D.new()
-		streak.width = 1.4
-		streak.default_color = Color(0.62, 0.84, 1.0, 0.65)
-		var x := -6.0 + 6.0 * float(i)
-		streak.points = PackedVector2Array([Vector2(x, 0), Vector2(x + 2.0, -17.0)])
-		root.add_child(streak)
-	level.add_child(root)
-	var tw := root.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(root, "scale", Vector2(1.75, 1.75), 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(root, "modulate:a", 0.0, 0.26)
-	tw.chain().tween_callback(root.queue_free)
+## 近端用碰撞体边缘截取接触点。怪物越高，这个点与它的中心距离越大。
+func _contact_point(target:Node2D, plunge:bool)->Vector2:
+	var start:=global_position+Vector2(0,12 if plunge else -9)
+	var extent:=Vector2(9,10)
+	var center:=target.global_position
+	for node in target.get_children():
+		if node is CollisionShape2D and node.shape is RectangleShape2D:
+			extent=node.shape.size*.5
+			center=node.global_position
+			break
+	var point:=start.clamp(center-extent,center+extent)
+	if plunge:
+		point.y=center.y-extent.y*.81
+	else:
+		point.x=lerpf(point.x,center.x,.25)
+	return point
 
 func _camera_dip() -> void:
 	var cam := get_viewport().get_camera_2d()
@@ -942,6 +934,8 @@ func _apply_hit(body: Node2D) -> void:
 		return
 	_hit_this_swing.append(body)
 	var was_pogo := _pogo_active
+	var touched:=_contact_point(body,was_pogo)
+	var hp_before: Variant=body.get("hp")
 	if body.has_method("take_damage"):
 		var damage := ATTACK_DAMAGE
 		if traversal != null and body.is_in_group("enemy"):
@@ -961,10 +955,20 @@ func _apply_hit(body: Node2D) -> void:
 		recoil *= 0.45
 	velocity.x = recoil_dir * recoil
 	_recoil_timer = RECOIL_TIME
-	_hitstop_timer = HITSTOP_POGO if was_pogo else HITSTOP_SIDE
-	var shake_strength := 6.8 if was_pogo else 3.6
-	var shake_time := 0.16 if was_pogo else 0.12
-	_spawn_hit_spark(body.global_position, shake_strength, shake_time)
+	var blocked:bool=hp_before!=null and hp_before==body.get("hp")
+	var finisher:=_combo_step==2 and not was_pogo
+	_hitstop_timer = .044 if blocked else HITSTOP_POGO if was_pogo else .058 if finisher else HITSTOP_SIDE
+	var force:=.43 if blocked else 1.0 if was_pogo else .69 if finisher else .17
+	var ink:=Color("ffbd72") if blocked or body.get("hit_material")=="metal" else Color("8de8ff")
+	if was_pogo: ink=Color("b5fffc")
+	var layer:Node=body.get_parent() if body.get_parent() else get_parent()
+	Impact.emit(layer,touched,Impact.GUARD if blocked else Impact.CRUSH if was_pogo else Impact.CUT, ink,
+		42.0 if blocked else 57.0 if was_pogo else 51.0 if finisher else 33.0,float(_attack_dir),force)
+	if was_pogo and not blocked:
+		Impact.emit(layer,touched,Impact.WAVE,Color("76daef"),64.0)
+	if body.has_method("freeze_contact"): body.call("freeze_contact",_hitstop_timer)
+	_spawn_hit_spark(touched,1.65+force*3.6,.094+force*.071)
+	if blocked: return
 	# 命中声按被打的东西走：肉、木头、铁各有各的声音，别一刀一个通用闷响
 	if was_pogo:
 		GameManager.play_sfx("pogo")
@@ -1018,6 +1022,7 @@ func take_damage(amount: int, source: Node = null) -> void:
 		safety_timer = 0.82
 		GameManager.play_sfx("hit_metal")
 		_spawn_impact_ring(global_position)
+		Impact.emit(get_parent(),global_position,Impact.GUARD,Color("ffdf89"),52.0,1.0,.38)
 		return
 	_cancel_attack()
 	controls.clear()
@@ -1027,6 +1032,8 @@ func take_damage(amount: int, source: Node = null) -> void:
 		traversal.left = 0
 	hp = maxi(hp - amount, 0)
 	EventBus.player_hurt.emit(amount, source)
+	Impact.emit(get_parent(),global_position-Vector2(0,7),Impact.CUT,Color("ff8558"),39.0,float(-_facing),.61)
+	_shake_camera(3.1,.19)
 	_invincible_timer = INVINCIBLE_TIME
 	# 击退方向：远离攻击来源；来源未知则朝面朝的反方向
 	var knock_dir := -float(_facing)
@@ -1054,12 +1061,10 @@ func _die() -> void:
 		eye_glow.energy = 0.0
 	velocity = Vector2(0, -140.0)
 	_cancel_attack()
-	_drop_helmet()
 	_spawn_death_mist()
 	EventBus.player_died.emit()
 
 func _respawn() -> void:
-	_body.helmet_visible = true
 	global_position = _spawn_point
 	velocity = Vector2.ZERO
 	hp = MAX_HP
@@ -1082,36 +1087,6 @@ func _respawn() -> void:
 	if eye_glow != null:
 		eye_glow.energy = 0.5
 	_body.pose("idle",0,velocity,0,has_weapon)
-
-func _drop_helmet() -> void:
-	if _dropped_helmet != null and is_instance_valid(_dropped_helmet):
-		_dropped_helmet.queue_free()
-	_dropped_helmet = null
-	var level := get_parent()
-	if level == null:
-		return
-	var holder := Node2D.new()
-	holder.name = "DroppedHelmet"
-	var sp := Sprite2D.new()
-	sp.texture = HELMET_PROP_TEX
-	sp.centered = true
-	sp.scale = Vector2(_body.scale.x,1)*HeroBody.HELMET_SCALE*HeroBody.ART_SCALE
-	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	holder.add_child(sp)
-	level.add_child(holder)
-	holder.global_position = _body.to_global(_body.helmet_center())
-	# 插到玩家前面一位：躺在地上要压在玩家脚下，别盖住活着的角色
-	level.move_child(holder, get_index())
-	_dropped_helmet = holder
-	_helmet_vx = -float(_facing) * 26.0
-	_helmet_vy = -155.0
-	_helmet_spin = float(_facing) * 2.2
-	# 盔停在半空不掉，看着像挂在墙上）。改成从盔的位置往下打一条射线，
-	# 打到地面就落在地面上；打不到（脚下是深渊）就一直往下掉，掉出画面再收掉。
-	_helmet_ground = _find_helmet_ground(holder.global_position)
-	_helmet_bounces = 1
-	_helmet_rest = false
-	_helmet_rest_rot = float(_facing) * 1.35
 
 func _spawn_death_mist() -> void:
 	var level := get_parent()
@@ -1157,52 +1132,6 @@ func _puff_texture() -> Texture2D:
 	tex.fill_from = Vector2(0.5, 0.5)
 	tex.fill_to = Vector2(0.5, 0.0)
 	return tex
-
-func _find_helmet_ground(from: Vector2) -> float:
-	var space := get_world_2d().direct_space_state
-	var q := PhysicsRayQueryParameters2D.create(from, from + Vector2(0, 900.0), 1)
-	q.collide_with_areas = false
-	var hit := space.intersect_ray(q)
-	if hit.is_empty():
-		return INF
-	return float((hit["position"] as Vector2).y) - 124.0 * HeroBody.HELMET_SCALE * HeroBody.ART_SCALE
-
-func _update_helmet_prop(delta: float) -> void:
-	if _dropped_helmet == null or not is_instance_valid(_dropped_helmet):
-		_helmet_rest = true
-		return
-	_helmet_vy += DEATH_HELMET_GRAVITY * delta
-	_helmet_vx = move_toward(_helmet_vx, 0.0, 300.0 * delta)
-	var pos := _dropped_helmet.global_position + Vector2(_helmet_vx, _helmet_vy) * delta
-	# 脚下一片空：跟着身体一起往下掉，掉出视野就淡掉收走（别让它在关卡外面永远存在）
-	if is_inf(_helmet_ground):
-		if pos.y > global_position.y + 900.0:
-			var fade := maxf(_dropped_helmet.modulate.a - delta * 2.0, 0.0)
-			_dropped_helmet.modulate.a = fade
-			if fade <= 0.0:
-				_dropped_helmet.queue_free()
-				_dropped_helmet = null
-				_helmet_rest = true
-				return
-		_dropped_helmet.global_position = pos
-		_dropped_helmet.rotation += _helmet_spin * delta
-		return
-	if pos.y >= _helmet_ground:
-		pos.y = _helmet_ground
-		if _helmet_bounces > 0:
-			_helmet_bounces -= 1
-			_helmet_vy = -absf(_helmet_vy) * 0.34
-			_helmet_vx *= 0.55
-			_helmet_spin *= -0.55
-		else:
-			_helmet_vy = 0.0
-			_helmet_vx = 0.0
-			_helmet_rest = true
-	_dropped_helmet.global_position = pos
-	_dropped_helmet.rotation += _helmet_spin * delta
-	if _helmet_rest:
-		# 停住时把角度收一收：歪着躺像空壳掉在地上，正着立着像还没死
-		_dropped_helmet.rotation = lerpf(_dropped_helmet.rotation, _helmet_rest_rot, 0.35)
 
 func _update_invincibility(delta: float) -> void:
 	if _invincible_timer <= 0.0:

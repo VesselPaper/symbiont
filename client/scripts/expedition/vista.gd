@@ -3,10 +3,11 @@ extends CanvasLayer
 const Plan = preload("res://scripts/expedition/room_plan.gd")
 const Atlas = preload("res://scripts/expedition/atlas.gd")
 const Art = preload("res://components/art_util.gd")
-const TONES := {
-	"moss": "bdcbc0", "falls": "d0dbda", "karst": "c2c4ce",
-	"village": "e4e1eb", "chapel": "e3ded7", "mine": "bad4d9",
-	"engine": "c6bcc5", "boiler": "c8cbd7", "trestle": "a4bdc6"
+const ROCK := preload("res://assets/art/hollows/basalt.png")
+const WALL_COLORS := {
+	"moss": "609b89", "falls": "5793a7", "karst": "97898a",
+	"village": "77708b", "chapel": "98718a", "mine": "428899",
+	"engine": "ad6445", "boiler": "906d56", "trestle": "657998"
 }
 var cave := ShaderMaterial.new()
 var room: Plan
@@ -20,6 +21,7 @@ func _ready() -> void:
 	layer = -12
 	cave.shader = preload("res://scripts/expedition/dungeon.gdshader")
 	cave.set_shader_parameter("rock",preload("res://assets/art/hollows/basalt.png"))
+	backdrop.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	backdrop.material = cave
 	add_child(backdrop)
 	veil.texture = glow
@@ -46,56 +48,26 @@ func _ready() -> void:
 func place(plan: Plan, camera: Camera2D) -> void:
 	room = plan
 	view = camera
-	cave.set_shader_parameter("tint",Color(Atlas.tone(room.id)))
+	cave.set_shader_parameter("tint",Color(WALL_COLORS[plan.plate]))
 	cave.set_shader_parameter("seed",float(hash(room.id)%175)*0.11)
-	cave.set_shader_parameter("vault",0.20 if room.region in ["mine","village"] else 0.143)
-	backdrop.texture = load("res://assets/art/hollows/" + plan.plate + ".png")
-	backdrop.modulate = Color(TONES[plan.plate])
-	veil.modulate = Color(Atlas.tone(room.id), 0.082)
-	flecks.color = Color(Atlas.tone(room.id).lightened(0.45), 0.64)
-	if room.id == "shell":
-		backdrop.flip_h = true
-		backdrop.modulate = Color("c5afa1")
-	elif room.id == "ossuary":
-		backdrop.modulate = Color("94a6bc")
-	elif room.id == "sump":
-		backdrop.flip_h = true
-		backdrop.modulate = Color("a895c2")
-	elif room.id == "village":
-		backdrop.flip_h = false
-		backdrop.modulate = Color("8b96ae")
-		veil.modulate = Color("6b7c98", 0.065)
-	elif room.id == "smithy":
-		backdrop.flip_h = false
-		backdrop.modulate = Color("6e5548")
-		veil.modulate = Color("ff9e48", 0.11)
-		flecks.color = Color("ffc270", 0.72)
-	elif room.id == "shed":
-		backdrop.flip_h = false
-		backdrop.modulate = Color("545e6e")
-		veil.modulate = Color("869ab2", 0.055)
-	else:
-		backdrop.flip_h = false
+	cave.set_shader_parameter("vault",0.16 if room.region == "village" else 0.20)
+	backdrop.texture = ROCK
+	cave.set_shader_parameter("rock",load("res://assets/art/hollows/terrain/" + plan.region + "_fill.png"))
+	veil.modulate = Color(Atlas.tone(room.id), 0.061)
+	flecks.color = Color(Atlas.tone(room.id).lightened(0.28), 0.53)
 	_process(0)
 
 func _process(_delta: float) -> void:
 	if view == null or backdrop.texture == null:
 		return
 	var dims := get_viewport().get_visible_rect().size
-	var tex := backdrop.texture.get_size()
-	var k := maxf(dims.x / tex.x, dims.y / tex.y) * (1.36 if room.id == "warden" else 1.68)
 	var half := dims * 0.5
-	var world := dims / view.zoom
 	var center := view.get_screen_center_position()
-	var fraction := (center - world * 0.5) / (room.size - world).max(Vector2.ONE)
-	fraction = fraction.clamp(Vector2.ZERO, Vector2.ONE)
-	cave.set_shader_parameter("travel",center * Vector2(0.00032,0.00016))
-	fraction = Vector2(0.32,0.43) + fraction * Vector2(0.36,0.31)
-	if room.id == "warden":
-		fraction.y = 0.50
-	backdrop.scale = Vector2.ONE * k
-	backdrop.position = tex * k * 0.5 - (tex * k - dims) * fraction
-	veil.position = half + (Vector2.ONE * 0.5 - fraction) * 140.0
-	veil.scale = Vector2(dims.x * 1.2, dims.y * 1.5) / 256.0
+	cave.set_shader_parameter("travel",center)
+	cave.set_shader_parameter("span",dims/view.zoom)
+	backdrop.position = half
+	backdrop.scale = dims / backdrop.texture.get_size()
+	veil.position = half
+	veil.scale = Vector2(dims.x, dims.y) / 256.0
 	flecks.position = half + Vector2(0, 72) + (room.size * 0.5 - center) * 0.19
 	flecks.emission_rect_extents = half + Vector2(190, 100)

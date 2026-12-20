@@ -3,7 +3,7 @@
 // contour. There are no separate hand, foot, wrist or ankle shapes.
 const {Path2D,polar,turn,add,sub,lerp,clamp,mix,gradient,shape}=require('./ink.cjs');
 const FLOOR=323;
-const FLIPPER=93;
+const FLIPPER=116;
 function layout(p) {
   const hip=[p.shift,196+p.drop];
   const neck=add(hip,turn([0,-196],p.lean));
@@ -54,39 +54,44 @@ function taper(ctx,limb,r0,r1,bend,color) {
 function shadow(ctx,p) {
   const [x,y]=p.hip;
   const top=(a,b)=>add(p.neck,turn([a,b],p.lean));
-  const feet=p.legs.map(leg=>leg.end).sort((a,b)=>a[0]-b[0]);
-  const span=feet[1][0]-feet[0][0];
-  const mid=lerp(feet[0],feet[1],.5);
-  const arch=[mix(x,mid[0],.34),Math.min(y+44+clamp((50-span)/24)*19,...feet.map(q=>q[1]-15))];
-  const radius=14.5;
-  // A tangent shared by the two inner curves produces a smooth inverted U.
-  const handle=clamp((span-2*radius)*.4,6,55);
-  taper(ctx,p.rear,17.8,12,-8,'#100f14');
-  for(const s of [-1,1]) {
-    const end=feet[s<0?0:1];
-    const tangent=unit([s*clamp((Math.abs(end[0]-x)-31)/122,-.14,.70),1]);
-    const outward=mul([tangent[1],-tangent[0]],s);
-    const foot=(a,b)=>add(end,add(mul(outward,a),mul(tangent,b)));
+  // A seamless shoulder-to-hip contour, with the far limb drawn first.
+  const body=new Path2D();
+  body.moveTo(...top(-60,15));
+  body.bezierCurveTo(...top(-80,59),x-79,y-38,x-59,y-5);
+  body.bezierCurveTo(x-43,y+32,x+46,y+33,x+60,y-4);
+  body.bezierCurveTo(x+70,y-45,...top(83,82),...top(66,19));
+  body.closePath();
+  taper(ctx,p.rear,23,12,-16,'#090a10');
+  const leg=(l,s)=>{
+    const end=l.end;
+    const lift=FLOOR-end[1]-14.5;
+    const dx=end[0]-x;
+    const start=[x+28*s,y-29];
+    const knee=[mix(start[0],end[0],.52)+clamp(lift*.7,0,69)+p.drop*.25,
+                mix(start[1],end[1],.47)-Math.max(0,dx)*.095];
+    const rear=dx<0&&lift>8;
+    const heel=end[0];
+    const bottom=end[1]+14.5;
+    const toe=lift<9?16:rear?2:7;
     const path=new Path2D();
-    // Both shoulders tuck into the collar. The neck is hidden by that fold.
-    path.moveTo(...top(-s*16,42));
-    path.bezierCurveTo(...top(s*12,44),...top(s*57,22),...top(s*77,33));
-    path.bezierCurveTo(...top(s*87,60),x+s*85,y-98,x+s*76,y-23);
-    const outer=clamp((end[1]-y)*.39,9,38);
-    path.bezierCurveTo(x+s*72,y+21,...foot(radius,-outer),...foot(radius,0));
-    const k=radius*.552285;
-    path.bezierCurveTo(...foot(radius,k),...foot(k,radius),...foot(0,radius));
-    path.bezierCurveTo(...foot(-k,radius),...foot(-radius,k),...foot(-radius,0));
-    path.bezierCurveTo(...foot(-radius,-Math.max(7,(end[1]-arch[1])*.41)),
-      arch[0]+s*handle,arch[1],...arch);
-    path.lineTo(x-16*s,y+4);
+    path.moveTo(start[0]-34,start[1]-6);
+    path.bezierCurveTo(start[0]-34,start[1]+35,knee[0]-29,knee[1]-14,knee[0]-22,knee[1]+6);
+    path.quadraticCurveTo(heel-16,bottom-22,heel-13,bottom-7);
+    path.quadraticCurveTo(heel-11,bottom,heel-3,bottom);
+    path.lineTo(heel+8+toe,bottom);
+    path.quadraticCurveTo(heel+16+toe,bottom-4,heel+13,bottom-12);
+    path.quadraticCurveTo(heel+15,bottom-26,knee[0]+22,knee[1]+10);
+    path.bezierCurveTo(knee[0]+38,knee[1]-24,start[0]+35,start[1]+9,start[0]+29,start[1]-15);
     path.closePath();
-    shape(ctx,gradient(ctx,x-96,y,x+100,y,'#141419','#101015','#111015','#18161b'),path);
-  }
+    shape(ctx,s<0?'#07090f':'#0c0c12',path);
+  };
+  leg(p.legs[0],-1);
+  shape(ctx,'#0b0c12',body);
+  leg(p.legs[1],1);
 }
 function arm(ctx,p) {
   const [x,y]=p.hand.root;
-  taper(ctx,p.hand,17.8,12,p.arm>60?-11:7,
+  taper(ctx,p.hand,23,12,p.arm>60?-16:18,
     gradient(ctx,x,y,...p.hand.end,'#100e13','#131217','#1c191c'));
 }
 module.exports={FLOOR,FLIPPER,layout,shadow,arm};

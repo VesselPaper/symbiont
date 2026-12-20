@@ -1,6 +1,6 @@
 extends RefCounted
 ## 物理帧按键队列。按下只入队一次，启动动作时消费，过期或换房直接清空。
-const ATTACK_BUFFER := 0.105
+const ATTACK_BUFFER := 0.145
 var axis := 0.0
 var strike := 0.0
 var down := false

@@ -33,13 +33,28 @@ function crown(ctx,art,p,empty=false) {
     if(!empty) {
       ellipse(ctx,'#131215',-2,-43,88,54,4);
       cell(ctx,art,SHELL,[183,83,271,382]);
-      const halo=ctx.createRadialGradient(71,-62,1,71,-62,39);
-      halo.addColorStop(0,'#52d8ffb8');
-      halo.addColorStop(.49,'#0784eb62');
-      halo.addColorStop(1,'#0961ed00');
-      ellipse(ctx,halo,71,-62,40,40);
-      ellipse(ctx,'#a3f2ff',71,-62,7.3,15.5,-4);
-      ellipse(ctx,'#e2fbffaf',70,-66,4.1,9.8,-4);
+      // Rebuild the brow in three-quarter view. The narrow return plane on
+      // the right carries the second eye behind the central nasal guard.
+      const visor="M -3 -92 L 46 -124 L 89 -113 L 106 -123 L 121 -107 L 121 -37 L 102 -19 L 39 -9 L -1 -28 Z";
+      shape(ctx,gradient(ctx,0,-118,18,-4,"#040811","#060917","#07070d"),visor);
+      for (const [x,y,r] of [[53,-65,10],[107,-67,6.9]]) {
+        const halo=ctx.createRadialGradient(x,y,1,x,y,34);
+        halo.addColorStop(0,'#4ec9ffeb');
+        halo.addColorStop(.49,'#007cf5a2');
+        halo.addColorStop(1,'#0363db00');
+        ellipse(ctx,halo,x,y,36,36);
+        ellipse(ctx,'#70eaff',x,y,r,16.2,-3);
+        ellipse(ctx,'#c9fcff',x-.2,y-1,r*.75,14.6,-3);
+      }
+      const frame="M -16 -111 L 42 -147 L 86 -136 L 107 -144 L 128 -113 L 128 -37 L 119 -32 L 117 -102 L 105 -117 L 95 -110 L 95 -24 L 85 -21 L 78 -25 L 78 -106 L 43 -119 L 2 -93 L 3 -48 L 17 -42 L 11 -23 L -14 -29 Z";
+      shape(ctx,gradient(ctx,-14,-117,120,-8,"#8493a7","#687b91","#344058","#535e77"),frame);
+      texture(ctx,frame);
+      stroke(ctx,"#d7b88f",2.4,[[-7,-104],[43,-132],[85,-119],[108,-131],[123,-111]]);
+      stroke(ctx,"#b4bfc9",3.4,[[85,-119],[85,-24]]);
+      stroke(ctx,"#ffe0ac",2.1,[[95,-105],[95,-25],[85,-22]]);
+      poly(ctx,"#43516c",[41,-148],[85,-136],[61,-195]);
+      poly(ctx,"#78859a",[85,-136],[61,-195],[96,-155]);
+      stroke(ctx,"#e4e7da",1.6,[[62,-192],[86,-139],[45,-146]]);
     } else {
       shape(ctx,'#1f1e29','M 11 -95 L 104 -108 L 110 -34 L 70 -47 L 20 -31 Z');
       cell(ctx,art,OPEN,[183,83,271,367]);
@@ -58,7 +73,7 @@ function crown(ctx,art,p,empty=false) {
     stroke(ctx,'#c7a17a9c',1.6,[[-122,-120],[-79,-95],[-77,-25]]);
   });
   return {
-    eye:add(pivot,turn([71,-50],angle)),
+    eye:add(pivot,turn([53,-53],angle)),
     helmet:add(pivot,turn([0,-168],angle))
   };
 }

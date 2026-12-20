@@ -56,10 +56,32 @@ func _run() -> void:
 			await _wait(1.42)
 			Input.action_release("ui_cancel")
 		else:
-			await _wait(15.55)
+			_check(current_scene.film.is_playing(), "视频未开始播放")
+			_check(current_scene.music.stream != null, "配乐未加载")
+			var last_position := 0.0
+			var last_age := 0.0
+			var expected_length: float = current_scene.LENGTH
+			while current_scene != null and current_scene.scene_file_path == INTRO and current_scene.age < expected_length + 6.0:
+				last_position = maxf(last_position, current_scene.film.stream_position)
+				last_age = current_scene.age
+				await _wait(0.1)
+			print("[prologue] last film time ", last_position, " / scene time ", last_age)
+			_check(last_position >= 102.3, "视频未播放到最后的闭眼黑场")
+			_check(last_age >= expected_length - 0.2 and last_age < expected_length + 0.5, "片尾留黑时长不符")
+			if current_scene == null:
+				await process_frame
 		_check(current_scene.scene_file_path == WORLD and current_scene.falling, "落入溶洞")
 		_check(current_scene.hud.panel.modulate.a == 0,"坠落时隐藏界面")
-		await _wait(3.7)
+		await _wait(2.85)
+		_check(current_scene.hero.opening_cel=="well_breath" and current_scene.overlay.mode=="pact","等待选择")
+		_check(not save.has_save(0) and current_scene.hero._body.glow.energy==0,"未选择时不存档、不亮眼")
+		current_scene.overlay.actions[0].pressed.emit()
+		await _wait(1.9)
+		_check(current_scene.hero.opening_cel=="well_wake" and current_scene.hero._input_locked,"撑起时仍锁定")
+		_check(not save.has_save(0),"戴好头盔再存档")
+		await _wait(2.75)
+		_check(current_scene.hud.panel.modulate.a>0 and current_scene.hud.panel.modulate.a<1,"苏醒后开始渐显")
+		await _wait(1.3)
 		_check(current_scene.book.room=="well" and current_scene.hero.is_on_floor(), "落钟井左侧落地")
 		_check(current_scene.hero.position.x < 165 and not current_scene.hero._input_locked,"恢复移动")
 		_check(current_scene.hud.panel.modulate.a>0.95 and current_scene.hud.darkness>0.9, "界面渐显且视野受限")

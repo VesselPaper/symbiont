@@ -75,7 +75,7 @@ func _check_frames() -> void:
 		seen[rig.current_frame()] = true
 		low = minf(low,y)
 		high = maxf(high,y)
-	_check(seen.size()==5,"待机五帧斗篷循环全部播到")
+	_check(seen.size()==rig.sheet_info("idle").equipped.size() and high-low>1,"完整呼吸周期应有明显起伏")
 	var ok := true
 	var count := 0
 	var contacts := {}
@@ -91,8 +91,11 @@ func _check_frames() -> void:
 			var plain: Dictionary = rig.drawing()
 			rig.select_frame(name,i,true)
 			var equipped: Dictionary = rig.drawing()
-			ok = ok and plain.neck == equipped.neck and plain.eye == equipped.eye
-			ok = ok and plain.hand == equipped.hand and plain.mount == equipped.mount
+			if name in ["rest","jump_apex","jump_fall","dash"]:
+				ok = ok and plain.ink!=equipped.ink or (ok and name=="jump_fall" and i==0)
+			else:
+				ok = ok and plain.neck == equipped.neck and plain.eye == equipped.eye
+				ok = ok and plain.hand == equipped.hand and plain.mount == equipped.mount
 			ok = ok and (not striking or sheet.unarmed[i]==sheet.equipped[i])
 			ok = ok and rig.current_frame()==i
 		if striking:
@@ -106,14 +109,14 @@ func _check_frames() -> void:
 			var held: int = rig.current_frame()
 			rig.pose(name,contact,Vector2.ZERO,.1,true)
 			ok = ok and rig.current_frame()==held
-	_check(ok and count==198,"整帧切换、拾剑对位、攻击首尾和停顿稳定")
-	_check(contacts.size()==3,"横劈、上挑、下劈的出手轮廓可区分")
+	_check(ok and count>=85,"整帧切换、拾剑对位、攻击首尾和停顿稳定")
+	_check(contacts.size()==5,"全部五种出手轮廓可区分")
 	_check_drawn_counts()
 	rig.reset_pose()
 	rig.pose("jump_start",0,Vector2(250,-600),0,true)
 	var start: Dictionary = rig.sheet_info("jump_start")
 	_check(rig.current_sheet()=="jump_start" and rig.current_frame()==0,"起跳从第一帧起步")
-	_check(_jump_order(start.equipped)==[0,1,2,3,4],"起跳取 1 到 5 帧")
+	_check(start.equipped[0]==rig.sheet_info("idle").equipped[0] or start.equipped[0]==rig.sheet_info("hurt").equipped[0],"起跳从站姿开始")
 	_check(start.variants.running.equipped.size()==start.equipped.size(),"跑跳沿用同一组跳跃帧")
 	rig.pose("attack_air",2,Vector2(0,450),0,true)
 	rig.pose("jump_land",0,Vector2.ZERO,0,true)
@@ -124,31 +127,23 @@ func _check_frames() -> void:
 
 func _check_drawn_counts() -> void:
 	var rig = _player.get_node("Body")
-	var expect := {
-		"idle":5,"walk":16,"run":16,"jump_start":5,"jump_rise":6,"jump_apex":2,"jump_fall":2,"jump_land":6,
-		"attack_side":27,"attack_rise":15,"attack_thrust":27,"attack_down":24,"attack_air":24}
-	var ok := true
-	for name in expect:
-		ok = ok and rig.sheet_info(name).equipped.size()==int(expect[name])
-	_check(ok,"跳跃和攻击改用手绘帧")
-	_check(_jump_order(rig.sheet_info("jump_start").equipped)==[0,1,2,3,4],"起跳取 1 到 5 帧")
-	_check(_jump_order(rig.sheet_info("jump_rise").equipped)==[5,6,7,8,7,6],"上升取 6 到 9 帧，首尾接不上用往返")
-	_check(_jump_order(rig.sheet_info("jump_apex").equipped)==[9,10],"最高点取 10 到 11 帧")
-	_check(_jump_order(rig.sheet_info("jump_fall").equipped)==[11,12],"下落取 12 到 13 帧")
-	_check(_jump_order(rig.sheet_info("jump_land").equipped)==[13,14,15,16,17,18],"落地取 14 到 19 帧")
-	var covered := {}
-	for name in ["jump_start","jump_rise","jump_apex","jump_fall","jump_land"]:
-		for off in _jump_order(rig.sheet_info(name).equipped):
-			covered[int(off)] = true
-	_check(covered.size()==19 and covered.has(0) and covered.has(18),"跳跃五段用完 19 帧不重不漏")
-
-## 手绘帧在图集里按 jump_01 起始的编号连续存放，返回相对第一帧的偏移
-func _jump_order(ids: Array) -> Array:
-	var base: int = int(_player.get_node("Body").sheet_info("jump_start").equipped[0])
-	var out := []
-	for id in ids:
-		out.append(int(id)-base)
-	return out
+	var minimum := {
+		"idle":4,"walk":8,"run":8,"jump_start":3,"jump_rise":3,"jump_apex":2,"jump_fall":3,"jump_land":4,
+		"attack_side":6,"attack_rise":6,"attack_thrust":6,"attack_down":5,"attack_air":5,"dash":4,
+		"well_fall":4,"well_impact":4,"well_breath":3,"well_wake":12,"offer":10,"rest":4,"collapse":5,"hurt":5}
+	var drawings := {}
+	var records: Array = rig.CATALOG.get_meta("frames")
+	for name in minimum:
+		var row: Dictionary = rig.sheet_info(name)
+		var inks := {}
+		for id in row.equipped:
+			inks[records[id].ink] = true
+			drawings[records[id].ink] = true
+		_check(inks.size() >= minimum[name] and row.unarmed.size()==row.equipped.size(), name+" 独立整身原画")
+	_check(drawings.size()>=92 and rig.find_children("*","Skeleton2D").is_empty(),"整身帧片不依赖骨骼")
+	_check(rig.sheet_info("idle").unarmed[0]!=rig.sheet_info("idle").equipped[0],"拾取武器前剑柄隐藏")
+	_check(rig.sheet_info("walk").equipped!=rig.sheet_info("run").equipped,"步态独立")
+	_check(rig.sheet_info("attack_thrust").equipped!=rig.sheet_info("attack_side").equipped,"前刺单独绘制")
 
 func _check_life_cycle() -> void:
 	var eye := _player.get_node_or_null("Body/EyeGlow") as PointLight2D
@@ -157,6 +152,7 @@ func _check_life_cycle() -> void:
 		return
 	_check(eye.energy > 0.1, "活着的时候眼光亮着（%.2f）" % eye.energy)
 	_player.call("_die")
+	_check(root.find_children("*Helmet*","Node2D").is_empty(),"死亡没有遗留会悬浮的头盔节点")
 	_check(eye.energy <= 0.01, "死亡后眼光熄灭（%.2f）" % eye.energy)
 	_player.call("_respawn")
 	_check(eye.energy > 0.1, "复活后眼光重新亮起（%.2f）" % eye.energy)

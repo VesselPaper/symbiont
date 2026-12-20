@@ -1,81 +1,170 @@
 extends Node2D
-## 孢子走抛物线，地震波沿地板向两侧扩散。每枚弹体只有一次伤害。
+## 孢子可以用刀背打回去。地波贴地，裂缝的落点从预警起不再追踪玩家。
 const Art = preload("res://scripts/expedition/illustrations.gd")
-var wave := false
+const HitArt = preload("res://scripts/expedition/ember_art.gd")
+const Impact = preload("res://scripts/expedition/impact.gd")
+enum Type { SPORE, WAVE, VENT, ROCK }
+var mode := Type.SPORE
 var velocity := Vector2.ZERO
 var life := 2.6
-var tint := Color("fac663")
+var tint := Color("ffac56")
 var player
-var history := PackedVector2Array()
+var caster: Node2D
 var acceleration := 0.0
 var age := 0.0
+var reflected := false
+var fired := false
+var delay := 0.0
+var radius := 28.0
+var light: Sprite2D
+var ground: Vector2
+var dealt := false
 
-static func cast(room: Node, hero, origin: Vector2, target: Vector2) -> void:
-	var item := new()
-	item.position = origin
-	item.player = hero
-	var air_time := clampf(origin.distance_to(target) / 228, 0.57, 1.13)
-	item.acceleration = 252
-	item.velocity = (target - origin) / air_time - Vector2(0, item.acceleration * air_time * 0.5)
+static func _spawn(room:Node,hero,origin:Vector2,source:Node2D,kind:int):
+	var item = new()
+	item.player=hero
+	item.caster=source
+	item.ground=origin
+	item.position=origin
+	item.mode=kind
 	room.add_child(item)
+	return item
 
-static func quake(room: Node, hero, origin: Vector2, direction: float, speed: float) -> void:
-	var item := new()
-	item.position = origin - Vector2(0, 9)
-	item.player = hero
-	item.wave = true
-	item.velocity = Vector2(speed * direction, 0)
-	item.life = 3.75
-	item.tint = Color("ff8b4b")
-	room.add_child(item)
+static func cast(room:Node,hero,origin:Vector2,target:Vector2,source:Node2D=null,extra:=.0)->void:
+	var item=_spawn(room,hero,origin,source,Type.SPORE)
+	var air_time:=clampf(origin.distance_to(target)/294,.47,1.25)+extra
+	item.acceleration=318
+	item.velocity=(target-origin)/air_time-Vector2(0,item.acceleration*air_time*.5)
 
-func _ready() -> void:
+static func quake(room:Node,hero,origin:Vector2,direction:float,speed:float,source:Node2D=null,reach:=820.0)->void:
+	var item=_spawn(room,hero,origin-Vector2(0,9),source,Type.WAVE)
+	item.velocity=Vector2(speed*direction,0)
+	item.life=reach/speed
+	item.radius=18.0 if reach<175 else 28.0
+
+static func vent(room:Node,hero,origin:Vector2,source:Node2D,wait:float,rock:=false,width:=27.0)->void:
+	var item=_spawn(room,hero,origin,source,Type.ROCK if rock else Type.VENT)
+	item.delay=wait
+	item.radius=width
+	item.life=wait+.56
+	if rock: item.tint=Color("ffdb93")
+
+func _ready()->void:
 	add_to_group("expedition_pulses")
-	z_index = 4
-	Art.halo(self, Vector2.ZERO, Vector2(54, 48), Color(tint, 0.55))
+	z_index=4
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	light=Art.halo(self,Vector2.ZERO,Vector2(68,64),Color(tint,.39))
 
-func _physics_process(delta: float) -> void:
-	life -= delta
-	age += delta
-	if life <= 0.0 or not is_instance_valid(player) or player._is_dead:
+func _physics_process(delta:float)->void:
+	life-=delta
+	age+=delta
+	if life<=0 or not is_instance_valid(player) or player._is_dead or (caster!=null and (not is_instance_valid(caster) or caster.is_dying)):
 		queue_free()
 		return
-	history.append(position)
-	if history.size() > 9:
-		history.remove_at(0)
-	velocity.y += acceleration * delta
-	var target := position + velocity * delta
-	if not wave:
-		var ray := PhysicsRayQueryParameters2D.create(position, target, 1)
-		var wall := get_world_2d().direct_space_state.intersect_ray(ray)
+	queue_redraw()
+	if mode in [Type.ROCK,Type.VENT]:
+		_delayed()
+		return
+	velocity.y+=acceleration*delta
+	var to:=position+velocity*delta
+	if mode==Type.SPORE:
+		if not reflected and _parried(): return
+		var ray:=PhysicsRayQueryParameters2D.create(position,to,1)
+		var wall:=get_world_2d().direct_space_state.intersect_ray(ray)
 		if not wall.is_empty() and not wall.collider.is_in_group("thin_floor"):
 			_burst()
 			return
-	position = target
-	var offset: Vector2 = (player.position - position).abs()
-	if offset.x < (19 if wave else 12) and offset.y < (23 if wave else 18):
-		player.take_damage(1, self)
+	else:
+		# 小型地波不能跃过平台的尽头。
+		var support:=PhysicsRayQueryParameters2D.create(to,to+Vector2(0,17),1)
+		if get_world_2d().direct_space_state.intersect_ray(support).is_empty():
+			_burst()
+			return
+	position=to
+	if reflected:
+		if not is_instance_valid(caster):
+			_burst()
+			return
+		var hit:Vector2=(caster.position-position).abs()
+		if hit.x<caster.size.x*.5+7 and hit.y<caster.size.y*.5+7:
+			caster.take_damage(2)
+			Impact.emit(get_parent(),position,Impact.CUT,tint,36,1.0,.42)
+			_burst()
+		return
+	var offset:Vector2=(player.position-position).abs()
+	var wave:=mode==Type.WAVE
+	if offset.x<(16 if wave else 12) and offset.y<(radius*.59+10 if wave else 18):
+		player.take_damage(1,self)
 		_burst()
-	queue_redraw()
 
-func _burst() -> void:
-	Art.sparks(get_parent(), position, tint, 7, 69)
+func _parried()->bool:
+	if not is_instance_valid(caster) or player._attack_active_timer<=0 or player._is_dead: return false
+	var offset:Vector2=position-player.position
+	if offset.x*player._attack_dir<0 or offset.x*player._attack_dir>player._side_hitbox_size.x+9 or absf(offset.y+5)>24:
+		return false
+	if player._attack_anim_kind!=player.AttackAnimation.SIDE: return false
+	reflected=true
+	tint=Color("8ae6ff")
+	light.modulate=Color(tint,.74)
+	velocity=(caster.position-position).normalized()*503
+	life=1.8
+	acceleration=0
+	Impact.emit(get_parent(),position,Impact.GUARD,tint,29,float(player._attack_dir),.33)
+	GameManager.play_sfx("parry",-3,1.18)
+	return true
+
+func _delayed()->void:
+	var t:=age-delay
+	var is_rock:=mode==Type.ROCK
+	var gap:Vector2=player.position-ground
+	light.position=Vector2(0,-15)
+	light.modulate=Color(tint, .16+.2*smoothstep(-.32,0,t) if t<0 else .71*(1.-smoothstep(.09,.51,t)))
+	if t>=0 and not fired:
+		fired=true
+		GameManager.play_sfx("crumble" if is_rock else "furnace",-5,randf_range(.9,1.2))
+		Impact.emit(get_parent(),ground,Impact.WAVE,tint,radius*1.58)
+		Art.sparks(get_parent(),ground,tint,11,138)
+	if dealt or absf(gap.x)>radius+3 or gap.y>10: return
+	var contact:=t>=.028 and t<.31 and gap.y> -83
+	if is_rock: contact=(t>=-.245 and t<0 and absf(gap.y-_rock_y(t))<27) or (t>=0 and t<.14 and gap.y> -34)
+	if contact:
+		dealt=true
+		player.take_damage(1,self)
+
+func _rock_y(t:float)->float:
+	return -232.0*(1.-pow(clampf(1.+t/.31,0.,1.),2.0))
+
+func _burst()->void:
+	Art.sparks(get_parent(),position,tint,8,90)
 	queue_free()
 
-func _draw() -> void:
-	for i in range(history.size()):
-		var fraction := (i + 1.0) / history.size()
-		draw_circle(history[i] - position, 4.0 * fraction, Color(tint, fraction * 0.4))
-	if wave:
-		var dir := signf(velocity.x)
-		for i in range(4):
-			var origin := Vector2(-i * 5 * dir, 8)
-			var tip := origin + Vector2(dir * 11, -18.0 + 4.0 * sin(age * 35 + i))
-			draw_colored_polygon(PackedVector2Array([origin, tip, origin + Vector2(-dir * 8, 1)]), tint)
-			draw_line(origin, tip, Color("ffedbb"), 1.6, true)
-		draw_line(Vector2(-dir * 41, 8), Vector2(4 * dir, 8), tint, 2.1, true)
-	else:
-		draw_circle(Vector2.ZERO, 6, Color("762631"))
-		draw_circle(Vector2.ZERO, 4.6, tint)
-		draw_circle(Vector2(-1, -1), 2.1, Color("fff4c3"))
-		draw_arc(Vector2.ZERO, 8.2, age * 3.7, age * 3.7 + PI * 1.5, 18, tint, 1.1, true)
+func _draw()->void:
+	var frame:=int(age*18)%4
+	var size:=radius*2.0
+	match mode:
+		Type.WAVE:
+			draw_set_transform(Vector2(0,9),0,Vector2(signf(velocity.x),1))
+			HitArt.cel(self,1,[2,3,2,1][frame],Rect2(-size*.82,-size*.77,size*1.19,size*.88))
+		Type.SPORE:
+			draw_set_transform(Vector2.ZERO,velocity.angle())
+			HitArt.cel(self,0,frame,Rect2(-31,-18,43,32),Color(.4,1.7,2.9) if reflected else Color.WHITE)
+			draw_circle(Vector2.ZERO,4.6,Color("cdffff") if reflected else Color("ffefae"))
+		Type.ROCK,Type.VENT:
+			var t:=age-delay
+			if t<0:
+				HitArt.mark_floor(self,Vector2.ZERO,radius,age/delay,tint)
+				if mode==Type.ROCK:
+					var top:=_rock_y(t)
+					draw_dashed_line(Vector2(0,-220),Vector2.ZERO,Color(tint,.35),1,7)
+					for n in 5:
+						var p:=Vector2(sin(n*23.)*radius*.74,-218.+fposmod(age*141+n*21,112))
+						draw_circle(p,1.7,Color(tint,.82))
+					var a:=Vector2(0,top-9)
+					var v:=Vector2(radius*.64,0)
+					draw_colored_polygon(PackedVector2Array([a-v,a-Vector2(4,19),a+v*.94,a+Vector2(3,13)]),Color("574340"))
+					draw_polyline(PackedVector2Array([a-v,a+Vector2(3,13),a+v*.94]),tint,1.7,true)
+				else:
+					HitArt.cel(self,2,0,Rect2(-size*.66,-13,size*1.32,16),Color(1,1,1,smoothstep(-.35,0,t)))
+			elif mode==Type.VENT:
+				var cel:=1 if t<.09 else 2 if t<.26 else 3
+				HitArt.cel(self,2,cel,Rect2(-size*.62,-100,size*1.24,114),Color(1,1,1,1-smoothstep(.29,.55,t)))

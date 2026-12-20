@@ -85,6 +85,7 @@ func _physics_process(delta: float) -> void:
 
 ## 命中震屏：只在 offset 上抖，不改跟随目标 / 不暂停场景
 func shake(strength: float = 3.6, duration: float = 0.12) -> void:
+	if is_inside_tree() and get_tree().root.has_node("Settings") and get_tree().root.get_node("Settings").reduced_motion: return
 	_shake_strength = maxf(_shake_strength, strength)
 	_shake_duration = maxf(_shake_duration, duration)
 	_shake_time = maxf(_shake_time, duration)
@@ -104,10 +105,8 @@ func _update_shake(delta: float) -> void:
 		return
 	_shake_time = maxf(_shake_time - delta, 0.0)
 	var fade := _shake_time / maxf(_shake_duration, 0.001)
-	offset = Vector2(
-		randf_range(-1.0, 1.0),
-		randf_range(-0.7, 0.7)
-	) * _shake_strength * fade + Vector2(0, _dip_offset)
+	var beat := (_shake_duration-_shake_time)*79.0
+	offset=Vector2(sin(beat+.5),-.61*sin(beat*1.43+.85))*_shake_strength*fade*fade+Vector2(0,_dip_offset)
 	if _shake_time <= 0.0:
 		offset = Vector2(0, _dip_offset)
 		_shake_strength = 0.0
@@ -115,6 +114,7 @@ func _update_shake(delta: float) -> void:
 
 ## 镜头下压：只动 offset，不影响跟随目标
 func dip(amount: float = 6.0, duration: float = 0.16) -> void:
+	if is_inside_tree() and get_tree().root.has_node("Settings") and get_tree().root.get_node("Settings").reduced_motion: return
 	_dip_amount = amount
 	_dip_duration = duration
 	_dip_time = duration

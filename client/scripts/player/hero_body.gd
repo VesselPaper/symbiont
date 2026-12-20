@@ -2,11 +2,9 @@ extends "res://components/frame_anim.gd"
 ## 姿势由游戏状态选择。顿帧期间暂停在接触帧，按压跳跃的长短由竖直速度体现。
 const Timeline = preload("res://scripts/player/timeline.gd")
 const Stroke = preload("res://scripts/player/stroke.gd")
-const IDLE_SECONDS := 1.0      # 五帧斗篷待机摆动一轮的时长
-const HELMET_SCALE := 1.0 / 16.8
+const IDLE_SECONDS := 2.08
 
 @onready var glow: PointLight2D = $EyeGlow
-var helmet_visible := true
 var strike := 0.0
 var _age := 0.0
 var _step := 0.0
@@ -25,14 +23,8 @@ func reset_pose() -> void:
 	_moving_attack = false
 	_running_jump = false
 	_dive_landing = false
-	helmet_visible = true
-
-func helmet_center() -> Vector2:
-	return marker("helmet")
 
 func pose(key: String, phase: float, velocity: Vector2, delta: float, armed: bool, moving_attack := false) -> void:
-	if not helmet_visible:
-		key = "collapse"
 	if key != current_sheet():
 		_age = 0.0
 		if key == "jump_start":
@@ -63,14 +55,17 @@ func pose(key: String, phase: float, velocity: Vector2, delta: float, armed: boo
 				t = fposmod(_age / IDLE_SECONDS,1.0)
 			"walk","run":
 				var speed := clampf(absf(velocity.x)/250.0,0.0,1.0)
-				_step = fposmod(_step + delta * lerpf(1.05,2.35,speed),1.0)
+				_step = fposmod(_step + delta * lerpf(0.86,2.64,speed),1.0)
 				t = _step
-			"rest":
-				t = 0
 			_:
 				# 跳跃五段和受击、冲刺、倒地都由外面算好进度 phase（0..1）传进来
 				t = phase
-		index = clampi(floori(t * count), 0, count - 1)
+		if info.has("beats"):
+			var beats: Array = info.beats
+			while index+1 < count and t >= float(beats[index+1]):
+				index += 1
+		else:
+			index = clampi(floori(t * count), 0, count - 1)
 	var variant := ""
 	if _running_jump or (key == "attack_side" and _moving_attack):
 		variant = "running"

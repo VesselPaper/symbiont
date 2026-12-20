@@ -3,7 +3,7 @@
   "name": "跃足",
   "type": "body_part",
   "desc": "从地面按 Shift 跃上高台，落地可再次起跳。",
-  "icon": "altar",
+  "icon": "part",
   "stats": {},
   "obtain": "sacrifice",
   "flags": {

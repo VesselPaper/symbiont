@@ -1,7 +1,7 @@
 extends Node2D
 ## 整帧播放器。图集只存有内容的矩形，每帧用自己的偏移还原同一身体原点。
-## 主角整帧按 1.5 倍放大，所有帧和标记都绕脚底线 13 缩放，脚底仍钉在原点下方 13。
-const ART_SCALE := 1.5
+## 按碰撞盒的脚底线校准，原画中的前倾、抬脚和收腿只计一次。
+const ART_SCALE := 1.32
 const FOOT_Y := 13.0
 const CATALOG := preload("res://assets/art/player/folio/catalog.tres")
 var _pages: Array = CATALOG.get_meta("pages")
@@ -27,7 +27,7 @@ func drawing() -> Dictionary:
 	return _drawings[_drawing]
 
 func _scaled(v: Vector2) -> Vector2:
-	return Vector2(v.x, FOOT_Y + (v.y - FOOT_Y) * ART_SCALE)
+	return Vector2(v.x * ART_SCALE, FOOT_Y + (v.y - FOOT_Y) * ART_SCALE)
 
 func marker(key: String) -> Vector2:
 	var xy: Array = drawing()[key]

@@ -18,6 +18,8 @@ var dressing: Dressing
 var fixtures: Array[Landmark] = []
 var hazards := Hazards.new()
 var boss: Champion
+const Passage = preload("res://scripts/expedition/passage.gd")
+var passages: Array[Passage] = []
 
 func build(room: Plan, journal: Journal) -> void:
 	plan = room
@@ -26,12 +28,21 @@ func build(room: Plan, journal: Journal) -> void:
 	dressing = Dressing.new()
 	add_child(dressing)
 	dressing.arrange(plan, book)
+	var relics:=preload("res://scripts/expedition/relics.gd").new()
+	add_child(relics)
+	relics.build(plan,book)
 	var ground := Stonework.new()
 	ground.name = "Surfaces"
 	ground.z_index = -1
 	add_child(ground)
 	ground.build(plan)
 	for site in plan.sites:
+		if site.kind == "exit" and plan.exits[site.detail].side != 0:
+			var passage := Passage.new()
+			add_child(passage)
+			passage.setup(plan,site.detail,book)
+			passages.append(passage)
+			continue
 		if site.kind in ["vine", "spire", "ore"]:
 			if not book.has(site.id):
 				var block := Breakable.new()
@@ -45,8 +56,16 @@ func build(room: Plan, journal: Journal) -> void:
 			add_child(landmark)
 	add_child(hazards)
 	hazards.configure(plan)
+	_sync_steam()
+
+func _sync_steam() -> void:
+	hazards.vented = plan.id=="cistern" and book.has("west") and book.has("east")
 
 func populate(hero) -> void:
+	if plan.id not in ["smithy","shed"]:
+		var near := preload("res://scripts/expedition/cavern.gd").new()
+		add_child(near)
+		near.prepare(plan,hero)
 	for spec in plan.enemies:
 		if not book.can_spawn(spec.id, spec.kind):
 			continue
@@ -65,10 +84,13 @@ func populate(hero) -> void:
 					foe.add_collision_exception_with(tile)
 
 func renew() -> void:
+	_sync_steam()
 	if dressing != null:
 		dressing.renew()
 	for point in fixtures:
 		point.renew()
+	for passage in passages:
+		passage.renew()
 
 func closest(hero: CharacterBody2D) -> Landmark:
 	var nearest: Landmark
@@ -114,6 +136,9 @@ func _first_entry() -> Vector2:
 func safe_position(pos: Vector2) -> bool:
 	if not Rect2(Vector2.ZERO, plan.size).has_point(pos):
 		return false
+	for passage in passages:
+		if absf(pos.x - passage.position.x) < 39.0:
+			return false
 	var body := Rect2(pos - Vector2(8.4, 19.9), Vector2(16.8, 32.8))
 	for h in plan.hazards:
 		if h.box.grow(8).intersects(body):

@@ -97,6 +97,8 @@ var _music_db := MUSIC_VOLUME_DB
 var _sfx_db := SFX_VOLUME_DB
 
 func _ready() -> void:
+	# 火堆、旁白及菜单声音必须在物理暂停时继续混音。
+	process_mode=Node.PROCESS_MODE_ALWAYS
 	# 无头回归不启动音频：AudioServer 是 dummy，硬播只会在退出时留下
 	# “resources still in use”噪声。audio_test 用 force_audio 单独实例化一份。
 	if DisplayServer.get_name() == "headless" and not force_audio:

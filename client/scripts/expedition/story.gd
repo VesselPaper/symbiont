@@ -5,9 +5,14 @@ const Atlas = preload("res://scripts/expedition/atlas.gd")
 const Art = preload("res://scripts/expedition/illustrations.gd")
 const CORES := ["sky_fuse", "deep_fuse"]
 const CLOSE := ["离开", "close"]
+const SLIPS := {
+		"shift_well":["井底的油纸","今天收工只响了一声钟。老余说，井上肯定还会补第二声。他把晚饭盖好，坐在缆绳旁边等。"],
+		"shift_lamp":["夹在灯罩里的纸条","守灯人，今晚别灭街口的灯。我们下去接老余。他在井底，远远看见这盏灯，就知道回家的路。"],
+		"shift_rail":["留在空矿车里的回信","人都接回来了。老余一路抱着饭盒，说怕洒了。替他把工钱带给那个来找人的小家伙，放在盒底了。"]}
 var world
 var book: Journal
 var menu
+var knocks := ""
 
 func _init(host, overlay) -> void:
 	world = host
@@ -28,18 +33,49 @@ func open(site: Dictionary) -> void:
 		"console": _console()
 		"lever", "bell": _shortcut(site)
 		"memory":
-			if site.id in Journal.SLIPS:
+			if site.id == "name_cut":
+				if not book.has("name_cut"): _commit("name_cut")
+				menu.ask("木梁背面","一条长痕，两道短痕。指腹蹭过刻痕，我想起了雨夜的门。\n父亲收工时总是这样敲。母亲说，听见第三声才能开门。\n木屑底下还刻着一行小字。\n「礼堂有两只铜舌。长的留声，短的回话。」",[CLOSE],"tag")
+			elif site.id == "chapel_record":
+				knocks = ""
+				_listen()
+			elif site.id in Journal.SLIPS:
 				_read_shift(site.id)
 			else:
 				_talk("letter", "tag")
 		"relic": _name()
 		"lift": _lift()
 
+func _listen(missed := false) -> void:
+	if book.has("echo"):
+		menu.ask("铜舌背后","纸上的半个手印是煤灰印的。\n「孩子，我还记得回去的路。要是哪天我敲错了，哪怕声音再像，也别开门。」",[CLOSE],"tag","knock")
+		return
+	var clue := "两片铜舌各有磨损。匣盖上留着三道凹痕。白骨栈道下的工人，也许认得这种锁。"
+	if book.has("name_cut"):
+		clue = "和木梁背面一样。我按住铜舌，试着敲出父亲回家的声音。"
+	if missed:
+		clue = "弹簧轻轻一响，三枚锁销落回原位。再听一遍。"
+	var row := PackedStringArray()
+	for i in 3:
+		row.append("长" if knocks.substr(i,1)=="L" else "短" if i<knocks.length() else "·")
+	menu.ask("礼堂的旧信匣",clue+"\n\n"+"      ".join(row),[["敲长音","knock_l"],["敲短音","knock_s"],CLOSE],"bell","knock")
+
+func _tap(long_note: bool) -> void:
+	if menu.dialogue!="knock" or book.has("echo"): return
+	GameManager.play_sfx("bell",-3.0,.65 if long_note else 1.57)
+	knocks+="L" if long_note else "S"
+	if knocks.length()<3:
+		_listen()
+	elif knocks=="LSS":
+		book.coins+=8
+		book.set_mark("chapel_record")
+		_commit("echo")
+		menu.ask("隔了许多年的回信","一封没寄出的信和八枚铜币落进了手心。是父亲的字。\n「孩子，我还记得回去的路。要是哪天我敲错了，哪怕声音再像，也别开门。」\n\n在篝火旁默念这句话，能留下一层护心。",[CLOSE],"tag","knock")
+	else:
+		knocks=""
+		_listen(true)
+
 func _read_shift(key: String) -> void:
-	var slips := {
-		"shift_well":["井底的油纸","今天收工只响了一声钟。老余说，井上肯定还会补第二声。他把晚饭盖好，坐在缆绳旁边等。"],
-		"shift_lamp":["夹在灯罩里的纸条","守灯人，今晚别灭街口的灯。我们下去接老余。他在井底，远远看见这盏灯，就知道回家的路。"],
-		"shift_rail":["留在空矿车里的回信","人都接回来了。老余一路抱着饭盒，说怕洒了。替他把工钱带给那个来找人的小家伙，放在盒底了。"]}
 	var first := not book.has(key)
 	var paid := book.read_slip(key)
 	if first:
@@ -48,7 +84,7 @@ func _read_shift(key: String) -> void:
 	var note := "交班残页    %d / 3"%book.tally(Journal.SLIPS)
 	if paid:
 		note += "      饭盒底下藏着 12 枚铜币。"
-	menu.ask(slips[key][0],slips[key][1]+"\n\n"+note,[CLOSE],"tag")
+	menu.ask(SLIPS[key][0],SLIPS[key][1]+"\n\n"+note,[CLOSE],"tag")
 
 func _keeper() -> void:
 	var count := book.tally(Journal.TAGS)
@@ -74,7 +110,11 @@ func _mechanic() -> void:
 		var tip := "两只阀都开了？到东侧高台下面取回调压器。" if book.has("east") and book.has("west") else "西面的阀在门口，东边的在上头。都打开，才能卸下缸体里的调压器。"
 		_scene("engineer", tip, [["看看货架", "shop"], CLOSE])
 	elif not book.has("regulator"):
-		_talk("changed" if book.has("graft") else "fitted", "engineer", [["交回调压器", "regulator"]])
+		if book.has("graft"):
+			# 老旅记可能在泵房已完成改造。只归还零件，不重复献祭。
+			_scene("engineer","听，你的脚和泵抢起了拍子。把调压器给我，矿车马上就能走。",[["交回调压器","return_part"],CLOSE])
+		else:
+			menu.traveller()
 	elif book.tally(CORES) == 2 and not book.has("oath"):
 		_talk("alloy", "engineer", [["考虑工坊的提议", "human_offer"], ["看看货架", "shop"], CLOSE])
 	else:
@@ -84,7 +124,10 @@ func _mechanic() -> void:
 		_scene("engineer", text, [["看看货架", "shop"], CLOSE])
 
 func _priest() -> void:
-	if book.has("oath"):
+	if book.has("echo") and not book.has("warned"):
+		_commit("warned")
+		_scene("priest","你认得这封信的字？那人在这儿住过很久。\n后来，他的左手会趁他睡着，替他给井底写信。\n我收走了笔。第二天，墙上全是字。")
+	elif book.has("oath"):
 		_scene("priest", "那东西认得回去的路。你也得记住自己的名字。" if book.has("covenant") else "把灯留给了他们？也好。路上的黑暗，总要有人走完。")
 	elif book.tally(CORES) == 2:
 		_talk("hunger", "priest", [["考虑祭司的提议", "shadow_offer"], CLOSE])
@@ -95,11 +138,14 @@ func _hearth(site: Dictionary) -> void:
 	book.hearth = book.room
 	book.entry = site.id
 	world.hero.heal_full()
+	if book.has("echo"):
+		world.hero.travel_guard=true
+		Art.sparks(world.stage,site.pos-Vector2(0,14),Color("a5e8ef"),10,40)
 	if book.has("ember"):
 		book.tonics = maxi(1, book.tonics)
 	GameManager.play_sfx("checkpoint")
 	world.checkpoint()
-	menu.pack(true)
+	menu.hearth_page()
 
 func _cart() -> void:
 	if not book.has("regulator"):
@@ -110,6 +156,11 @@ func _cart() -> void:
 func _valve(site: Dictionary) -> void:
 	if book.has(site.id):
 		world.hud.tell(str(site.detail) + "已经打开。")
+		return
+	if site.id=="east" and not book.has("west"):
+		world.camera.shake(1.8,.13)
+		GameManager.play_sfx("steam",-6.0,.8)
+		world.hud.tell("阀轮弹回了原位。西管是空的，得先引水。")
 		return
 	_commit(site.id)
 	GameManager.play_sfx("steam")
@@ -128,13 +179,51 @@ func _regulator() -> void:
 
 func _altar() -> void:
 	if book.has("graft"):
-		world.hud.tell("跃足已生根。站在地面按 Shift 高跳。")
+		world.hud.tell("我停下了。石头里又多响了一步。")
 	elif not book.has("regulator"):
-		var line := "献出一截残肢，将双腿换成跃足。你能从地面高跳，此后无法穿上蒸汽靴。仍可选择帮助工坊。"
-		if GameManager.monster_limb_count > 0:
-			menu.ask("石眼下的足印", line, [CLOSE, ["确认改造双腿", "graft"]], "altar")
+		var text:="脚印到墙根就断了。头顶三丈高的梁上，嵌着一只旧鞋。\n鞋底刻了一行小字。想学它跳，带一截残肢去找夏弥。"
+		var choices:=[CLOSE]
+		if not book.has("sample"):
+			choices.push_front(["取下鞋底的残肢","sample"])
+		menu.ask("石眼下的足印",text,choices,"altar","footprint")
+
+func _fit(key:String)->void:
+	if book.room!="smithy" or book.has("regulator") or not book.has("commission") or not book.has("part"):return
+	if key=="return_part":
+		if not book.has("graft") or menu.mode!="talk":return
+	else:
+		if book.has("graft") or menu.mode!="traveller" or menu.view.chosen!=key:return
+		if key=="graft":
+			if not GameManager.try_consume_monster_limb():return
+			GameManager.record_sacrifice("leg_taint")
+			EventBus.body_part_modified.emit("leg", "graft")
+			book.set_mark("graft")
 		else:
-			menu.ask("石眼下的足印", line + "  你身上没有残肢。", [CLOSE], "altar")
+			EventBus.item_picked.emit("steam_boots",1)
+			book.set_mark("dash")
+	_commit("regulator")
+	if key=="return_part":
+		menu.close()
+		GameManager.play_sfx("steam")
+		world.hud.tell("矿车已通汽    ·    在地面按 Shift 高跳")
+	else:
+		menu.offer(key,false)
+
+func _seal(key:String)->void:
+	if menu.mode!="bargain" or menu.view.key!=key:return
+	if key=="vision":
+		if book.room!="well" or book.has("vision") or not GameManager.try_consume_monster_limb():return
+		GameManager.record_sacrifice("stone_eye")
+	else:
+		if book.has("oath") or book.tally(CORES)<2:return
+		var human:=key=="alliance"
+		if book.room!=("smithy" if human else "chapel"):return
+		GameManager.faction="engineer" if human else "heretic"
+		if human:world.hero.travel_guard=true
+		else:GameManager.record_sacrifice("covenant")
+		book.set_mark("oath")
+	_commit(key)
+	menu.offer(key,false)
 
 func _console() -> void:
 	if book.has("power"):
@@ -164,7 +253,7 @@ func _lift() -> void:
 	if not book.has("warden"):
 		world.hud.tell("升降机锁在守卫的炉膛里。")
 		return
-	var hint := "你摸到衣袋里的本心，升降机正在等待。" if book.has("relic") else "现在可以离开，也可以把三块名牌带回落钟井。看完结局后仍能回来探索。"
+	var hint := "你摸到衣袋里的本心，升降机正在等待。" if book.has("relic") else "现在可以离开，也可以把三块名牌带回落钟井。这里是第一幕的终点，随后仍能回到井下。"
 	menu.ask("升井的缆绳", hint, [["拉下升降杆", "release"], ["继续探索", "close"]], "bell")
 
 func _talk(dialogue: String, portrait: String, choices: Array = [CLOSE]) -> void:
@@ -183,14 +272,32 @@ func _commit(key: String) -> void:
 	world.checkpoint()
 
 func choose(key: String) -> void:
+	if menu.mode in ["waking","rite"]:return
 	match key:
+		"graft","regulator","return_part":
+			_fit(key)
+			return
+		"sample":
+			if menu.dialogue=="footprint" and book.room=="cistern" and not book.has("sample") and not book.has("regulator"):
+				menu.close()
+				EventBus.item_picked.emit("monster_limb",1)
+				_commit("sample")
+				world.hud.tell("残肢 +1    ·    带回调压器后找夏弥")
+			return
+		"knock_l", "knock_s":
+			_tap(key=="knock_l")
+			return
 		"shop":
 			menu.shop()
 			return
-		"human_offer", "shadow_offer":
-			var human := key == "human_offer"
-			var result := "余汽留给守灯街。每次进房获得一层护心铜片，抵消第一次伤害。" if human else "余汽流向石眼。连击的第三刀和空中下劈各增加一点伤害。"
-			menu.ask("决定余汽的去向", result + "  这项决定会影响结局，选定后无法更换。", [CLOSE, ["确认选择", "alliance" if human else "covenant"]], "engineer" if human else "priest")
+		"vision","alliance","covenant":
+			_seal(key)
+			return
+		"human_offer","shadow_offer":
+			if book.has("oath") or book.tally(CORES)<2 or menu.mode!="talk":return
+			var human:=key=="human_offer"
+			if menu.dialogue!=("alloy" if human else "hunger"):return
+			menu.offer("alliance" if human else "covenant")
 			return
 		"release":
 			_commit("release")
@@ -209,32 +316,7 @@ func choose(key: String) -> void:
 				world.hud.tell("守灯人的谢礼    ·    铜币 +15")
 		"commission":
 			_commit(key)
-			world.hud.tell("收到泵房钥匙    ·    向右寻找泵房入口")
-		"graft":
-			if not book.has("regulator") and not book.has(key) and GameManager.try_consume_monster_limb():
-				GameManager.record_sacrifice("leg_taint")
-				EventBus.body_part_modified.emit("leg", "graft")
-				_commit(key)
-				Art.sparks(world.stage, world.hero.position, Color("d5a9ec"))
-				world.hud.tell("获得跃足    ·    在地面按 Shift 高跳")
-		"regulator":
-			if not book.has("graft"):
-				EventBus.item_picked.emit("steam_boots", 1)
-			_commit(key)
-			GameManager.play_sfx("steam")
-			world.hud.tell("矿车已通汽" if book.has("graft") else "蒸汽靴已装好    ·    Shift 冲刺，矿车已通汽")
-		"alliance", "covenant":
-			if book.has("oath") or book.tally(CORES) < 2:
-				return
-			var human := key == "alliance"
-			GameManager.faction = "engineer" if human else "heretic"
-			if not human:
-				GameManager.record_sacrifice("covenant")
-			else:
-				world.hero.travel_guard = true
-			book.set_mark("oath")
-			_commit(key)
-			world.hud.tell("得到护心铜片" if human else "接受共生    ·    第三击和下劈增强")
+			world.hud.tell("收到泵房钥匙    ·    沿街上方的管道向右走")
 		"power":
 			_commit(key)
 			GameManager.play_sfx("gate")
