@@ -40,6 +40,7 @@ func _run()->void:
 	Input.action_release("move_right")
 	world.enter("well")
 	world.hero.position=Vector2(1296,647)
+	world.book.set_mark("sword")
 	world.hero.has_weapon=true
 	world._snap()
 	world.hud.location_time=0.
@@ -61,6 +62,8 @@ func _run()->void:
 	world.overlay.close()
 	await snap("seen",65)
 	world.enter("smithy")
+	world.book.set_mark("vine")
+	world.book.set_mark("ram")
 	world.book.set_mark("commission")
 	world.book.set_mark("part")
 	world.book.set_mark("vision")

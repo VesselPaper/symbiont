@@ -76,7 +76,7 @@ foreach ($line in Get-Content $EnvFile -Encoding utf8) {
 $db = if ($envMap['MYSQL_DATABASE']) { $envMap['MYSQL_DATABASE'] } else { 'symbiont' }
 $tables = docker compose -f $compose exec -T -e "MYSQL_PWD=$($envMap['MYSQL_ROOT_PASSWORD'])" mysql `
     sh -c "mysql -uroot -N -B -e 'show tables' $db" 2>$null
-Check '数据库里有表' ([bool](@($tables) -match 'users')) (@($tables) -join ', ')
+Check '数据库里有表' ([bool](@($tables) -match 'saves')) (@($tables) -join ', ')
 
 Pop-Location
 

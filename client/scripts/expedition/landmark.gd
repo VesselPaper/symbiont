@@ -4,7 +4,9 @@ const Art = preload("res://scripts/expedition/illustrations.gd")
 const Atlas = preload("res://scripts/expedition/atlas.gd")
 const Plan = preload("res://scripts/expedition/room_plan.gd")
 const Journal = preload("res://scripts/expedition/journal.gd")
-const Fire = preload("res://scripts/world/campfire.gd")
+const Leads=preload("res://scripts/expedition/leads.gd")
+var task:=Leads.Mark.NONE
+const Fire = preload("res://scripts/expedition/brazier.gd")
 const COLLECT := ["sword", "coins", "tonic", "tag", "part", "fuse"]
 const Cels = preload("res://scripts/expedition/actor_cels.gd")
 var greeting := 0.0
@@ -24,6 +26,7 @@ var site: Dictionary
 var light: Sprite2D
 var actor: Sprite2D
 var time := 0.0
+var brazier:Fire
 var marker_y := -54.0
 var ink := AMBER
 var sealed := false
@@ -79,13 +82,9 @@ func _setup_fixture(kind: String) -> void:
 				actor = Art.grounded_figure(self, "arch", 77)
 				light = Art.halo(self, Vector2(0, -21), Vector2(56, 86), Color("8bbade4c"))
 		"fire":
-			Art.grounded_figure(self, "coals", 29)
-			var fire := Fire.new()
-			fire.scenery_only = true
-			fire.scale = Vector2.ONE * 0.62
-			fire.position.y = -11
-			add_child(fire)
-			light = Art.halo(self, Vector2(0, -16), Vector2(91, 106), Color("ff8b384d"))
+			brazier=Fire.new()
+			add_child(brazier)
+			brazier.home=book.hearth==room.id
 			marker_y = -51
 		"altar", "graft":
 			actor = Art.grounded_figure(self, "altar", 41 if kind=="graft" else 46)
@@ -156,6 +155,7 @@ func prompt() -> String:
 			if _is_house_door():
 				return ("走出  " if room.id in ["smithy", "shed"] else "进入  ") + Atlas.title(site.detail)
 			return ("封闭  ·  " if sealed else "前往  ") + Atlas.title(site.detail)
+		"fire": return "在火边歇脚" if room.id==book.hearth else "歇脚，记住这堆火"
 		"cart": return "乘坐矿车" if book.has("regulator") else "检查矿车"
 		"fuse": return "拾取" + str(site.detail)
 		"valve": return str(site.detail) + ("已打开" if done else "")
@@ -169,9 +169,12 @@ func _process(delta: float) -> void:
 	if not visible or site.is_empty():
 		return
 	time += delta
+	if brazier: brazier.home=room.id==book.hearth
 	if light:
 		light.modulate.a = 0.27 + sin(time * 3.2) * 0.081
 	if site.kind in NPC:
+		task=Leads.actor(book,site.kind)
+		queue_redraw()
 		greeting = move_toward(greeting, 1.0 if _player_near else 0.0,delta*1.53)
 		var pose := int(greeting*4.65)
 		if greeting==0.0:
@@ -231,10 +234,6 @@ func _draw() -> void:
 		"valve", "console":
 			if done:
 				draw_circle(Vector2(12, -47), 4, HEAL)
-	if not done or site.kind in ["exit", "lift", "cart", "fire"]:
-		var top := Vector2(0, marker_y)
-		var rhombus := PackedVector2Array([top + Vector2(0, -4), top + Vector2(3, 0),
-			top + Vector2(0, 4), top + Vector2(-3, 0), top + Vector2(0, -4)])
-		draw_colored_polygon(rhombus, Color("0e1020c4"))
-		draw_polyline(rhombus, ink, 1.0, true)
-		draw_circle(top, 0.9, ink)
+	if site.kind not in NPC or task==Leads.Mark.NONE:return
+	var sway := 0. if Settings.reduced_motion else sin(time*3.1)*1.45
+	Leads.draw_mark(self,Vector2(0,marker_y+sway),task)

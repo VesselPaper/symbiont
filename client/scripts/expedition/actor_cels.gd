@@ -51,6 +51,8 @@ static func set_pose(sprite: Sprite2D, kind: String, frame: int, height: float, 
 		(y+d[1][row+1])*0.5-foot)
 
 static func motion(kind: String, state: String, t: float, u: float, speed: Vector2) -> int:
+	if state=="high_ready": state="counterwind" if kind in ["warden","ram"] else "aim"
+	if state=="high_cut": state="counter" if kind in ["warden","ram"] else "strike" if kind=="skeleton" else "rush"
 	var walk := int(t*8.5)
 	var ready := mini(2,int(u*3.0))
 	match kind:

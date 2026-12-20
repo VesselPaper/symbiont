@@ -69,11 +69,9 @@ func _process(_delta: float) -> bool:
 			push_error("[slash] FAIL 挥砍时未显示场景刀光")
 			_failed = true
 		var paths := {}
-		for i in 5:
+		for i in 4:
 			if i<3:
 				_player.call("_start_side_slash",i)
-			elif i==3:
-				_player.call("_start_down_slash")
 			else:
 				_player.call("_start_pogo")
 			_player.set("_attack_anim_timer",float(_player.get("_attack_anim_total"))-0.07)
@@ -83,8 +81,8 @@ func _process(_delta: float) -> bool:
 				push_error("[slash] FAIL 出手时缺少斩痕或出现了独立剑模型")
 				_failed = true
 			paths[Vector2i(arc.points[0])] = true
-		if paths.size()!=5:
-			push_error("[slash] FAIL 五种攻击轨迹雷同")
+		if paths.size()!=4:
+			push_error("[slash] FAIL 四种攻击轨迹雷同")
 			_failed = true
 		print("[slash] %s" % ("PASS" if not _failed else "FAIL"))
 		quit(0 if not _failed else 1)

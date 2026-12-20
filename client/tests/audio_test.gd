@@ -5,9 +5,9 @@ extends SceneTree
 ## 验收：BGM 七首都在并循环；四层环境音都在；SFX 目录至少 30 个且覆盖战斗/移动/道具/UI/剧情；
 ## 播放器池够用；Boss 战进/出、死亡清战斗标记；对话/一次性音乐压低 BGM 后恢复；未知音效/曲目静默返回。
 
-const BGM_KEYS := ["menu", "tutorial", "floor1", "floor2", "floor3", "combat", "ending"]
+const BGM_KEYS := ["menu", "tutorial", "floor1", "floor2", "floor3", "combat", "warden", "ending"]
 const MUSIC_KEYS := ["transition", "sacrifice", "death"]
-const AMB_KEYS := ["menu", "tutorial", "floor1", "floor2", "floor3"]
+const AMB_KEYS := ["pool", "coals", "menu", "tutorial", "floor1", "floor2", "floor3"]
 const REQUIRED_SFX := [
 	"hit", "swing", "pogo", "enemy_hit", "enemy_die",
 	"boss_hit", "boss_roar", "boss_charge", "boss_slam", "shockwave", "boss_down",
@@ -153,6 +153,8 @@ func _run_checks() -> void:
 	# SFX 全目录：文件存在；再抽战斗/移动/剧情/UI 各一个实际加载并播放
 	var sfx_names: Array = _audio.get("SFX_NAMES")
 	_check(sfx_names.size() >= 30, "SFX 目录少于 30 个，实际 %d" % sfx_names.size())
+	for name in sfx_names:
+		_check(FileAccess.file_exists("res://assets/audio/sfx_%s.wav" % name),"音效未导入 "+name)
 	for name in REQUIRED_SFX:
 		_check(name in sfx_names, "SFX 目录缺少 %s" % name)
 		_check(FileAccess.file_exists("res://assets/audio/sfx_%s.wav" % name), "SFX 文件缺失：%s" % name)

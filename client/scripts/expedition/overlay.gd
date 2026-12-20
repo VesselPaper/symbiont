@@ -50,6 +50,7 @@ func _clear() -> void:
 func close() -> void:
 	_clear()
 	mode = ""
+	if by_fire: _fire_audio(false)
 	by_fire = false
 	from_pause = false
 	from_bag = false
@@ -71,7 +72,7 @@ func _begin(key: String, title: String, subtitle := "") -> void:
 		Ui.unveil(page,Vector2.ZERO,0,.27,.25)
 		return
 	if key in ["pact","lost","ending","traveller","rite","bargain"]:return
-	if key=="hearth":
+	if key in ["hearth","fires"]:
 		StillLife.install(page,preload("res://assets/art/hollows/shelter.png"),StillLife.HEARTH,Vector2(791,479))
 		Ui.shade(page,Rect2(0,0,647,720),Color("060608db"),Color("08070900"),Vector2.RIGHT)
 		Ui.unveil(page,Vector2.ZERO,0,.34,.19)
@@ -141,7 +142,7 @@ func _back() -> void:
 		pause_page()
 	elif mode=="letters" or (mode=="map" and from_bag):
 		pack()
-	elif mode in ["bag","map"] and by_fire:
+	elif mode in ["bag","map","fires"] and by_fire:
 		hearth_page()
 	elif mode in ["map","bag"] and from_pause:
 		pause_page()
@@ -162,6 +163,7 @@ func _input(event: InputEvent) -> void:
 			KEY_ESCAPE: pause_page()
 			KEY_TAB: pack()
 			KEY_M: map_page()
+			KEY_L: world.hud.leads.toggle()
 			_: return
 	elif code == KEY_ESCAPE:
 		if mode not in ["pact","lost"]:
@@ -227,7 +229,8 @@ func _row(items:Array[Button])->void:
 		b.focus_neighbor_left=b.focus_previous
 
 func shop(message := "") -> void:
-	_begin("shop","工坊货架",_money())
+	_begin("shop","工坊货架")
+	_resources()
 	for i in range(Shop.STOCK.size()):
 		var id: String = Shop.STOCK.keys()[i]
 		var info: Dictionary = Shop.item_info(id,book)
@@ -235,10 +238,16 @@ func shop(message := "") -> void:
 		Ui.picture(page,Icons.get_icon(info.icon),Rect2(103,y+8,50,50))
 		Ui.label(page,info.name,Rect2(174,y,214,64),21)
 		Ui.label(page,info.desc,Rect2(394,y,478,64),17,Ui.FOG)
-		if info.wick > 0 and not book.has(id):
-			Ui.picture(page,Icons.get_icon("wick"),Rect2(880,y+20,24,24))
 		var reason := Shop.reject(id,book)
-		_option(Shop.price(id,book) if reason=="" else reason,Rect2(916,y+9,264,46),_buy.bind(id),reason!="")
+		var price := Shop.price(id,book)
+		var shortage := reason in ["缺少灯芯","晶矿不足","铜币不足","残肢不足"]
+		if shortage:
+			Ui.label(page,price,Rect2(902,y+1,278,31),17,Ui.PAPER,Ui.CENTER)
+		var bounds := Rect2(902,y+32,278,29) if shortage else Rect2(902,y+9,278,46)
+		var button := _option(price if reason=="" else reason,bounds,_buy.bind(id),reason!="")
+		if shortage:
+			button.add_theme_font_size_override("font_size",15)
+			button.add_theme_color_override("font_disabled_color",Ui.DANGER)
 		Ui.fill(page,Rect2(97,y+74,1083,1),Ui.LINE)
 	Ui.label(page,message,Rect2(315,602,650,46),18,Ui.SEA)
 	_option("离开",Rect2(99,602,161,46),close)
@@ -253,8 +262,16 @@ func _buy(id: String) -> void:
 		var index:=Shop.STOCK.keys().find(id)
 		if not actions[index].disabled:actions[index].grab_focus()
 
-func _money() -> String:
-	return "铜币  %d       晶矿  %d       残肢  %d       灯芯  %d" % [book.coins,book.ore,GameManager.monster_limb_count,book.wick]
+func _resources() -> void:
+	var rows := [["coins","铜币",book.coins],["ore","晶矿",book.ore],["limb","残肢",GameManager.monster_limb_count],["wick","灯芯",book.wick]]
+	var end := 1187.0
+	for i in range(rows.size()-1,-1,-1):
+		var row: Array = rows[i]
+		var line := "%s  %d" % [row[1], row[2]]
+		var width := ceilf(Ui.FONT.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)+4.
+		Ui.label(page,line,Rect2(end-width,59,width,40),17,Ui.GOLD,Ui.RIGHT)
+		Ui.picture(page,Icons.get_icon(row[0]),Rect2(end-width-42,61,35,35))
+		end -= maxf(130.,width+63.)
 
 func cart() -> void:
 	_begin("cart","矿车站","只通往已经抵达的车站")
@@ -272,7 +289,12 @@ func _ride(id: String) -> void:
 	GameManager.play_sfx("chain")
 	world.travel(id,"station")
 
+func _fire_audio(active:bool)->void:
+	var audio:=GameManager.get_node_or_null("AudioDirector")
+	if audio:audio.set_hearth(active)
+
 func hearth_page()->void:
+	_fire_audio(true)
 	by_fire=true
 	from_bag=false
 	_begin("hearth","")
@@ -286,14 +308,38 @@ func hearth_page()->void:
 	for i in world.hero.MAX_HP:
 		Ui.picture(page,Icons.get_icon("life"),Rect2(104+30*i,261,23,31))
 	Ui.label(page,"药剂   %d / 5"%book.tonics,Rect2(277,259,176,34),17,Ui.SEA)
-	for i in 4:
-		var row:Array=[["继续旅程",close],["打开行囊",pack],["查看地图",map_page],["保存进度",_save]][i]
-		var b:=_option(row[0],Rect2(139,330+i*58,248,45),row[1],false,"primary" if i==0 else "plain",true)
+	var choices:=[["继续旅程",close],["打开行囊",pack],["查看地图",map_page],["选择复生点",_fires],["保存进度",_save]]
+	for i in choices.size():
+		var row:Array=choices[i]
+		var b:=_option(row[0],Rect2(139,315+i*53,274,44),row[1],false,"primary" if i==0 else "plain",true)
 		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size",22)
 		Ui.unveil(b,Vector2(-15,0),.047*i,.34,.13)
-	status=Ui.label(page,"在这里重新出发",Rect2(105,596,407,50),17,Ui.GOLD)
+	status=Ui.label(page,"复生点　"+Atlas.title(book.hearth if book.hearth!="" else book.room),Rect2(105,590,477,43),17,Ui.GOLD)
 	Ui.label(page,"Esc  离开火堆",Rect2(104,643,314,33),15,Ui.FOG)
+
+func _fires()->void:
+	_begin("fires","")
+	Ui.label(page,"火 堆     /     旅 记",Rect2(103,75,421,41),17,Ui.GOLD)
+	Ui.heading(page,"选择复生点",Rect2(95,111,552,90),61)
+	Ui.label(page,"第一次遇见新火堆时，会改在新火堆旁醒来。",Rect2(104,218,583,41),18,Ui.PAPER)
+	var i:=0
+	for room in Journal.FIRES:
+		if not book.knows_fire(room):continue
+		var chosen:bool=room==book.hearth
+		var caption:=Atlas.title(room)+("    ·    当前" if chosen else "")
+		var b:=_option(caption,Rect2(126,285+54*i,441,48),_select_fire.bind(room),chosen,"primary" if chosen else "plain",true)
+		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		Ui.unveil(b,Vector2(-13,0),.041*i)
+		i+=1
+	_option("返回",Rect2(126,581,210,47),hearth_page,false,"plain",true)
+	Ui.label(page,"只改变复生地点，留在原地。",Rect2(105,647,441,34),16,Ui.FOG)
+
+func _select_fire(room:String)->void:
+	if mode!="fires" or not book.choose_fire(room):return
+	world.checkpoint()
+	GameManager.play_sfx("first_light",-5.)
+	hearth_page()
 
 func pack(rest:=false)->void:
 	if rest:

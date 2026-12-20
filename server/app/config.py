@@ -10,8 +10,6 @@ class Settings(BaseSettings):
     database_url: str = (
         "mysql+pymysql://symbiont:symbiont@127.0.0.1:3306/symbiont?charset=utf8mb4"
     )
-    redis_url: str = ""          # 可选：排行榜缓存
-    secret_key: str = "dev-secret-change-me"   # 生产环境必须通过环境变量覆盖
 
 
 settings = Settings()

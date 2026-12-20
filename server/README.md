@@ -1,6 +1,6 @@
 # 后端 server（FastAPI）
 
-提供远程存档与统计埋点 REST API。账号注册登录与排行榜只有设计与表结构，尚未实现。
+提供远程存档与统计埋点 REST API。
 
 ## 本地运行
 
@@ -28,7 +28,7 @@ server/
 │   ├── db.py          引擎、会话、依赖
 │   ├── deps.py        路由公共依赖：设备校验、槽位校验、客户端地址
 │   ├── models.py      SQLAlchemy 模型，对齐 database/schema.sql
-│   └── routers/       路由：health、saves、events 三个；auth 与 leaderboard 未实现
+│   └── routers/       路由：health、saves、events 三个
 ├── tests/             pytest
 ├── requirements.txt
 └── pytest.ini
@@ -36,6 +36,6 @@ server/
 
 ## 接口范围
 
-已实现健康探针、远程存档读写、统计埋点批量上报。未实现账号注册登录与排行榜。
+已实现健康探针、远程存档读写、统计埋点批量上报。
 
 WebSocket 不做，单机模式没有实时需求。

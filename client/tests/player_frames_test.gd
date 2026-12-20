@@ -80,7 +80,7 @@ func _check_frames() -> void:
 	var count := 0
 	var contacts := {}
 	for name in ["idle","walk","run","jump_start","jump_rise","jump_apex","jump_fall","jump_land",
-			"dash","attack_side","attack_rise","attack_thrust","attack_down","attack_air","hurt","rest","collapse"]:
+			"dash","attack_side","attack_rise","attack_thrust","attack_down","attack_air","attack_glide","attack_high","hurt","rest","collapse"]:
 		var sheet: Dictionary = rig.sheet_info(name)
 		var striking := sheet.has("phase")
 		var n: int = sheet.equipped.size()
@@ -99,10 +99,10 @@ func _check_frames() -> void:
 			ok = ok and (not striking or sheet.unarmed[i]==sheet.equipped[i])
 			ok = ok and rig.current_frame()==i
 		if striking:
-			var air: bool = name=="attack_air"
+			var air: bool = name in ["attack_air","attack_glide","attack_high"]
 			var rest: int = rig.sheet_info("jump_fall" if air else "idle").equipped[0]
 			ok = ok and sheet.equipped[0]==rest and sheet.equipped[-1]==rest
-			var contact := 2.0 if air else 3.0
+			var contact := 2.0 if name=="attack_air" else 3.0
 			rig.pose(name,contact,Vector2.ZERO,0,true)
 			contacts[rig.marker("neck")] = true
 			ok = ok and rig.glow.position == rig.marker("eye")
@@ -110,7 +110,7 @@ func _check_frames() -> void:
 			rig.pose(name,contact,Vector2.ZERO,.1,true)
 			ok = ok and rig.current_frame()==held
 	_check(ok and count>=85,"整帧切换、拾剑对位、攻击首尾和停顿稳定")
-	_check(contacts.size()==5,"全部五种出手轮廓可区分")
+	_check(contacts.size()==7,"七种出手轮廓可区分")
 	_check_drawn_counts()
 	rig.reset_pose()
 	rig.pose("jump_start",0,Vector2(250,-600),0,true)
@@ -129,7 +129,7 @@ func _check_drawn_counts() -> void:
 	var rig = _player.get_node("Body")
 	var minimum := {
 		"idle":4,"walk":8,"run":8,"jump_start":3,"jump_rise":3,"jump_apex":2,"jump_fall":3,"jump_land":4,
-		"attack_side":6,"attack_rise":6,"attack_thrust":6,"attack_down":5,"attack_air":5,"dash":4,
+		"attack_side":6,"attack_rise":6,"attack_thrust":6,"attack_down":5,"attack_air":5,"attack_glide":5,"attack_high":9,"dash":4,
 		"well_fall":4,"well_impact":4,"well_breath":3,"well_wake":12,"offer":10,"rest":4,"collapse":5,"hurt":5}
 	var drawings := {}
 	var records: Array = rig.CATALOG.get_meta("frames")

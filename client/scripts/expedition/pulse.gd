@@ -1,5 +1,6 @@
 extends Node2D
 ## 孢子可以用刀背打回去。地波贴地，裂缝的落点从预警起不再追踪玩家。
+const IRON=preload("res://assets/art/hollows/cinders.png")
 const Art = preload("res://scripts/expedition/illustrations.gd")
 const HitArt = preload("res://scripts/expedition/ember_art.gd")
 const Impact = preload("res://scripts/expedition/impact.gd")
@@ -19,6 +20,9 @@ var radius := 28.0
 var light: Sprite2D
 var ground: Vector2
 var dealt := false
+var clapper := false
+var power := 1
+var flare_height := 91.
 
 static func _spawn(room:Node,hero,origin:Vector2,source:Node2D,kind:int):
 	var item = new()
@@ -30,24 +34,30 @@ static func _spawn(room:Node,hero,origin:Vector2,source:Node2D,kind:int):
 	room.add_child(item)
 	return item
 
-static func cast(room:Node,hero,origin:Vector2,target:Vector2,source:Node2D=null,extra:=.0)->void:
+static func cast(room:Node,hero,origin:Vector2,target:Vector2,source:Node2D=null,extra:=.0,damage:=1)->void:
 	var item=_spawn(room,hero,origin,source,Type.SPORE)
+	item.power=damage
 	var air_time:=clampf(origin.distance_to(target)/294,.47,1.25)+extra
 	item.acceleration=318
 	item.velocity=(target-origin)/air_time-Vector2(0,item.acceleration*air_time*.5)
 
-static func quake(room:Node,hero,origin:Vector2,direction:float,speed:float,source:Node2D=null,reach:=820.0)->void:
+static func quake(room:Node,hero,origin:Vector2,direction:float,speed:float,source:Node2D=null,reach:=820.0,damage:=1)->void:
 	var item=_spawn(room,hero,origin-Vector2(0,9),source,Type.WAVE)
 	item.velocity=Vector2(speed*direction,0)
 	item.life=reach/speed
-	item.radius=18.0 if reach<175 else 28.0
+	item.power=damage
+	item.radius=18.0 if reach<175 else 37. if damage>1 else 28.0
 
-static func vent(room:Node,hero,origin:Vector2,source:Node2D,wait:float,rock:=false,width:=27.0)->void:
+static func vent(room:Node,hero,origin:Vector2,source:Node2D,wait:float,rock:=false,width:=27.0,damage:=1,height:=91.)->void:
 	var item=_spawn(room,hero,origin,source,Type.ROCK if rock else Type.VENT)
+	item.power=damage
+	item.flare_height=height
 	item.delay=wait
 	item.radius=width
 	item.life=wait+.56
-	if rock: item.tint=Color("ffdb93")
+	if rock:
+		item.tint=Color("ffdb93")
+		item.clapper=source!=null and source.get("kind")=="warden"
 
 func _ready()->void:
 	add_to_group("expedition_pulses")
@@ -87,22 +97,24 @@ func _physics_process(delta:float)->void:
 			return
 		var hit:Vector2=(caster.position-position).abs()
 		if hit.x<caster.size.x*.5+7 and hit.y<caster.size.y*.5+7:
-			caster.take_damage(2)
+			caster.take_damage(maxi(5,player.ATTACK_DAMAGE+2))
 			Impact.emit(get_parent(),position,Impact.CUT,tint,36,1.0,.42)
 			_burst()
 		return
 	var offset:Vector2=(player.position-position).abs()
 	var wave:=mode==Type.WAVE
 	if offset.x<(16 if wave else 12) and offset.y<(radius*.59+10 if wave else 18):
-		player.take_damage(1,self)
+		player.take_damage(power,self)
 		_burst()
 
 func _parried()->bool:
 	if not is_instance_valid(caster) or player._attack_active_timer<=0 or player._is_dead: return false
 	var offset:Vector2=position-player.position
-	if offset.x*player._attack_dir<0 or offset.x*player._attack_dir>player._side_hitbox_size.x+9 or absf(offset.y+5)>24:
-		return false
-	if player._attack_anim_kind!=player.AttackAnimation.SIDE: return false
+	if player._attack_anim_total-player._attack_anim_timer<player.Timeline.STARTUP: return false
+	if player._attack_anim_kind not in [player.AttackAnimation.SIDE, player.AttackAnimation.OVERHEAD]: return false
+	var center:Vector2=player._side_hitbox_offset
+	var half:Vector2=player._side_hitbox_size*.5+Vector2(6,6)
+	if absf(offset.x*player._attack_dir-center.x)>half.x or absf(offset.y-center.y)>half.y: return false
 	reflected=true
 	tint=Color("8ae6ff")
 	light.modulate=Color(tint,.74)
@@ -125,11 +137,11 @@ func _delayed()->void:
 		Impact.emit(get_parent(),ground,Impact.WAVE,tint,radius*1.58)
 		Art.sparks(get_parent(),ground,tint,11,138)
 	if dealt or absf(gap.x)>radius+3 or gap.y>10: return
-	var contact:=t>=.028 and t<.31 and gap.y> -83
+	var contact:=t>=.028 and t<.31 and gap.y> -flare_height+7
 	if is_rock: contact=(t>=-.245 and t<0 and absf(gap.y-_rock_y(t))<27) or (t>=0 and t<.14 and gap.y> -34)
 	if contact:
 		dealt=true
-		player.take_damage(1,self)
+		player.take_damage(power,self)
 
 func _rock_y(t:float)->float:
 	return -232.0*(1.-pow(clampf(1.+t/.31,0.,1.),2.0))
@@ -159,12 +171,20 @@ func _draw()->void:
 					for n in 5:
 						var p:=Vector2(sin(n*23.)*radius*.74,-218.+fposmod(age*141+n*21,112))
 						draw_circle(p,1.7,Color(tint,.82))
+					if clapper:
+						for j in 16:
+							var link:=Vector2(0,top-14.-j*8.)
+							draw_rect(Rect2(link-Vector2(2,5),Vector2(4,10)),Color("b68b63"),false,1.2)
+						draw_texture_rect_region(IRON,Rect2(-radius,top-37.,radius*2.,45),Rect2(961,627,278,302))
+						return
 					var a:=Vector2(0,top-9)
 					var v:=Vector2(radius*.64,0)
 					draw_colored_polygon(PackedVector2Array([a-v,a-Vector2(4,19),a+v*.94,a+Vector2(3,13)]),Color("574340"))
 					draw_polyline(PackedVector2Array([a-v,a+Vector2(3,13),a+v*.94]),tint,1.7,true)
 				else:
 					HitArt.cel(self,2,0,Rect2(-size*.66,-13,size*1.32,16),Color(1,1,1,smoothstep(-.35,0,t)))
+			elif clapper:
+				HitArt.cel(self,1,mini(3,int(t*12.)),Rect2(-size,-size*.62,2.*size,size*.8),Color(1,1,1,1-smoothstep(.13,.43,t)))
 			elif mode==Type.VENT:
 				var cel:=1 if t<.09 else 2 if t<.26 else 3
-				HitArt.cel(self,2,cel,Rect2(-size*.62,-100,size*1.24,114),Color(1,1,1,1-smoothstep(.29,.55,t)))
+				HitArt.cel(self,2,cel,Rect2(-size*.62,-flare_height-9,size*1.24,flare_height+23),Color(1,1,1,1-smoothstep(.29,.55,t)))

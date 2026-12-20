@@ -15,6 +15,8 @@ var timeline := Timeline.new()
 var contacts := Contacts.new()
 var jump_anim := JumpAnim.new()
 
+signal foot_on_stone(point: Vector2, force: float)
+
 # ---- 水平移动 ----
 const RUN_SPEED := 250.0        # 最大跑速 px/s
 const WALK_MIN_SPEED := 12.0
@@ -73,8 +75,10 @@ const KNOCKBACK_UPWARD := -220.0
 # ---- 动画时长（表现层，不影响手感数值）----
 const ATTACK_ANIM_TIME := 0.42  # 一次挥砍的完整动作时长（预备、出手、回身）
 const HURT_ANIM_TIME := 0.25    # 受击缩身时长
-const DEATH_ANIM_TIME := 1.15
-const DEATH_DISSOLVE_TIME := 0.94  # 先倒地，眼光熄灭后连头盔一起化雾
+const Afterimage=preload("res://scripts/player/afterimage.gd")
+const DEATH_ANIM_TIME:=Afterimage.LENGTH
+signal shell_released(at:Vector2,side:int)
+var ashes:Afterimage
 const REVIVE_ANIM_TIME := 0.4   # 复活起身时长
 const INTRO_LAND_TIME := 0.62
 const WEAPON_FLASH_TIME := 0.35 # 刚捡到剑时的亮一下
@@ -141,7 +145,10 @@ func opening_pose(clip: String) -> void:
 ## 倾斜类的量已经拿掉 —— 角色本体不允许旋转。
 var _attack_anim_timer := 0.0   # 挥砍动作剩余时间（表现，不影响 0.12s 判定）
 var _attack_anim_total := ATTACK_ANIM_TIME  # 本次动作的总时长，用来算动画进度（三段各不同）
-enum AttackAnimation { SIDE, DOWN, AIR }
+enum AttackAnimation { SIDE, AIR, OVERHEAD }
+const CROWN_BOX := {"offset": Vector2(16,-41), "size": Vector2(70,52)}
+var _aerial_swing := false
+var _footfall := 0
 const SIDE_ATTACK_SHEETS := ["attack_side", "attack_rise", "attack_thrust"]
 var _attack_anim_kind := AttackAnimation.SIDE
 var _attack_running := false    # 本次横砍是不是跑着砍（决定动作和是否保留冲量）
@@ -312,13 +319,16 @@ func _try_start_attack() -> void:
 	if maxf(_attack_cooldown_timer,maxf(_pogo_end_lag_timer,_air_attack_recovery)) > 0:
 		return
 	controls.strike = 0
-	if not is_on_floor() or velocity.y < 0:
+	var airborne := not is_on_floor()
+	if airborne and controls.down:
 		_start_pogo()
-		_air_attack_recovery = AIR_ATTACK_RECOVERY
-	elif controls.down:
-		_start_down_slash()
+	elif airborne:
+		# 空中两种短刀都不消费地面连段，也不把下一刀跳到第三段。
+		_start_side_slash(0,controls.up,true)
 	else:
 		_start_side_slash(_combo_advance())
+	if airborne:
+		_air_attack_recovery = AIR_ATTACK_RECOVERY
 
 func _resolve_contact(drop: float) -> void:
 	var air := _pogo_active
@@ -326,7 +336,7 @@ func _resolve_contact(drop: float) -> void:
 		return
 	var age := _attack_anim_total-_attack_anim_timer
 	if age >= (Timeline.AIR_STARTUP if air else Timeline.STARTUP):
-		var area := _hitbox_side if _attack_anim_kind == AttackAnimation.SIDE else _hitbox_down
+		var area := _hitbox_down if air else _hitbox_side
 		for body in contacts.targets(self,area,drop,air):
 			if air:
 				_pogo_bounce_on(body)
@@ -344,6 +354,7 @@ func _cancel_attack() -> void:
 	_combo_step = 0
 	_pogo_kick_timer = 0
 	_attack_running = false
+	_aerial_swing = false
 	_hit_this_swing.clear()
 	_hide_slash_layers()
 
@@ -526,10 +537,15 @@ func _update_visual_anim(delta: float) -> void:
 				phase = minf(1.0,opening_age/WAKE_SECONDS)
 				_body.glow.energy = smoothstep(.08,.27,phase)*0.55
 	elif _death_timer > 0:
-		var fade := clampf((DEATH_ANIM_TIME-_death_timer)/DEATH_DISSOLVE_TIME,0,1)
-		color.a = 1-smoothstep(0.78,1,fade)
-		state = "collapse"
-		phase = fade
+		var age:=DEATH_ANIM_TIME-_death_timer
+		state="collapse"
+		phase=clampf(age/Afterimage.CLIP,.0,1.)
+		if is_instance_valid(ashes):
+			if ashes.advance(age,_body):
+				shell_released.emit(global_position+Vector2(-18.77*_facing,.32),_facing)
+			if ashes.loose:
+				state="well_breath"
+				phase=.26
 	elif _revive_timer > 0:
 		color.a = 1-_revive_timer/REVIVE_ANIM_TIME
 		phase = color.a
@@ -574,8 +590,12 @@ func _show_combat_pose(delta := 0.0) -> bool:
 	if air and not _pogo_active and is_on_floor():
 		# 保留逻辑后摇，触地的那一帧就开始用脚踩地、披风回落的画面。
 		return false
-	var side := _attack_anim_kind == AttackAnimation.SIDE
-	var key: String = SIDE_ATTACK_SHEETS[_combo_step] if side else "attack_air" if air else "attack_down"
+	var side := not air
+	var key: String = SIDE_ATTACK_SHEETS[_combo_step] if side else "attack_air"
+	if _attack_anim_kind == AttackAnimation.OVERHEAD:
+		key = "attack_high"
+	elif _aerial_swing and side:
+		key = "attack_glide"
 	var index := Timeline.strike_phase(age,_attack_anim_total,ATTACK_ACTIVE_TIME,air,_pogo_active,_hitstop_timer>0)
 	_body.pose(key,index,velocity,delta,true,_attack_running and side)
 	var peak := Timeline.AIR_STRIKE if air else Timeline.STRIKE
@@ -685,6 +705,7 @@ func _update_landing_dust() -> void:
 		if _land_impact_vy > 180.0:
 			GameManager.play_sfx("land", -4.0 if _land_impact_vy > 480.0 else -8.0,
 				1.0 + minf(_land_impact_vy / 900.0, 0.12))
+			foot_on_stone.emit(global_position + Vector2(0, 13), clampf(_land_impact_vy / 355., .83, 1.7))
 		if _land_impact_vy > 260.0 and _dust != null:
 			_dust.global_position = global_position + Vector2(0, 13)
 			_dust.restart()
@@ -698,7 +719,9 @@ func _update_footsteps(delta: float) -> void:
 		return
 	_step_timer -= delta
 	if _step_timer <= 0.0:
-		GameManager.play_sfx("step", -13.0)
+		GameManager.play_sfx(["step","step2","step3","step4"][_footfall % 4],-12.0)
+		foot_on_stone.emit(global_position + Vector2(0, 13), .89)
+		_footfall += 1
 		_step_timer = clampf(50.0 / maxf(absf(velocity.x), 20.0), 0.18, 0.55)
 
 func _build_fx() -> void:
@@ -773,7 +796,7 @@ func try_air_jump() -> bool:
 	velocity.y = air_jump_velocity
 	jump_anim.begin_jump()
 	_spawn_air_jump_fx()
-	GameManager.play_sfx("double_jump", -4.0)
+	GameManager.play_sfx("leap", -4.0)
 	return true
 
 func _spawn_air_jump_fx() -> void:
@@ -788,34 +811,19 @@ func _spawn_air_jump_fx() -> void:
 func _burst(trail: Line2D) -> void:
 	_sparks.burst(trail.transform*trail.points,_attack_dir)
 
-func _start_down_slash() -> void:
-	_combo_step = 0
-	_combo_window = 0
-	_attack_root_timer = 0.115
-	_attack_dir = _facing
-	_attack_cooldown_timer = ATTACK_COOLDOWN
-	_attack_active_timer = ATTACK_ACTIVE_TIME
-	_attack_anim_timer = ATTACK_ANIM_TIME
-	_attack_anim_total = ATTACK_ANIM_TIME
-	_attack_anim_kind = AttackAnimation.DOWN
-	_attack_running = false
-	_hit_this_swing.clear()
-	_pogo_active = false
-	GameManager.play_sfx("swing", -2.0, 0.82)
-	_trail_started = false
-
-func _start_side_slash(stage: int = 0) -> void:
+func _start_side_slash(stage: int = 0, overhead := false, airborne := false) -> void:
+	_aerial_swing = airborne
 	_attack_dir = _facing  # 锁定出手朝向
 	_combo_step = clampi(stage, 0, COMBO_MAX - 1)
 	_attack_cooldown_timer = ATTACK_COOLDOWN
 	_attack_active_timer = ATTACK_ACTIVE_TIME
-	_attack_anim_timer = COMBO_STAGE_TIME[_combo_step]
-	_attack_anim_total = COMBO_STAGE_TIME[_combo_step]
-	_combo_window = COMBO_STAGE_TIME[_combo_step] + COMBO_WINDOW
-	_attack_anim_kind = AttackAnimation.SIDE
+	_attack_anim_timer = AIR_ATTACK_RECOVERY if airborne else COMBO_STAGE_TIME[_combo_step]
+	_attack_anim_total = _attack_anim_timer
+	_combo_window = 0.0 if airborne else _attack_anim_total + COMBO_WINDOW
+	_attack_anim_kind = AttackAnimation.OVERHEAD if overhead else AttackAnimation.SIDE
 
 	# 每段换判定框：上撩偏上、前刺更远更窄
-	var box: Dictionary = COMBO_STAGE_HITBOX[_combo_step]
+	var box: Dictionary = CROWN_BOX if overhead else COMBO_STAGE_HITBOX[_combo_step]
 	_side_hitbox_offset = box["offset"]
 	_side_hitbox_size = box["size"]
 	var side_shape := _hitbox_side.get_node_or_null("CollisionShape2D") as CollisionShape2D
@@ -839,7 +847,8 @@ func _start_side_slash(stage: int = 0) -> void:
 	_hit_this_swing.clear()
 	_pogo_active = false
 	_slash.rotation = RUN_SLASH_ARC_ROT if _attack_running else 0.0
-	GameManager.play_sfx("swing", -2.0, COMBO_STAGE_PITCH[_combo_step])
+	var cue: String = "rising_cut" if overhead else ["swing","rising_cut","thrust"][_combo_step]
+	GameManager.play_sfx(cue,-2.0,1.14 if overhead else COMBO_STAGE_PITCH[_combo_step])
 	_trail_started = false
 
 func _start_pogo() -> void:
@@ -855,7 +864,7 @@ func _start_pogo() -> void:
 	_attack_anim_kind = AttackAnimation.AIR
 	_hit_this_swing.clear()
 	_attack_cooldown_timer = POGO_RETRIGGER_COOLDOWN
-	GameManager.play_sfx("swing", -2.0, 0.82)
+	GameManager.play_sfx("plunge",-2.5)
 	EventBus.log_event("pogo_start", {})
 
 func _pogo_bounce_on(target: Node2D) -> void:
@@ -880,6 +889,8 @@ func _contact_point(target:Node2D, plunge:bool)->Vector2:
 	var point:=start.clamp(center-extent,center+extent)
 	if plunge:
 		point.y=center.y-extent.y*.81
+	elif _attack_anim_kind == AttackAnimation.OVERHEAD:
+		point.y=center.y+extent.y*.78
 	else:
 		point.x=lerpf(point.x,center.x,.25)
 	return point
@@ -950,7 +961,7 @@ func _apply_hit(body: Node2D) -> void:
 		body.call("apply_knockback", global_position, ENEMY_KNOCKBACK_SPEED / weight)
 	var recoil_dir := -knock_dir
 	var recoil := minf(PLAYER_RECOIL_BASE + PLAYER_RECOIL_PER_WEIGHT * weight, PLAYER_RECOIL_MAX)
-	if was_pogo:
+	if was_pogo or _attack_anim_kind == AttackAnimation.OVERHEAD:
 		# 下劈主要是垂直踩跳，水平只给一点后坐，避免把玩家从目标头上推歪
 		recoil *= 0.45
 	velocity.x = recoil_dir * recoil
@@ -972,6 +983,8 @@ func _apply_hit(body: Node2D) -> void:
 	# 命中声按被打的东西走：肉、木头、铁各有各的声音，别一刀一个通用闷响
 	if was_pogo:
 		GameManager.play_sfx("pogo")
+	elif finisher:
+		GameManager.play_sfx("finisher",-1.0)
 	else:
 		var material := "flesh"
 		var raw_material: Variant = body.get("hit_material")
@@ -1061,10 +1074,16 @@ func _die() -> void:
 		eye_glow.energy = 0.0
 	velocity = Vector2(0, -140.0)
 	_cancel_attack()
-	_spawn_death_mist()
+	ashes=Afterimage.new()
+	add_child(ashes)
+	ashes.bind(_body,_facing)
 	EventBus.player_died.emit()
 
 func _respawn() -> void:
+	if is_instance_valid(ashes):
+		ashes.queue_free()
+		ashes=null
+	_body.material=null
 	global_position = _spawn_point
 	velocity = Vector2.ZERO
 	hp = MAX_HP
@@ -1087,51 +1106,6 @@ func _respawn() -> void:
 	if eye_glow != null:
 		eye_glow.energy = 0.5
 	_body.pose("idle",0,velocity,0,has_weapon)
-
-func _spawn_death_mist() -> void:
-	var level := get_parent()
-	if level == null:
-		return
-	var mist := GPUParticles2D.new()
-	mist.name = "DeathMist"
-	mist.one_shot = true
-	mist.amount = 20
-	mist.lifetime = 0.65
-	mist.explosiveness = 0.85
-	mist.local_coords = false
-	mist.texture = _puff_texture()
-	var mat := ParticleProcessMaterial.new()
-	mat.direction = Vector3(0, -1, 0)
-	mat.spread = 70.0
-	mat.initial_velocity_min = 30.0
-	mat.initial_velocity_max = 115.0
-	mat.gravity = Vector3(0, -70.0, 0)
-	mat.scale_min = 0.20
-	mat.scale_max = 0.65
-	# 深灰带一点冷色：纯黑在深色背景上根本看不见，亮一点才读得出"烟"
-	mat.color = Color(0.16, 0.18, 0.22, 0.45)
-	mist.process_material = mat
-	level.add_child(mist)
-	mist.global_position = _body.global_position + Vector2(0, -4)
-	mist.emitting = true
-	# 粒子放完自己删掉，不然每死一次就攒一堆节点
-	await get_tree().create_timer(1.6).timeout
-	if is_instance_valid(mist):
-		mist.queue_free()
-
-func _puff_texture() -> Texture2D:
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 0.95))
-	grad.set_color(1, Color(1, 1, 1, 0.0))
-	grad.add_point(0.4, Color(1, 1, 1, 0.55))
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.width = 32
-	tex.height = 32
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(0.5, 0.0)
-	return tex
 
 func _update_invincibility(delta: float) -> void:
 	if _invincible_timer <= 0.0:

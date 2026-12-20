@@ -12,6 +12,7 @@ var time:=0.
 var tremor:=0.
 var heat:=0.
 var shell:=0.
+var pressure:=0.
 var closing:=false
 var change:=0.
 var signal_color:=Ui.GOLD
@@ -46,6 +47,7 @@ func observe(target)->void:
 		echo=1.
 		lag=0.
 		heat=0.
+		pressure=0.
 		shell=0.
 		show()
 	if target.is_dying:
@@ -79,6 +81,7 @@ func _process(delta:float)->void:
 	else:stage=move_toward(stage,1.,delta*2.5)
 	if is_instance_valid(boss):
 		heat=move_toward(heat,1. if boss.enraged else 0.,delta*2.8)
+		pressure=move_toward(pressure,boss.pressure/boss.limit,delta*4.2)
 		shell=move_toward(shell,1. if boss.guards else 0.,delta*6.)
 	elif closing:front=0.
 	modulate.a=smoothstep(0.,1.,stage)
@@ -104,6 +107,12 @@ func _gild(c:Control)->void:
 	c.draw_line(a,a+Vector2(680*echo,0),glow,6,true)
 	c.draw_line(a,a+Vector2(680*front,0),ink,6,true)
 	c.draw_line(a-Vector2(0,2),a+Vector2(680*front,-2),Color("ffce8cb0"),1.3,true)
+	if pressure>.002:
+		var end:=339.*pressure
+		for side in [-1,1]:
+			var tip:=Vector2(640+side*end,111)
+			c.draw_line(Vector2(640,111),tip,Color(Ui.SEA,.88),1.6,true)
+			_gem(c,tip,2.5,Ui.SEA)
 	if shell>.01:
 		c.draw_line(a-Vector2(0,8),a+Vector2(680*front,-8),Color(Ui.SEA,shell),2.1,true)
 	for x in [470,810]:c.draw_line(Vector2(x,96),Vector2(x,104),Color("3b191d"),1.6,true)

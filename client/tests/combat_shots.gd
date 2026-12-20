@@ -43,12 +43,11 @@ func _run() -> void:
 	beast.set_physics_process(false)
 	beast.position.x=620
 	hero._facing=1
-	for i in 5:
+	for i in 4:
 		hero.reset_motion()
 		hero.has_weapon=true
-		hero.position=Vector2(520,457) if i!=4 else Vector2(575,388)
-		if i==4: hero._start_pogo()
-		elif i==3: hero._start_down_slash()
+		hero.position=Vector2(520,457) if i!=3 else Vector2(575,388)
+		if i==3: hero._start_pogo()
 		else: hero._start_side_slash(i)
 		for ms in [40,70,97,140,310]:
 			hero._attack_anim_timer=maxf(0,hero._attack_anim_total-ms/1000.0)

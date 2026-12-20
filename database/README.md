@@ -4,8 +4,8 @@
 
 | 子目录 / 文件 | 数据库 | 用途 | 交付定位 |
 |---|---|---|---|
-| `schema.sql` | MySQL 8 | 服务器：users / saves / events / leaderboard | 服务器数据库脚本 |
-| `seed.sql` | MySQL 8 | 服务器初始数据 | 服务器数据库脚本 |
+| `schema.sql` | MySQL 8 | 服务器：saves / events | 服务器数据库脚本 |
+| `seed.sql` | MySQL 8 | 服务器初始数据，当前无预置记录 | 服务器数据库脚本 |
 | `migrations/` | — | 增量变更（后续演进） | 版本管理 |
 | `game_data/schema.sql` | SQLite | 游戏内容库：items/enemies/npc/dialogues/endings/sacrifices | 游戏数据库脚本 |
 | `game_data/seed.sql` | SQLite | 游戏初始内容 | 游戏数据库脚本 |

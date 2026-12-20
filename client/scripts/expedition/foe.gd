@@ -5,6 +5,10 @@ const Cels = preload("res://scripts/expedition/actor_cels.gd")
 const Impact = preload("res://scripts/expedition/impact.gd")
 const HitArt = preload("res://scripts/expedition/ember_art.gd")
 const Pulse = preload("res://scripts/expedition/pulse.gd")
+const Canopy = preload("res://scripts/expedition/canopy.gd")
+const POISE := {"sprout":9,"moth":10,"skeleton":14,"crab":17,"spitter":12,"ram":24,"warden":30}
+const ATTACKS := ["aim","follow","strike","rush","leap","dive","cast","wind","lift","salvo",
+		"leap_ready","counterwind","counter","high_ready","high_cut","brand"]
 const SHAPES := {
 	"sprout": Vector2(21, 16), "skeleton": Vector2(21, 34), "moth": Vector2(21, 15),
 	"crab": Vector2(31, 24), "spitter": Vector2(29, 31),
@@ -12,7 +16,7 @@ const SHAPES := {
 }
 const HEIGHTS := {"sprout": 26, "skeleton": 44, "moth": 34, "crab": 37, "spitter": 40, "ram": 73, "warden": 112}
 const WEIGHT := {"sprout": 0.9, "skeleton": 1.4, "moth": 0.9, "crab": 2.1, "spitter": 2.1, "ram": 2.6, "warden": 3.1}
-const WARDEN_HP_BY_LEVEL := [200, 300, 380, 380]
+const WARDEN_HP_BY_LEVEL := [300, 450, 570, 570]
 const AMBER := Color("ffbd6e")
 const SIGNAL := Color("ff7555")
 const TD := Color("b4f5f4")
@@ -41,6 +45,13 @@ var duration := 0.0
 var time := 0.0
 var cooldown := 0.0
 var stagger := 0.0
+var pressure := 0.
+var limit := 1.
+var grace := 0.
+var steady := 0.
+var high_cooldown := 0.
+var high_hit := false
+var shattered := false
 var exposed := 0.0
 var flash := 0.0
 var target: Vector2
@@ -58,7 +69,8 @@ var sweep := 0.0
 var last_dir := 1.0
 
 func freeze_contact(seconds: float) -> void:
-	hit_pause = maxf(hit_pause, seconds)
+	# 招式未破时保留刀口的局部停顿，不用多次轻击冻结整段攻击。
+	hit_pause = maxf(hit_pause, minf(seconds,.019) if state in ATTACKS and not shattered else seconds)
 	if flash > 0 and not is_dying:
 		sprite.modulate = Color(3.8,3.3,3.0)
 
@@ -79,6 +91,7 @@ func configure(spec: Dictionary, player) -> void:
 		base_hp = WARDEN_HP_BY_LEVEL[clampi(level, 0, WARDEN_HP_BY_LEVEL.size() - 1)]
 	hp = base_hp
 	max_hp = hp
+	limit = POISE[kind] if kind!="warden" else maxf(POISE.warden,ceilf(hp*.085))
 	lag_hp = hp
 	drops = row.drops
 	behavior = row.behavior
@@ -134,12 +147,16 @@ func _physics_process(delta: float) -> void:
 	exposed = maxf(0, exposed - delta)
 	stagger = maxf(0, stagger - delta)
 	flash = maxf(0, flash - delta)
+	high_cooldown = maxf(0.,high_cooldown-delta)
+	steady = maxf(0.,steady-delta)
+	grace = maxf(0.,grace-delta)
+	if grace<=0: pressure=move_toward(pressure,0,delta*limit*1.08)
 	var gap: Vector2 = hero.position - position
 	if not boss and gap.length_squared() > 580.0 * 580.0 and state == "patrol":
 		return
 	if stagger > 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, 1050 * delta)
-	else:
+	elif not _high_reply(gap):
 		_decide(delta, gap)
 	if behavior != "dive" and state not in ["vault","drop"]:
 		_apply_gravity(delta)
@@ -165,6 +182,32 @@ func _limit_wander() -> void:
 		position = home
 		velocity = Vector2.ZERO
 
+func _high_reply(gap:Vector2)->bool:
+	if state=="high_ready":
+		if timer<=0:
+			_phase("high_cut",.26,"掀角" if kind=="ram" else "冲顶")
+			high_hit=false
+			var top := Vector2.UP.rotated(direction*.23)*float(Canopy.RANGE[kind])
+			Art.sparks(get_parent(), position+top*.64, AMBER, 15, 115)
+			GameManager.play_sfx("steam" if kind=="warden" else "pick_cut",-3.,.76 if boss else 1.23)
+			if boss: Impact.emit(get_parent(),position+top*.79,Impact.CUT,AMBER,54.,direction,.37)
+		return true
+	if state=="high_cut":
+		if not high_hit and timer>.064 and Canopy.within(self,gap):
+			hero.take_damage(2 if boss else 1,self)
+			high_hit=true
+		if timer<=0: _phase("recover",.66 if boss else .48,"落地")
+		return true
+	if not Canopy.can_start(self,gap): return false
+	_face(gap.x)
+	velocity.x=0
+	guards=false
+	chain=false
+	high_cooldown=2.28 if boss else 2.65
+	_phase("high_ready",.365 if boss else .335,"抬角" if kind=="ram" else "仰锤")
+	GameManager.play_sfx("chain" if kind=="warden" else "pick_raise",-4.,1.3)
+	return true
+
 func _decide(delta: float, gap: Vector2) -> void:
 	match behavior:
 		"hop": _hop(gap)
@@ -177,7 +220,8 @@ func _hop(gap: Vector2) -> void:
 		if timer <= 0:
 			_phase("leap", .59)
 			GameManager.play_sfx("slime_voice", -7, 1.08)
-			velocity = Vector2(clampf((target.x-position.x)/.355,-303,303), -286)
+			var climbing := target.y<position.y-34
+			velocity = Vector2(clampf((target.x-position.x)/(.32 if climbing else .355),-338,338),-465 if climbing else -306)
 	elif state == "leap":
 		if (velocity.y >= 0 and is_on_floor()) or timer <= 0:
 			_phase("recover",.59)
@@ -188,10 +232,10 @@ func _hop(gap: Vector2) -> void:
 	elif state == "recover":
 		if timer <= 0: _phase("patrol",0)
 	elif is_on_floor():
-		if absf(gap.x) < 125 and absf(gap.y) < 47 and cooldown <= 0:
+		if absf(gap.x) < 141 and gap.y>-95 and gap.y<49 and cooldown <= 0:
 			_face(gap.x)
 			target = hero.position
-			_phase("aim",.39)
+			_phase("aim",.32)
 			velocity.x=0
 		else:
 			velocity.x = direction * speed
@@ -200,16 +244,16 @@ func _wing(delta: float, gap: Vector2) -> void:
 	match state:
 		"patrol":
 			velocity = Vector2(direction * speed, (home.y + sin(time * 2.8) * 10 - position.y) * 4)
-			if cooldown <= 0 and gap.length() < 243 and gap.y > -44:
+			if cooldown <= 0 and gap.length() < 267 and gap.y > -148:
 				turns += 1
 				chain = turns%2 == 0
 				_face(gap.x)
 				target = hero.position
-				_phase("aim", .58)
+				_phase("aim", .455)
 				GameManager.play_sfx("wings",-8)
 		"aim":
 			velocity = Vector2(0, -33)
-			if timer > .28: target = hero.position
+			if timer > .225: target = hero.position + hero.velocity.limit_length(144.)*.13
 			if timer <= 0:
 				velocity = (target - position).normalized() * 364
 				_phase("dive", clampf(position.distance_to(target) / 364 + .019, .095, .84))
@@ -237,7 +281,7 @@ func _wing(delta: float, gap: Vector2) -> void:
 func _spores(gap: Vector2) -> void:
 	velocity.x = 0
 	if state=="aim":
-		if timer>.32: target = hero.position
+		if timer>.275: target = hero.position + Vector2(clampf(hero.velocity.x*.19,-47,47),clampf(hero.velocity.y*.12,-30,0))
 		if timer<=0:
 			shot = 0
 			_phase("cast", .55)
@@ -250,23 +294,25 @@ func _spores(gap: Vector2) -> void:
 		if timer<=0:
 			cooldown = 1.32
 			_phase("patrol",0)
-	elif gap.length()<325 and cooldown <= 0:
+	elif state=="recover":
+		if timer<=0: _phase("patrol",0)
+	elif gap.length()<362 and cooldown <= 0:
 		_face(gap.x)
 		target = hero.position
-		_phase("aim", .76)
+		_phase("aim", .63)
 		GameManager.play_sfx("spore_charge", -5)
 
 func _patrol(gap: Vector2) -> void:
 	var crab := behavior == "brace"
 	match state:
 		"patrol":
-			if absf(gap.x) < (212 if crab else 163) and absf(gap.y) < 61 and cooldown <= 0:
+			if absf(gap.x) < (235 if crab else 182) and absf(gap.y) < 61 and cooldown <= 0:
 				_face(gap.x)
 				velocity.x = 0
 				guards = crab
 				turns += 1
 				chain = not crab and (turns%2==1 or hp*2<=max_hp)
-				_phase("aim", .72 if crab else .49)
+				_phase("aim", .59 if crab else .415)
 				GameManager.play_sfx("carapace" if crab else "pick_raise",-5)
 			else:
 				velocity.x = direction * speed
@@ -290,7 +336,7 @@ func _finish_charge() -> void:
 	velocity.x=0
 	if chain:
 		chain = false
-		_phase("follow",.42)
+		_phase("follow",.35)
 		GameManager.play_sfx("pick_raise",-7,1.22)
 		return
 	if behavior=="brace":
@@ -301,17 +347,18 @@ func _finish_charge() -> void:
 	_phase("recover",1.13 if behavior=="brace" else .85)
 
 func _contact() -> void:
-	if not awake or stagger>0 or state in ["recover","return","stun","wake","lift","roar","drop","vault","follow","aim","wind","brand","brace","salvo","leap_ready","counterwind"]:
+	if not awake or stagger>0 or state in ["high_ready","high_cut","recover","return","stun","wake","lift","roar","drop","vault","follow","aim","wind","brand","brace","salvo","leap_ready","counterwind"]:
 		return
 	var gap: Vector2 = hero.position-position
 	var radius := size*.5+Vector2(5,11)
 	var x:=gap.x*direction
+	var power := 2 if boss and state in ["rush","counter"] else damage
 	if absf(gap.x)<radius.x and absf(gap.y)<radius.y:
-		hero.take_damage(damage,self)
-	elif state in ["strike","counter"] and absf(gap.y)<(46 if boss else 32) and x>0 and x<(112 if boss else 56):
-		hero.take_damage(damage,self)
-	elif state=="rush" and absf(gap.y)<radius.y and x>0 and x<radius.x+12:
-		hero.take_damage(damage,self)
+		hero.take_damage(power,self)
+	elif state in ["strike","counter"] and absf(gap.y)<(57 if boss else 36) and x>0 and x<(133 if boss else 63):
+		hero.take_damage(power,self)
+	elif state=="rush" and absf(gap.y)<radius.y and x>0 and x<radius.x+(21 if boss else 15):
+		hero.take_damage(power,self)
 	elif state=="dive" and gap.length()<21:
 		hero.take_damage(damage,self)
 
@@ -334,7 +381,7 @@ func _animate() -> void:
 	Cels.set_pose(sprite,kind,frame,HEIGHTS[kind],direction>0)
 	if shadow:
 		shadow.visible = is_on_floor()
-	var primed := state in ["aim","lift","roar","follow","brand","leap_ready","salvo","counterwind"]
+	var primed := state in ["high_ready","aim","lift","roar","follow","brand","leap_ready","salvo","counterwind"]
 	var tint := TD if guards else SIGNAL
 	signal_light.modulate = Color(tint, (0.32 + sin(time * 19) * 0.13) if primed else 0.0)
 	sprite.modulate = Color(2.8, 2.3, 2.15) if flash > 0 else Color.WHITE
@@ -354,6 +401,10 @@ func _draw() -> void:
 		_bar(y,a,1.0,Color("180f1beb"),2.8)
 		_bar(y,a,lag_hp/max_hp,Color("ffedb7"),1.52)
 		_bar(y,a,float(hp)/max_hp,Color("f37952"),1.16)
+		if pressure>0:
+			var width:=15.*pressure/limit
+			draw_line(Vector2(-15,y+4),Vector2(-15+width*2,y+4),Color(TD,a),.98,true)
+	if state in ["high_ready","high_cut"]: Canopy.draw(self)
 	if state in ["aim","follow","counterwind"]:
 		var tip:=Vector2(0,y-4)
 		var f:=1.-timer/maxf(.01,duration)
@@ -369,7 +420,7 @@ func _draw() -> void:
 				draw_line(end*k-Vector2(0,arc*4*k*(1-k)),end*k2-Vector2(0,arc*4*k2*(1-k2)),Color(tint,.51),1,true)
 			draw_arc(end,8+(1.-f)*5,0,TAU,22,Color(tint,.71),.8,true)
 		elif not boss or state=="counterwind":
-			var reach:=112.0 if boss else 179.0 if guards else 116.0 if state=="follow" else 142.0
+			var reach:=133.0 if boss else 204.0 if guards else 126.0 if state=="follow" else 151.0
 			var to:=Vector2(direction*reach,size.y*.5)
 			var from:=Vector2(0,size.y*.5)
 			draw_line(from,to,Color(tint,.31),2,true)
@@ -379,7 +430,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO,size.x*.62,angle-.97,angle+.97,21,Color(TD,.29),4.7,true)
 		draw_arc(Vector2.ZERO,size.x*.62,angle-.97,angle+.97,21,TD,1.2,true)
 	if sweep>0:
-		HitArt.rake(self,.295-sweep,last_dir,102.0 if boss else 52.0,-4)
+		HitArt.rake(self,.295-sweep,last_dir,128.0 if boss else 60.0,-4)
 	for i in range(trail.size()):
 		var start:=trail[i]-position
 		var n:=float(i+1)/trail.size()
@@ -394,29 +445,53 @@ func _bar(y:float,alpha:float,f:float,c:Color,r:float)->void:
 
 
 func take_damage(amount: int) -> void:
-	if not awake:
-		wake()
-	if not boss and guards and (hero._pogo_active or (hero._attack_anim_timer>0 and hero._combo_step==2)):
+	if is_dying or amount<=0: return
+	if not awake: wake()
+	shattered=false
+	# 破甲只是让刀穿透外壳，收招取决于实际损失的生命值。
+	if guards and (hero._pogo_active or (hero._attack_anim_timer>0 and hero._combo_step==2)):
 		guards=false
-		_phase("recover",1.12)
+		_armour_open()
 		Impact.emit(get_parent(),position,Impact.GUARD,TD,42,direction,.3)
 		GameManager.play_sfx("parry",-4)
 	if guards and (hero.position.x - position.x) * direction >= 0 and hero.position.y > position.y - size.y / 2:
 		Art.sparks(get_parent(), position, TD, 6, 75)
 		GameManager.play_sfx("hit_metal", -7.0)
 		return
+	var before:=hp
 	super.take_damage(amount)
+	if is_dying or steady>0 or state in ["drop","vault","roar","wake","slam"]: return
+	pressure=minf(pressure+before-hp,limit)
+	grace=1.06 if boss else .84
+	if pressure<limit or state not in ATTACKS: return
+	pressure=0.
+	shattered=true
+	if boss and state in ["wind","brand"]:
+		for effect in get_tree().get_nodes_in_group("expedition_pulses"):
+			if effect is Pulse and effect.caster==self and not effect.fired and effect.age<effect.delay:
+				effect.queue_free()
+	steady=2.35 if boss else .82
+	guards=false
+	chain=false
+	sweep=0.
+	cooldown=.24
+	if behavior=="dive":
+		velocity=Vector2(0,36)
+		_phase("return",.88)
+	else:
+		_phase("stun" if boss else "recover",.92 if boss else .37,"失衡")
+	Impact.emit(get_parent(),position,Impact.GUARD,TD,58 if boss else 37,direction,.43 if boss else .25)
+	GameManager.play_sfx("boss_break" if boss else "carapace",-5.,1.18)
+
+func _armour_open()->void:
+	pass
 
 func apply_knockback(source: Vector2, force: float) -> void:
-	if boss or is_dying or kind == "spitter" or guards or state == "dive":
+	if boss or is_dying or kind == "spitter" or guards or state in ATTACKS or state=="return":
 		return
-	if state in ["aim","follow","strike","leap","cast"]:
-		_phase("recover",.23)
-		cooldown=.06
 	stagger = .14
 	velocity.x = signf(position.x - source.x) * minf(185, force)
-	if is_on_floor():
-		velocity.y = -86
+	if is_on_floor(): velocity.y = -86
 
 func _flash_hit() -> void:
 	exposed = 2.2

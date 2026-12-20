@@ -35,16 +35,16 @@ func populate(menu)->void:
 	var defended:bool=book.has("alliance") or book.has("echo")
 	var sword_tier:String=["旧剑","晶矿锻刃 · 一阶","晶矿锻刃 · 二阶","晶矿锻刃 · 三阶"][clampi(book.weapon_level,0,Journal.MAX_WEAPON_LEVEL)]
 	records=[
-	["sword",sword_tier,int(book.has("sword")),"井底捡来的。剑柄上的布，和我的披风一样旧。","当前攻击伤害 %d 点。J 连击，按住 S 出刀可下劈，横斩能把孢子打回去。"%book.weapon_damage(),"井底的碎石堆里有一截剑柄。"],
+	["sword",sword_tier,int(book.has("sword")),"井底捡来的。剑柄上的布，和我的披风一样旧。","当前攻击伤害 %d 点。J 连击。空中 W＋J 上劈，S＋J 下劈借力，单按 J 横斩。"%book.weapon_damage(),"井底的碎石堆里有一截剑柄。"],
 	["tonic","灯草药剂",book.tonics,"灯草捣烂，兑进烧开的井水。咽下去以后，连指尖都是暖的。","按 Q 恢复 %d 点生命，最多携带五瓶。"%(3 if book.has("flask") else 2),"工坊架子上还留着几瓶。"],
 	["graft" if graft else "regulator","跃足" if graft else "蒸汽靴" if walking else "行路",int(walking),"有时，脚比我先知道我要往哪走。" if graft else "把蒸汽攒在靴跟里。放气时，小腿会发烫。","踩稳地面，按 Shift 向上跃起。" if graft else "按 Shift 冲刺。落地后恢复空中冲刺。","找机械师，帮他把泵房修好。"],
 	["vision","石眼",int(book.has("vision")),"那层黑暗退去的时候，我听见了另一个人的呼吸。","用一截残肢换回了视力。","它在井壁中等着。"],
 	["coins","铜币",book.coins,"铜面有一圈凹痕。小时候，父亲教我用指甲辨假钱。","交给机械师换取补给，或支付锻刃工钱。","矿道里偶尔能捡到。"],
-	["ore","晶矿",book.ore,"乌亮的裂缝里透着火光。","带去工坊，可以用来锻造升级武器。","敲碎岩壁边的矿簇。"],
+	["ore","晶矿",book.ore,"背过光，石缝里还透着一点蓝。","带去工坊，可以用来锻造升级武器。","敲碎岩壁边的矿簇。"],
 	["limb","魔物残肢",limb_count,"包在布里时，还能感觉到它在动。","可献给石眼，也能交给工坊。","击败井底的黏菌可以取得。"],
 	["part","调压器",int(book.has("part")),"指针回到了刻线以内。","已经装回水泵，矿车重新通汽。" if walking else "去守灯街，把它交给机械师。","旧泵房里的两只阀控制着缸压。"],
 	["valve","绞盘齿芯",both,"一枚刻着天轮，一枚刻着地轮。","上轨和下轨各有一枚，双轮绞盘要两枚才能启动。","顺矿车轨道找找。"],
-	["tag","矿工名牌",tags,"手指抹掉煤灰，名字就露了出来。","无名骨龛、悬索桥、沉晶井各有一块。在落钟井归还。","先听听守灯人怎么说。"],
+	["tag","矿工名牌",tags,"手指抹掉煤灰，名字就露了出来。","无名骨龛、悬索桥、沉晶井各有一块。集齐后先给守灯人看，再带回落钟井。","先听听守灯人怎么说。"],
 	["letter","交班残页",slips,"最后一班矿工没等到第二声钟。","三张纸拼起了一份迟来的工钱。" if slips==3 else "井底的油纸、街灯下的纸条、矿车里的回信。","留意井底、街灯和空矿车。"],
 	["vision" if bond else "guard","共生" if bond else "护心铜片" if defended else "誓约",int(book.has("oath") or defended),"余汽流进了石眼。" if bond else "铜片上还留着余温。","三连击的最后一击和空中下劈额外加 3 点伤害。" if bond else "进入新房间时抵挡一次伤害。" if book.has("alliance") else "在火堆旁读父亲的信，能挡下一次伤害。","听听工坊和礼堂各自的打算。"],
 	["wick","灯芯",book.wick,"守灯人交出的旧灯芯，布纹里还留着灯油的气味。","带去工坊，配合 150 枚铜币可兑换余烬灯芯。","帮守灯人找齐三块矿工名牌后可以取得。"]]

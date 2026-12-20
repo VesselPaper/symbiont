@@ -1,5 +1,6 @@
 extends Control
 ## 开启后先容纳已经描过的地区。缩放以鼠标所在的岩层为中心。
+const Leads=preload("res://scripts/expedition/leads.gd")
 const Ui=preload("res://components/folio.gd")
 const Art=preload("res://components/art_util.gd")
 const Icons=preload("res://components/relic_icons.gd")
@@ -19,7 +20,7 @@ const COPPER=Color("ffa771")
 const TIDE=Color("8bf9f4")
 const MAX_ZOOM:=5.
 const LABELS={"pool":"回水廊","gallery":"白骨栈道","smithy":"铁匠铺","shed":"矿车棚","warden":"鸣钟深处"}
-const SIGNS=["fire","cart","keeper","priest","engineer","altar","lift","fuse","lever","part","sword","console","bell","memory","valve","tag","tonic"]
+const SIGNS=["fire","cart","keeper","priest","engineer","altar","lift","lever","console","bell"]
 const NAMES={"memory":"卷页","fire":"火堆","cart":"矿车站","keeper":"守灯人","priest":"祭司","engineer":"机械师","altar":"石眼","lift":"升降机","fuse":"齿芯","lever":"扳柄","sword":"旧剑","part":"调压器","console":"绞盘","bell":"钟绳","tonic":"药剂","tag":"名牌","valve":"阀轮"}
 var map:Survey
 var book
@@ -86,7 +87,8 @@ func build(journal,where:Vector2)->void:
 	for id in map.plans:
 		for site in map.plans[id].sites:
 			if site.kind not in SIGNS:continue
-			if book.has(site.id) and site.kind not in ["altar","console","valve","bell","lever"]:continue
+			if site.kind=="fire" and not book.knows_fire(id):continue
+			if site.kind in ["engineer","keeper","priest"] and Leads.actor(book,site.kind)==Leads.Mark.NONE:continue
 			entries.append({"pos":Survey.at(id,site.pos)-Vector2(0,3),"type":site.kind,"id":site.id,"room":id})
 	fit()
 
@@ -167,10 +169,11 @@ func _prints(node:Node2D)->void:
 		node.draw_texture_rect_region(PRINTS,cell,region,Color(1.,1.,1.,.73 if id==book.room else .47))
 
 func _legend(node:Control)->void:
-	for i in 4:
-		var p:=Vector2(72+i*94,665)
-		_badge(node,p,["self","fire","cart","lock"][i])
-		node.draw_string(Ui.FONT,p+Vector2(14,6),["自己","火堆","矿车","未通"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,15,Ui.FOG)
+	for i in 5:
+		var p:=Vector2(72+i*84,665)
+		if i==4:Leads.draw_mark(node,p,Leads.Mark.ASK,1.51)
+		else:_badge(node,p,["self","fire","cart","lock"][i])
+		node.draw_string(Ui.FONT,p+Vector2(14,6),["自己","火堆","矿车","未通","交谈"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,15,Ui.FOG)
 
 func _pins()->void:
 	var pos:=get_local_mouse_position() if mouse_enabled else Vector2(-600,-600)
@@ -200,15 +203,19 @@ func _pins()->void:
 	for mark in entries:
 		var kind:String=mark.type
 		var p:Vector2=origin+mark.pos*zoom
-		if zoom<1.8 and kind not in ["fire","cart"]:continue
-		if zoom<2.8 and kind in ["valve","tag","memory","tonic"]:continue
-		var near:=pos.distance_to(p)<18.
-		if near:tip=NAMES[kind]+"    /    "+Atlas.title(mark.room)
+		var task:=Leads.actor(book,kind)
+		if zoom<1.8 and kind not in ["fire","cart"] and task==Leads.Mark.NONE:continue
+		if task!=Leads.Mark.NONE:p.y-=13.
 		if player.distance_to(p)<18.:p.y-=20.
+		var near:=pos.distance_to(p)<18.
+		if near:
+			tip=NAMES[kind]+"    /    "+Atlas.title(mark.room)
+			if task!=Leads.Mark.NONE:tip+="      "+["","可以交谈","可以交付","听取提议"][task]
 		if kind=="cart" and zoom<=1.3:p.x-=3.
 		if kind=="fire" and mark.room==book.hearth:
 			layer.draw_circle(p,11.,Ui.GOLD,false,1.25,true)
-		_badge(layer,p,kind)
+		if task!=Leads.Mark.NONE:Leads.draw_mark(layer,p,task,1.75)
+		else:_badge(layer,p,kind)
 		if near:layer.draw_arc(p,12.,0.,TAU,24,Ui.PAPER,1.,true)
 	var beat:=.52 if Settings.reduced_motion else .5+.5*sin(age*3.8)
 	var halo:=Vector2.ONE*(51.+beat*20.)
@@ -257,5 +264,5 @@ func _badge(node:Control,p:Vector2,kind:String)->void:
 			node.draw_colored_polygon(fire,Color("ff8837"))
 			node.draw_circle(p+Vector2(0,2),2.66,Color("ffed9a"),true,-1,true)
 		_:
-			var icon:Texture2D=Icons.get_icon({"part":"part","valve":"valve","tag":"tag","lift":"guard","fuse":"valve","memory":"letter","sword":"sword","altar":"vision","tonic":"tonic"}.get(kind,"lamp"))
+			var icon:Texture2D=Icons.get_icon({"lift":"guard","console":"valve","altar":"vision"}.get(kind,"lamp"))
 			node.draw_texture_rect(icon,Rect2(p-Vector2(9,9),Vector2(18,18)),false)

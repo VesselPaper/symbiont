@@ -37,7 +37,7 @@ func _run() -> void:
 		"hollow_crab": 35,
 		"hollow_spitter": 25,
 		"hollow_ram": 120,
-		"hollow_warden": 200,
+		"hollow_warden": 300,
 	}
 	var db := root.get_node("DataDB")
 	for id in expected_hp.keys():
@@ -49,7 +49,7 @@ func _run() -> void:
 	_check(world.stage.boss != null and world.stage.boss.max_hp == 120, "白壳生成血量应为 120")
 
 	# 3. 鸣钟守卫随武器等级动态调整血量 & 武器三阶单栏位替换升级
-	var warden_expected := [200, 300, 380, 380]
+	var warden_expected := [300, 450, 570, 570]
 	var dmg_expected := [5, 8, 11, 14]
 	var tier_costs := [[2, 100], [3, 200], [6, 400]]
 	for level in range(4):
@@ -90,7 +90,9 @@ func _run() -> void:
 
 	# 6. 守灯人任务奖励灯芯 & 空白方块图标 & 1 灯芯 + 150 铜兑换余烬灯芯
 	var wick_icon: Texture2D = Icons.get_icon("wick")
-	_check(wick_icon != null and wick_icon.get_width() == 64 and wick_icon.get_height() == 64, "灯芯空白方块占位图标生成失败")
+	var ore_icon: Texture2D = Icons.get_icon("ore")
+	_check(wick_icon is AtlasTexture and wick_icon.get_width() > 240, "灯芯应使用独立的棉绳火苗画稿")
+	_check(ore_icon is AtlasTexture and ore_icon.region != wick_icon.region and ore_icon.atlas == Icons.FIRE, "晶矿使用蓝晶簇，不能误用金色碎石")
 	book.coins = 150
 	book.ore = 0
 	_check(Shop.reject("ember", book) == "缺少灯芯", "无灯芯时余烬灯芯应拦截")

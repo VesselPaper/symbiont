@@ -118,7 +118,7 @@ static func _gallery(r: Plan) -> void:
 	r.point("chalk", "ore", 800, 462)
 	r.point("rib", "spire", 1055, 717)
 	r.point("rib2", "spire", 1527, 590)
-	r.hint(714, 548, 150, "落下时按 J 下劈，击中敌人会弹起")
+	r.hint(714, 548, 150, "空中 W＋J 上劈　S＋J 下劈借力弹起")
 	r.prop("bones", 780, 717)
 	r.exit_to("ossuary", 78, 798)
 	r.exit_to("shell", 1737, 590)

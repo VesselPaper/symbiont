@@ -4,6 +4,7 @@ const ATTACK_BUFFER := 0.145
 var axis := 0.0
 var strike := 0.0
 var down := false
+var up := false
 var jump := 0.0
 var held := false
 
@@ -12,6 +13,7 @@ func clear() -> void:
 	jump = 0.0
 	strike = 0.0
 	down = false
+	up = false
 	held = Input.is_action_pressed("attack")
 
 func sample(dt: float, allow_attack: bool, jump_window: float) -> void:
@@ -23,7 +25,10 @@ func sample(dt: float, allow_attack: bool, jump_window: float) -> void:
 	var pressed := Input.is_action_pressed("attack")
 	if allow_attack and not held and (pressed or Input.is_action_just_pressed("attack")):
 		strike = ATTACK_BUFFER
-		down = Input.is_action_pressed("move_down")
+		# 方向随按下的那一帧锁存。双向冲突时回到普通攻击。
+		var direction := Input.get_axis("move_up","move_down")
+		down = direction > .25
+		up = direction < -.25
 	held = pressed
 
 func horizontal(speed: float, grounded: bool, dt: float, limit: float) -> float:

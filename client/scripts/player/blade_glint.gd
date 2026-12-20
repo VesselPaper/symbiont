@@ -3,6 +3,8 @@ extends Node2D
 const BRUSH := preload("res://assets/art/hollows/slashes.png")
 const CUTS := {
 	"attack_side":[0,Rect2(-4,-39,78,55)],
+	"attack_high":[0,Rect2(-30,-37,62,74)],
+	"attack_glide":[0,Rect2(-4,-39,76,54)],
 	"attack_rise":[1,Rect2(0,-56,63,67)],
 	"attack_thrust":[2,Rect2(9,-26,83,43)],
 	"attack_down":[3,Rect2(-6,-45,72,62)],
@@ -21,8 +23,8 @@ func _ready()->void:
 func paint(key:String,dt:float,moving:bool,alpha:float)->void:
 	var data:Array=CUTS[key]
 	var index:int=data[0]
-	rotation=PI*.5 if key=="attack_air" else -.12 if moving else 0.0
-	position=Vector2(5,9) if key=="attack_air" else Vector2(1,6) if moving else Vector2.ZERO
+	rotation=-PI*.65 if key=="attack_high" else PI*.5 if key=="attack_air" else -.12 if moving else 0.0
+	position=Vector2(17,-37) if key=="attack_high" else Vector2(5,9) if key=="attack_air" else Vector2(1,6) if moving else Vector2.ZERO
 	rect=data[1]
 	src=Rect2(Vector2(index%2,index/2)*Vector2(768,512),Vector2(768,512))
 	cut.set_shader_parameter("kind",index)

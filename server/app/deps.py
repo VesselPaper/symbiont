@@ -4,16 +4,11 @@
 这些逻辑与具体业务无关，统一放在这里，路由层只关心自己的请求与响应。
 """
 from fastapi import Header, HTTPException, Request
-from sqlalchemy.orm import Session
-
-from .models import User
-
 ## 与客户端 MAX_SLOTS=3 对齐
 MAX_SLOT_INDEX = 2
 
 DEVICE_ID_MIN = 8
 DEVICE_ID_MAX = 64
-ANONYMOUS_PREFIX = "device:"
 
 
 def require_device(x_device_id: str | None) -> str:
@@ -36,21 +31,6 @@ def check_slot(slot: int) -> int:
     if slot < 0 or slot > MAX_SLOT_INDEX:
         raise HTTPException(status_code=422, detail=f"槽位必须在 0..{MAX_SLOT_INDEX} 之间")
     return slot
-
-
-def user_for_device(db: Session, device_id: str) -> User:
-    """按设备 id 取匿名用户，没有就建一条。
-
-    密码占位为 !，匿名设备不可登录；账号体系接上时由用户主动绑定。
-    """
-    username = ANONYMOUS_PREFIX + device_id
-    user = db.query(User).filter(User.username == username).one_or_none()
-    if user is None:
-        user = User(username=username, password_hash="!")
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    return user
 
 
 def client_ip(request: Request) -> str:

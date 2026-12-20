@@ -7,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_db
 from app.main import app
-from app.models import SaveData, User
+from app.models import SaveData
 
 DEVICE = "abcdef0123456789"
 OTHER = "fedcba9876543210"
@@ -88,12 +88,12 @@ def test_devices_are_isolated(api):
     assert r.status_code == 404
 
 
-def test_first_put_creates_anonymous_user(api):
+def test_put_stores_device_id(api):
     client, Session = api
     client.put("/api/v1/saves/0", json={"save_data": {}}, headers={"X-Device-Id": DEVICE})
     with Session() as db:
-        user = db.query(User).filter(User.username == "device:" + DEVICE).one()
-    assert user.password_hash == "!", "匿名设备账号不该有可登录的密码"
+        row = db.query(SaveData).filter(SaveData.device_id == DEVICE).one()
+    assert row.slot == 0
 
 def test_rev_increments_and_conflict_returns_409(api):
     """带 base_rev 的写入：版本对得上才写，对不上返回 409 并把云端那份带回来。"""

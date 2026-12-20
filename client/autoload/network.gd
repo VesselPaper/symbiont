@@ -18,7 +18,6 @@ const BATCH_SIZE := 20
 const FLUSH_INTERVAL := 30.0
 
 var base_url: String = DEFAULT_BASE_URL
-var auth_token: String = ""
 ## 无头回归与离线演示用：置 1 时所有 HTTP 都不发出去
 var offline: bool = OS.get_environment("SYMBIONT_NETWORK_OFF") == "1"
 var _pending_events: Array = []
@@ -43,9 +42,8 @@ func _process(delta: float) -> void:
 		flush_events()
 
 
-func configure(base: String, token: String = "") -> void:
+func configure(base: String) -> void:
 	base_url = base
-	auth_token = token
 
 
 ## 上报游戏事件（统计埋点）。失败自动留在队列，下次联网补发。
@@ -194,13 +192,10 @@ func _apply_tls(http: HTTPRequest) -> void:
 
 
 func _headers() -> PackedStringArray:
-	var h := PackedStringArray([
+	return PackedStringArray([
 		"Content-Type: application/json",
 		"X-Device-Id: %s" % _ensure_device_id(),
 	])
-	if auth_token != "":
-		h.append("Authorization: Bearer %s" % auth_token)
-	return h
 
 
 ## 只有 https 才需要额外配置；脚本里传 null 给 HTTPRequest 表示用默认行为。

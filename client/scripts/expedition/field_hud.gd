@@ -1,5 +1,5 @@
 extends CanvasLayer
-## 旅行时只常驻生命、物资和位置。任务说明放在地图和背包里，屏幕下沿让给临近交互。
+## 屏幕右侧的短笺复述对话中的线索。底部只显示地形或按键提示。
 const Ui = preload("res://components/folio.gd")
 const Art = preload("res://scripts/expedition/illustrations.gd")
 const Atlas = preload("res://scripts/expedition/atlas.gd")
@@ -10,11 +10,7 @@ var hero
 var shade := ShaderMaterial.new()
 var darkness := 0.0
 var veil:ColorRect
-var senses:=ShaderMaterial.new()
-var clock:=0.
-var next_step:=.0
-var echo:=.0
-var facing:=1.
+var hearing := preload("res://scripts/expedition/hearing.gd").new()
 var awakening:=0.
 var attack_flash := 0.0
 var curtain: ColorRect
@@ -28,7 +24,8 @@ var area: Label
 var title: Label
 var region: Label
 var note: Label
-var prompt: Label
+var prompt:=preload("res://scripts/expedition/touch_hint.gd").new()
+var leads:=preload("res://scripts/expedition/field_notes.gd").new()
 var notice: Label
 var location_time := 0.0
 var message_time := 0.0
@@ -44,8 +41,8 @@ func build(player, journal: Journal) -> void:
 	book = journal
 	darkness = 0.0 if book.has("vision") else 1.0
 	veil=Ui.fill(self,Rect2(0,0,1280,720),Color.WHITE)
-	senses.shader=preload("res://scripts/expedition/hearing.gdshader")
-	veil.material=senses
+	veil.material = hearing.material
+	hero.foot_on_stone.connect(hearing.step)
 	veil.visible=darkness>0
 	var mask := Ui.fill(self, Rect2(0, 0, 1280, 720), Color.WHITE)
 	shade.shader = SIGHT
@@ -61,12 +58,14 @@ func build(player, journal: Journal) -> void:
 	note = Ui.label(panel, "", Rect2(135, 631, 1010, 56), 20, Ui.PAPER, Ui.CENTER)
 	note.add_theme_color_override("font_outline_color", Color("0c111cda"))
 	note.add_theme_constant_override("outline_size", 5)
-	prompt = Ui.label(panel, "", Rect2(0, 0, 260, 40), 17, Color("ffedc7"), Ui.CENTER)
-	prompt.add_theme_color_override("font_outline_color",Color("080b13"))
-	prompt.add_theme_constant_override("outline_size",6)
-	prompt.add_theme_font_size_override("font_size",18)
-	prompt.hide()
+	note.add_theme_font_override("font",Ui.inscription())
+	note.add_theme_font_size_override("font_size",21)
+	note.add_theme_constant_override("outline_size",3)
+	panel.add_child(leads)
+	leads.setup(book)
+	panel.add_child(prompt)
 	notice = Ui.label(panel, "", Rect2(280, 95, 720, 41), 20, Ui.GOLD, Ui.CENTER)
+	notice.add_theme_font_override("font",Ui.inscription())
 	notice.add_theme_color_override("font_outline_color", Color("060c16"))
 	notice.add_theme_constant_override("outline_size", 4)
 	save_line = Ui.label(panel, "", Rect2(920, 641, 320, 41), 16, Ui.SEA, Ui.RIGHT)
@@ -106,16 +105,14 @@ func refresh(hint: String, point) -> void:
 	var fight:bool=is_instance_valid(boss) and not boss.is_dying and boss.awake
 	if fight:location_time=0
 	area.visible=not fight
+	leads.show_story(fight,opening or hero._is_dead)
 	boss_ui.observe(boss)
 	note.visible = not fight and not boss_ui.visible
 	note.text = hint if point == null else ""
-	prompt.visible = is_instance_valid(point) and not hero._is_dead
-	if prompt.visible:
-		prompt.text = "K   ·   " + point.prompt()
-		prompt.size.x = maxf(119.0, Ui.FONT.get_string_size(prompt.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 38)
-		var at: Vector2 = point.get_global_transform_with_canvas().origin
-		var y: float = at.y + point.marker_y * get_viewport().get_camera_2d().zoom.y - 51
-		prompt.position = Vector2(clampf(at.x - prompt.size.x * 0.5, 16, 1264 - prompt.size.x), clampf(y, 106, 577))
+	prompt.locate(null if hero._is_dead else point,get_viewport().get_camera_2d().zoom.y)
+	if prompt.visible and prompt.position.x+prompt.size.x>895 and prompt.position.y<223:
+		leads.modulate.a=.19
+	else:leads.modulate.a=1.
 
 func tell(line: String, seconds := 2.7) -> void:
 	notice.text = line
@@ -142,6 +139,7 @@ func _process(delta: float) -> void:
 		progress = minf(1, progress + delta * 0.62)
 	panel.modulate.a = smoothstep(0, 1, progress)
 	controls_help.modulate.a = smoothstep(0,0.75,location_time) if book.room=="well" else 0
+	leads.position.y=67.+24.*controls_help.modulate.a
 	area.modulate.a = 1.0-smoothstep(.0,.68,location_time)
 	attack_flash = maxf(0, attack_flash - delta * 2.5)
 	shade.set_shader_parameter("hurt", attack_flash)
@@ -155,26 +153,12 @@ func _process(delta: float) -> void:
 	save_time = maxf(0.0, save_time - delta)
 	save_line.modulate.a = smoothstep(0, 0.35, save_time)
 
-func _sense(delta:float)->void:
-	darkness=move_toward(darkness,0. if book.has("vision") else 1.,delta*1.09)
-	veil.visible=darkness>.001
-	if not veil.visible:return
-	var pos:Vector2=hero.get_global_transform_with_canvas().origin
-	var zoom:=get_viewport().get_camera_2d().zoom.x
-	clock+=delta
-	next_step=maxf(0.,next_step-delta)
-	echo=maxf(0.,echo-delta*1.33)
-	if not opening and next_step==0 and hero.is_on_floor() and absf(hero.velocity.x)>32:
-		echo=1.
-		next_step=.48
-	facing=lerpf(facing,float(hero._facing),1.-exp(-6.*delta))
-	var motion:=.16 if Settings.reduced_motion else 1.
-	var beat:=exp(-fposmod(clock,1.46)*7.)
-	senses.set_shader_parameter("player_uv",pos/get_viewport().get_visible_rect().size)
-	senses.set_shader_parameter("strength",smoothstep(0.,1.,darkness))
-	senses.set_shader_parameter("near_lens",smoothstep(2.21,4.9,zoom))
-	senses.set_shader_parameter("drift",clock*motion)
-	senses.set_shader_parameter("heading",facing)
-	senses.set_shader_parameter("pulse",beat*motion)
-	senses.set_shader_parameter("knock",echo if not Settings.reduced_motion else .0)
-	senses.set_shader_parameter("awakening",awakening)
+func _physics_process(_delta: float) -> void:
+	if veil and veil.visible and is_instance_valid(hero):
+		hearing.scan(hero)
+
+func _sense(delta: float) -> void:
+	darkness = move_toward(darkness, 0.0 if book.has("vision") else 1.0, delta * .93)
+	veil.visible = darkness > .001
+	if hearing.active or veil.visible:
+		hearing.paint(delta, hero, darkness, awakening, Settings.reduced_motion)

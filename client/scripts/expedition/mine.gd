@@ -162,4 +162,4 @@ static func _warden(r: Plan) -> void:
 	r.prop("pipe", 1193, 522, .78)
 	r.prop("lantern", 195, 522)
 	r.prop("lantern", 1137, 522, .76)
-	r.hint(156, 506, 110, "三声之后，重锤落地。", "warden")
+	r.hint(156, 506, 110, "钟响两声，踩上蓝光踏板。第三声别站在地上。", "warden")

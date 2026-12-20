@@ -62,7 +62,7 @@ func step(hero, delta: float) -> bool:
 		hero._spawn_air_jump_fx()
 		Art.sparks(hero.get_parent(), hero.position + Vector2.DOWN * 12, Color("cd93de"), 12, 96)
 		hero.move_and_slide()
-		GameManager.play_sfx("double_jump", -2.0, 0.81)
+		GameManager.play_sfx("leap",-2.,.88)
 	else:
 		if aerial or not hero.has_steam_boots:
 			return false
@@ -75,7 +75,7 @@ func step(hero, delta: float) -> bool:
 		hero.safety_timer = maxf(hero.safety_timer, DURATION)
 		left = DURATION
 		trail_time = 0
-		GameManager.play_sfx("double_jump", -2.0, 1.19)
+		GameManager.play_sfx("dash",-2.,1.02)
 		_dash(hero, delta)
 	cooldown = RECOVERY
 	aerial = true

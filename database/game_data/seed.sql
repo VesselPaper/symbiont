@@ -167,7 +167,7 @@ INSERT INTO enemies (id, name, hp, speed, behavior, attack_damage, drops, desc) 
   ('hollow_crab', '晶甲虫', 35, 44, 'brace', 1, '{"coins":8,"ore":1}', '蓝光聚在前壳时，试试从头顶下劈。它刹住脚时两侧都会震起石屑。'),
   ('hollow_spitter', '锈孢伞', 25, 0, 'ranged', 1, '{"coins":7,"limbs":1}', '在管道下靠热气生长，一口吐出三颗孢子。用刀迎上去，能把它们打回原处。'),
   ('hollow_ram', '撞角 · 白壳', 120, 87, 'boss', 1, '{"coins":22,"ore":1,"limbs":1}', '石壁上有弯角形的撞痕。它撞上石壁后，先看头顶。角壳开裂时，它会蹬墙再冲一次。'),
-  ('hollow_warden', '鸣钟守卫', 200, 93, 'boss', 1, '{"coins":35,"ore":2}', '曾为村庄报时的升井机。第三声钟响让地面震动，炉心变红后会接第二轮。');
+  ('hollow_warden', '鸣钟守卫', 300, 93, 'boss', 1, '{"coins":35,"ore":2}', '曾为村庄报时的升井机。第三声钟响让地面震动，炉心变红后会接第二轮。');
 
 INSERT INTO items (id, name, type, desc, icon, stats, obtain, flags) VALUES
   ('hollow_ore', '晶矿', 'upgrade', '矿脉或晶甲虫的凝结物，能在工坊锻刃。', 'ore', '{}', 'map_pickup', '{}'),

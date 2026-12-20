@@ -110,7 +110,7 @@ func _run() -> void:
 	world.overlay.close()
 	hero.safety_timer=0
 	hero.take_damage(99)
-	await _frames(112)
+	await _frames(ceili(hero.DEATH_ANIM_TIME*60)+20)
 	_check(world.book.room=="pool" and hero.hp==5,"return")
 	world.queue_free()
 	await _frames(3)

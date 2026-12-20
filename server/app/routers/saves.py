@@ -1,8 +1,7 @@
 """远程存档。
 
 单机游戏没有登录界面，所以存档按"设备"归属：客户端在本地生成一个设备 id，
-每次请求带 X-Device-Id。服务端第一次见到这个 id 时建一个匿名 users 行
-（用户名前缀 device:，密码占位不可登录），后续账号体系接上时再合并。
+每次请求带 X-Device-Id，服务端按设备 id 与槽位保存。
 """
 from datetime import datetime
 
@@ -11,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import MAX_SLOT_INDEX, check_slot, require_device, user_for_device
+from ..deps import MAX_SLOT_INDEX, check_slot, require_device
 from ..models import SaveData
 
 router = APIRouter(tags=["saves"])
@@ -38,11 +37,10 @@ def read_save(
     """读云端存档。没有就返回 404，客户端据此保留本地存档。"""
     check_slot(slot)
     device_id = require_device(x_device_id)
-    user = user_for_device(db, device_id)
 
     row = (
         db.query(SaveData)
-        .filter(SaveData.user_id == user.id, SaveData.slot == slot)
+        .filter(SaveData.device_id == device_id, SaveData.slot == slot)
         .one_or_none()
     )
     if row is None:
@@ -66,11 +64,10 @@ def write_save(
     """写云端存档。同一 (设备, 槽位) 覆盖写，不堆历史版本。"""
     check_slot(slot)
     device_id = require_device(x_device_id)
-    user = user_for_device(db, device_id)
 
     row = (
         db.query(SaveData)
-        .filter(SaveData.user_id == user.id, SaveData.slot == slot)
+        .filter(SaveData.device_id == device_id, SaveData.slot == slot)
         .one_or_none()
     )
     current_rev = _rev_of(row) if row is not None else 0
@@ -84,7 +81,7 @@ def write_save(
     data = dict(payload.save_data)
     data["_rev"] = current_rev + 1
     if row is None:
-        row = SaveData(user_id=user.id, slot=slot, save_data=data)
+        row = SaveData(device_id=device_id, slot=slot, save_data=data)
         db.add(row)
     else:
         row.save_data = data

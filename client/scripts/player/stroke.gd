@@ -4,6 +4,8 @@ extends RefCounted
 const ARC_SCALE := 1.0
 const LINES := {
 	"attack_side": [Vector2(5,9),Vector2(84,21),Vector2(82,-43),Vector2(4,-30),12.0],
+	"attack_high": [Vector2(-21,-42),Vector2(-3,-79),Vector2(46,-65),Vector2(51,-12),9.8],
+	"attack_glide": [Vector2(7,7),Vector2(81,17),Vector2(77,-42),Vector2(7,-35),10.7],
 	"attack_rise": [Vector2(59,-53),Vector2(47,-17),Vector2(29,9),Vector2(3,6),10.0],
 	"attack_thrust": [Vector2(84,-5),Vector2(62,-6),Vector2(41,-7),Vector2(11,-5),7.1],
 	"attack_down": [Vector2(51,13),Vector2(60,-23),Vector2(25,-48),Vector2(2,-34),11.0],

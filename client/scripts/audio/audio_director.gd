@@ -3,11 +3,8 @@ extends Node
 ##
 ## 不作为 autoload 新增，避免打乱现有六个单例；由 GameManager 在 _ready 里实例化。
 ## BGM 按“游戏状态 + 当前场景”轮询切换，SFX 用播放器池轮换，环境音单独一层。
-## M4-14 起：BGM 七首分层循环；转场/献祭/死亡走 Music 一次性层；
-## Boss 激活切战斗曲；NPC/怪物声音由事件和 AI 脚本触发。
-## M4-15 起音乐和地方环境音改用真实录音渲染（tools/generate_music.py），
-## 21 条音效由 tools/import_sfx.py 从录音库剪，其余 28 条由 tools/generate_audio.py 合成；
-## 素材许可见 assets/audio/README.md。
+## 采样和分轨配方见 tools/audio。音效在第一次出招前预热。
+## 火堆留一条独立的发声通道，避免键盘连续操作抢走尾音。
 
 const BGM_DIR := "res://assets/audio/"
 const Atlas = preload("res://scripts/expedition/atlas.gd")
@@ -18,6 +15,7 @@ const BGM_TRACKS := {
 	"floor2": "bgm_floor2.wav",
 	"floor3": "bgm_floor3.wav",
 	"combat": "bgm_combat.wav",
+	"warden": "bgm_warden.wav",
 	"ending": "bgm_ending.wav",
 }
 ## 一次性音乐层：不循环，叠在 BGM 上，播完把 BGM 抬回来。
@@ -28,22 +26,27 @@ const MUSIC_TRACKS := {
 }
 const AMB_TRACKS := {
 	"menu": "amb_menu.wav",
+	"pool": "amb_pool.wav",
+	"coals": "amb_coals.wav",
 	"tutorial": "amb_floor1.wav",
 	"floor1": "amb_floor1.wav",
 	"floor2": "amb_floor2.wav",
 	"floor3": "amb_floor3.wav",
 }
-## 与 tools/import_sfx.py（21 条）和 tools/generate_audio.py 的 SFX_TABLE（其余）合起来一一对应；
-## 加音效时脚本和这张表一起改。
 const SFX_NAMES := [
-	"hit", "hit_flesh", "drum", "hit_wood", "hit_metal", "swing", "pogo", "enemy_hit", "enemy_die",
-	"boss_hit", "boss_roar", "boss_charge", "boss_slam", "shockwave", "boss_down",
-	"jump", "double_jump", "land", "step", "hurt", "death", "heal", "checkpoint",
-	"pickup", "limb_pickup", "weapon_pickup", "boots_pickup", "relic_pickup", "chest_open",
-	"ui", "ui_hover", "pause", "dialogue", "whisper",
-	"bell", "gate", "chain", "altar", "sacrifice", "transition", "ending", "true_he",
-	"spore_charge", "spore_fire", "steam",
-	"voice_murmur", "voice_whisper", "slime_voice", "spore_voice",
+	"altar", "bell", "bind_start", "boots_pickup", "boss_break", "boss_charge", "boss_down",
+	"boss_hit", "boss_roar", "boss_slam", "burrow", "carapace", "chain", "checkpoint",
+	"chest_open", "cloth", "coins", "crumble", "dash", "death", "dialogue",
+	"double_jump", "drum", "echo_answer", "ending", "enemy_die", "enemy_hit", "eye_opens",
+	"finisher", "first_light", "furnace", "gate", "heal", "heart_opens", "heartbeat",
+	"helm", "hit", "hit_flesh", "hit_metal", "hit_wood", "hurt", "inhale",
+	"jump", "land", "last_beat", "leap", "limb_pickup", "paper", "parry",
+	"pause", "pick_cut", "pick_raise", "pickup", "plunge", "pogo", "relic_pickup",
+	"rising_cut", "root_binds", "sacrifice", "shockwave", "slime_voice", "spore_charge", "spore_fire",
+	"spore_voice", "steam", "steam_bind", "step", "step2", "step3", "step4",
+	"swing", "syllable", "thrust", "transition", "true_he", "ui", "ui_hover",
+	"voice_engineer", "voice_keeper", "voice_murmur", "voice_priest", "voice_whisper", "weapon_pickup", "whisper",
+	"wing_dive", "wings",
 ]
 ## 同一音效连续触发时给一点随机音高，避免“电子音复读机”。
 const PITCH_RANGE := {
@@ -52,12 +55,8 @@ const PITCH_RANGE := {
 	"voice_murmur": 0.03, "slime_voice": 0.08, "spore_voice": 0.10, "limb_pickup": 0.06,
 }
 const SFX_PLAYERS := 14
-# 压低档只比正常档低 5dB。之前压 8dB，加上环境声抬到 −12，压低时的音乐和环境声一样响，
-# 玩家听到的就是“音乐没了”。
+# 对话期间保留配乐，旁白的动态范围留在各自轨道。
 const BGM_VOLUME_DB := -14.0
-# 组长第三次反馈“BGM 突然就没了 / 突然变小”。对话、音乐层、转场都会压 BGM，
-# 教学关的提示气泡又频繁开关对话，听感就是音量一会儿大一会儿小。
-# 现在音乐音量恒定：压低档取和正常档一样的值，代码路径留着，但不再真的改音量。
 const BGM_DUCK_DB := BGM_VOLUME_DB
 const AMB_VOLUME_DB := -12.0
 const MUSIC_VOLUME_DB := -7.0
@@ -84,6 +83,12 @@ var _poll_timer := 0.0
 var _ducked := false
 var _music_ducked := false
 var _combat := false
+var _fight_track := "combat"
+var _hearth := false
+var _kindling:AudioStreamPlayer
+var _bed_tail:AudioStreamPlayer
+var _air_tail:AudioStreamPlayer
+var _air_fade:Tween
 var _shut_down := false
 # 压低状态挂了多久：事件成对时用不上，漏掉 finished 时靠它兜底
 var _ducked_for := 0.0
@@ -118,6 +123,9 @@ func _ready() -> void:
 	_music.volume_db = _music_db
 	add_child(_music)
 	_music.finished.connect(_on_music_finished)
+	_kindling=_channel("Kindling")
+	_bed_tail=_channel("PreviousMusic")
+	_air_tail=_channel("PreviousAir")
 	for i in range(SFX_PLAYERS):
 		var p := AudioStreamPlayer.new()
 		p.name = "Sfx%d" % i
@@ -143,6 +151,36 @@ func _ready() -> void:
 	EventBus.player_moved_between_floors.connect(_on_floor_changed)
 	EventBus.ending_reached.connect(_on_ending_reached)
 	EventBus.boss_encounter_started.connect(_on_boss_encounter_started)
+
+func _channel(id:String) -> AudioStreamPlayer:
+	var p:=AudioStreamPlayer.new()
+	p.name=id
+	p.process_mode=Node.PROCESS_MODE_ALWAYS
+	add_child(p)
+	return p
+
+func set_hearth(active:bool)->void:
+	if _hearth==active or _shut_down or _amb==null:return
+	_hearth=active
+	_play_amb(_amb_for_context())
+
+# 换曲时旧旋律从上次采样的位置继续，淡出后立即释放流。
+func _overlap(source:AudioStreamPlayer,tail:AudioStreamPlayer,seconds:float)->bool:
+	if source.stream==null or not source.playing:return false
+	var prior:Tween=tail.get_meta("fade") if tail.has_meta("fade") else null
+	if prior and prior.is_valid():prior.kill()
+	tail.stop()
+	tail.stream=source.stream
+	tail.volume_db=source.volume_db
+	tail.play(source.get_playback_position())
+	var blend:=create_tween()
+	tail.set_meta("fade",blend)
+	blend.tween_property(tail,"volume_linear",.0,seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	blend.tween_callback(func():
+		tail.stop()
+		tail.stream=null
+		tail.remove_meta("fade"))
+	return true
 
 func _connect_settings() -> void:
 	var settings := get_node_or_null("/root/Settings")
@@ -175,6 +213,10 @@ func _apply_mix() -> void:
 		_amb.volume_db = _amb_db
 	if _music != null:
 		_music.volume_db = _music_db
+	if _kindling:_kindling.volume_db=_sfx_db
+	if _air_fade and _air_fade.is_valid():_air_fade.kill()
+	for tail in [_air_tail,_bed_tail]:
+		if tail and tail.playing:tail.volume_db=minf(tail.volume_db,_amb_db if tail==_air_tail else _bgm_db)
 	for p in _sfx_players:
 		p.volume_db = _sfx_db
 
@@ -203,6 +245,15 @@ func stop_all() -> void:
 	for p in _sfx_players:
 		p.stop()
 		p.stream = null
+	if _air_fade and _air_fade.is_valid():_air_fade.kill()
+	for extra in [_kindling,_bed_tail,_air_tail]:
+		if extra:
+			if extra.has_meta("fade"):
+				var fade:Tween=extra.get_meta("fade")
+				if fade and fade.is_valid():fade.kill()
+				extra.remove_meta("fade")
+			extra.stop()
+			extra.stream=null
 	_cache.clear()
 
 func _exit_tree() -> void:
@@ -325,13 +376,15 @@ func _track_for_context() -> String:
 	if state == GameManager.GameState.MAIN_MENU or state == GameManager.GameState.BOOT:
 		return "menu"
 	if _combat:
-		return "combat"
+		return _fight_track
 	return Atlas.REGIONS[Atlas.zone(GameManager.journal.room)].music
 
 func _amb_for_context() -> String:
 	var track := _track_for_context()
-	if track == "ending" or track == "combat":
-		return ""
+	if track in ["ending","combat","warden"]:return ""
+	if track=="menu":return "menu"
+	if _hearth:return "coals"
+	if GameManager.journal.room=="pool":return "pool"
 	return track
 
 func _play_bgm(track: String) -> void:
@@ -350,44 +403,32 @@ func _play_bgm(track: String) -> void:
 		if not _bgm.playing:
 			_bgm.play()
 		return
+	var fade:=_overlap(_bgm,_bed_tail,.86)
 	_bgm.stop()
 	_bgm.stream = stream
 	_ensure_loop(_bgm)
-	# 切场景时从低一点浮上来，避免硬切
-	_bgm.volume_db = _duck_db
-	_fade_bgm(_duck_db if _ducked else _bgm_db, 0.55)
+	_bgm.volume_db = _bgm_db - (18. if fade else 4.)
+	_fade_bgm(_duck_db if (_ducked or _music_ducked) else _bgm_db,.72)
 	_bgm.play()
 
 func _play_amb(track: String) -> void:
-	if _shut_down:
+	if _shut_down or not _amb:return
+	_current_amb=track
+	var file:String=AMB_TRACKS.get(track,"")
+	var stream:AudioStream=_get_stream(file) if file!="" else null
+	if stream==_amb.stream:
+		if stream and not _amb.playing:_amb.play()
 		return
-	_current_amb = track
-	if _amb == null:
-		return
-	var file: String = AMB_TRACKS.get(track, "")
-	if file == "":
-		_amb.stop()
-		_amb.stream = null
-		return
-	var stream := _get_stream(file)
-	if stream == null:
-		_amb.stop()
-		_amb.stream = null
-		return
-	if _amb.stream == stream:
-		if not _amb.playing:
-			_amb.play()
-		return
+	if _air_fade and _air_fade.is_valid():_air_fade.kill()
+	var fade:=_overlap(_amb,_air_tail,.63)
 	_amb.stop()
-	_amb.stream = stream
-	if stream is AudioStreamWAV:
-		var wav := stream as AudioStreamWAV
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		wav.loop_end = int(wav.get_length() * wav.mix_rate)
-	# 环境声不再从低处浮上来：换场景那一下“先小声再大声”也被反馈成音量突变
-	_amb.volume_db = _amb_db
+	_amb.stream=stream
+	if not stream:return
+	_ensure_loop(_amb)
+	_amb.volume_db=_amb_db-(18. if fade else 3.)
 	_amb.play()
+	_air_fade=create_tween()
+	_air_fade.tween_property(_amb,"volume_db",_amb_db,.52)
 
 func _fade_bgm(to_db: float, time: float) -> void:
 	if _bgm == null:
@@ -441,6 +482,13 @@ func play_sfx(name: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	var stream := _get_stream("sfx_" + name + ".wav")
 	if stream == null or _sfx_players.is_empty():
 		return
+	if name=="checkpoint":
+		if _kindling.playing:return
+		_kindling.stream=stream
+		_kindling.volume_db=_sfx_db+volume_db
+		_kindling.pitch_scale=pitch
+		_kindling.play()
+		return
 	var player := _sfx_players[_sfx_index % _sfx_players.size()]
 	_sfx_index += 1
 	player.stop()
@@ -483,9 +531,10 @@ func _on_enemy_killed(enemy: Node, _position: Vector2) -> void:
 		return
 	play_sfx("enemy_die")
 
-func _on_boss_encounter_started(_boss_id: String) -> void:
+func _on_boss_encounter_started(boss_id: String) -> void:
 	_combat = true
-	_play_bgm("combat")
+	_fight_track="warden" if boss_id=="warden" else "combat"
+	_play_bgm(_fight_track)
 
 func _on_boss_defeated(_boss_id: String) -> void:
 	_combat = false
@@ -509,6 +558,7 @@ func _on_dialogue_finished(_id: String) -> void:
 		_fade_bgm(_bgm_db, 0.35)
 
 func _on_floor_changed(floor_id: String) -> void:
+	_hearth=false
 	# 切房后，由新房间的首领触发战斗音乐。
 	_combat = false
 	play_sfx("transition", 0.0)

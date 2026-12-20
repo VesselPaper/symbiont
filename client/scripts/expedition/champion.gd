@@ -1,5 +1,7 @@
 extends "res://scripts/expedition/foe.gd"
 ## 两座巢穴沿用普通怪的命中机制。撞角撞墙后长时间失衡，守卫按钟声锁定落点。
+const Lift=preload("res://scripts/expedition/bell_lift.gd")
+const GRAPHICS=preload("res://assets/art/hollows/cinders.png")
 var enraged := false
 var pattern := 0
 var last_ring := 0
@@ -26,7 +28,7 @@ func _decide(delta:float,gap:Vector2)->void:
 	guards=guard_break<=0 and (state in ["aim","counterwind"] or (state=="wind" and timer>duration*.59) or (kind=="ram" and state=="rush"))
 	if state in ["wake","roar"]:
 		velocity.x=0
-		if timer<=0: _phase("track",.36 if enraged else .61)
+		if timer<=0: _phase("track",.29 if enraged else .48)
 		return
 	if not enraged and hp*2<=max_hp and state in ["track","recover","stun"] and timer<.32:
 		enraged=true
@@ -47,7 +49,7 @@ func _decide(delta:float,gap:Vector2)->void:
 			_select_attack(gap)
 		return
 	if state in ["recover","stun"]:
-		if timer<=0: _phase("track",.44 if enraged else .69)
+		if timer<=0: _phase("track",.34 if enraged else .52)
 		return
 	if state=="counterwind":
 		if timer>.24: _face(gap.x)
@@ -58,7 +60,7 @@ func _decide(delta:float,gap:Vector2)->void:
 			last_dir=direction
 			velocity.x=direction*162
 			GameManager.play_sfx("pick_cut",-1,.66)
-			if enraged: Pulse.quake(get_parent(),hero,_foot(),direction,266,self,255)
+			if enraged: Pulse.quake(get_parent(),hero,_foot(),direction,298,self,337)
 		return
 	if state=="counter":
 		velocity.x=move_toward(velocity.x,0,delta*656)
@@ -75,7 +77,7 @@ func _select_attack(gap:Vector2)->void:
 	if enraged:
 		order=["leap_ready","aim","counterwind","leap_ready","aim"] if kind=="ram" else ["brand","wind","lift","salvo","aim","counterwind"]
 	var selected:String=order[(pattern-1)%order.size()]
-	if selected=="counterwind" and absf(gap.x)>170:
+	if selected=="counterwind" and absf(gap.x)>190:
 		selected="leap_ready" if kind=="ram" else "salvo"
 	elif selected=="aim" and absf(gap.x)<88 and pattern!=1 and not enraged:
 		selected="counterwind"
@@ -85,33 +87,33 @@ func _select_attack(gap:Vector2)->void:
 	match selected:
 		"aim":
 			reloaded=kind=="ram" and enraged
-			_phase("aim",.66 if enraged else .89, "压角" if kind=="ram" else "开闸")
+			_phase("aim",.49 if enraged else .66, "压角" if kind=="ram" else "开闸")
 			GameManager.play_sfx("boss_charge" if kind=="ram" else "steam",-4,.87)
 		"leap_ready","lift":
-			_phase(selected,.61 if enraged else .78,"后足蹬地" if kind=="ram" else "吊索收紧")
+			_phase(selected,.43 if enraged else .58,"后足蹬地" if kind=="ram" else "吊索收紧")
 			GameManager.play_sfx("chain" if kind=="warden" else "carapace",-2,.82)
 		"counterwind":
-			_phase("counterwind",.49 if enraged else .63,"低头横扫" if kind=="ram" else "回身")
+			_phase("counterwind",.37 if enraged else .49,"低头横扫" if kind=="ram" else "回身")
 			GameManager.play_sfx("pick_raise",-2,.76)
 		"wind":
 			_prepare_strike()
 		"salvo":
 			shot=0
-			_phase("salvo",1.61 if enraged else 1.76,"火雨")
+			_phase("salvo",1.44 if enraged else 1.49,"火雨")
 			GameManager.play_sfx("spore_charge",-1,.64)
 		"brand":
-			_phase("brand",1.67 if enraged else 1.53,"炉底冒火")
+			_phase("brand",1.56 if enraged else 1.37,"炉底冒火")
 			GameManager.play_sfx("steam",-3,.71)
 			var center:=clampf(fixed_x,west+51,east-51)
 			for n in [0,-1,1,-2,2]:
 				var x:float=center+105*n
 				if x<west-28 or x>east+28: continue
-				Pulse.vent(get_parent(),hero,Vector2(x,_foot().y),self,.78+.22*absf(n))
+				Pulse.vent(get_parent(),hero,Vector2(x,_foot().y),self,.62+.22*absf(n),false,29.,2 if n==0 else 1,126. if n==0 else 94.)
 			if enraged:
 				for n in [-1,1]:
 					var x:float=center+52*n
 					if x>west and x<east:
-						Pulse.vent(get_parent(),hero,Vector2(x,_foot().y),self,1.65,false,18.)
+						Pulse.vent(get_parent(),hero,Vector2(x,_foot().y),self,1.41,false,19.,1,138.)
 
 func _vault()->void:
 	vault_start=position
@@ -135,9 +137,9 @@ func _flight()->void:
 			if camera: camera.shake(5,.18)
 			GameManager.play_sfx("boss_slam",-2,1.23)
 			Impact.emit(get_parent(),_foot(),Impact.CRUSH,AMBER,64,direction,.46)
-			_quake(353 if enraged else 298,349)
 			var d:Vector2=hero.position-position
-			if absf(d.x)<49 and absf(d.y)<44: hero.take_damage(damage,self)
+			if absf(d.x)<58 and absf(d.y)<53: hero.take_damage(2,self)
+			_quake(364 if enraged else 322,454)
 			_phase("recover",.96 if enraged else 1.29,"弯角陷进碎石")
 
 func _ram(_gap:Vector2)->void:
@@ -166,7 +168,7 @@ func _warden(gap:Vector2)->void:
 		"drop": _flight()
 		"salvo":
 			var limit:=5 if enraged else 3
-			if shot<limit and timer<duration-.58-shot*.169:
+			if shot<limit and timer<duration-.425-shot*.158:
 				var aim:=target+Vector2(direction*[0,92,-92,172,-172][shot],0)
 				Pulse.cast(get_parent(),hero,position+Vector2(direction*24,-16),aim,self,.11*shot)
 				shot+=1
@@ -180,38 +182,53 @@ func _warden(gap:Vector2)->void:
 				last_ring=ring
 				GameManager.play_sfx("bell",-5,.86+last_ring*.07)
 				warning="一声" if ring==1 else "二声"
-				Impact.emit(get_parent(),position-Vector2(0,23),Impact.WAVE,AMBER,47)
+				Impact.emit(get_parent(),position-Vector2(0,23),Impact.WAVE,AMBER,47+ring*13,1.,.15*ring)
+				if ring==2:
+					# 第二声锁定头顶的吊钟，避开玩家能站稳的活塞边。
+					var x:=clampf(hero.position.x,west,east)
+					for piston in get_tree().get_nodes_in_group("bell_lifts"):
+						if absf(piston.position.x-x)<64: x=piston.position.x+signf(x-piston.position.x+.01)*87
+					if absf(x-position.x)>90:
+						Pulse.vent(get_parent(),hero,Vector2(x,_foot().y),self,timer+.36,true,24,2)
 			if timer<=0:
 				GameManager.play_sfx("bell",-4,1.16)
-				_smash()
+				_smash(true)
 		"slam":
 			if second_wave and timer<.26:
 				second_wave=false
-				_quake(331)
+				_quake(397,1260,2)
 				warning="余震"
 			if timer<=0: _phase("recover",1.08 if enraged else 1.43,"炉心外露")
 
 func _prepare_strike() -> void:
 	last_ring = 0
-	_phase("wind", 1.09 if enraged else 1.38)
+	_phase("wind",1.04 if enraged else 1.24, "听钟")
+	for x in [466.,674.,884.]:
+		if absf(x-position.x)<124 or x<west+50 or x>east-50: continue
+		var crossing:=absf(x-position.x)/(416. if enraged else 357.)
+		Lift.raise_up(self,Vector2(x,_foot().y),duration,crossing+(1.05 if enraged else .38))
 
-func _smash() -> void:
-	_phase("slam", 1.03 if enraged else 0.68, "三  ·  地震波")
-	second_wave = enraged
-	if camera: camera.shake(7, .25)
-	Impact.emit(get_parent(),_foot(),Impact.CRUSH,AMBER,86,direction,.69)
+func _smash(bells:=false) -> void:
+	_phase("slam", 1.09 if bells and enraged else .82, "三声 · 裂地" if bells else "落锤")
+	second_wave = bells and enraged
+	if camera: camera.shake(9.3 if bells else 6.2,.36 if bells else .24)
+	Impact.emit(get_parent(),_foot(),Impact.CRUSH,AMBER,125 if bells else 92,direction,1.12 if bells else .76)
 	GameManager.play_sfx("boss_slam", -1)
-	_quake(347 if enraged else 283)
-	# 冲击正下方的一小段范围比地震波更高。
 	var gap: Vector2 = hero.position - position
-	if absf(gap.x) < 59 and gap.y > -12:
-		hero.take_damage(damage, self)
+	if absf(gap.x)<(87 if bells else 69) and gap.y> (-27 if bells else -19) and gap.y<61:
+		hero.take_damage(3 if bells else 2, self)
+	if bells:
+		Impact.emit(get_parent(),_foot(),Impact.WAVE,Color("ff623e"),186)
+		GameManager.play_sfx("drum",-1.,.75)
+		_quake(416 if enraged else 357,1260,2)
+	else:
+		_quake(353,565)
 
-func _quake(rate: float, reach:=1060.0) -> void:
+func _quake(rate: float, reach:=1060.0, power:=1) -> void:
 	GameManager.play_sfx("shockwave", -3)
-	var origin := Vector2(position.x, home.y + size.y / 2.0)
+	var origin := _foot()
 	for dir in [-1.0, 1.0]:
-		Pulse.quake(get_parent(), hero, origin, dir, rate, self, reach)
+		Pulse.quake(get_parent(), hero, origin, dir, rate, self, reach, power)
 	Art.sparks(get_parent(), origin, AMBER, 26, 158)
 
 func _limit_wander()->void:
@@ -227,7 +244,7 @@ func _limit_wander()->void:
 		if kind=="ram":
 			if reloaded:
 				reloaded=false
-				_phase("aim",.67,"折返")
+				_phase("aim",.51,"折返")
 				GameManager.play_sfx("boss_charge",-3,1.3)
 				return
 			_phase("stun",1.72 if enraged else 2.08,"角壳卡住了")
@@ -264,11 +281,16 @@ func _draw() -> void:
 	elif state in ["drop","lift","leap_ready","vault"]:
 		var x := clampf(target.x, west, east) - position.x
 		var y := home.y - position.y + line_y
-		HitArt.mark_floor(self,Vector2(x,y),59 if kind=="warden" else 49,1.-timer/duration if state in ["lift","leap_ready"] else 1.,AMBER)
+		HitArt.mark_floor(self,Vector2(x,y),69 if kind=="warden" else 58,1.-timer/duration if state in ["lift","leap_ready"] else 1.,AMBER)
 		for i in range(3):
 			var p := Vector2(x, y - 50 - i * 12 + fposmod(time * 29, 12))
 			draw_polyline(PackedVector2Array([p - Vector2(9, 6), p, p + Vector2(9, -6)]), AMBER, 2)
 	elif state == "wind":
+		var f:=1.-timer/duration
+		HitArt.mark_floor(self,Vector2(0,line_y),87,f,SIGNAL)
+		var rim:=Vector2(0,-size.y*.5-54)
+		var s:=24.+(1.-fmod(2.*f,1.))*4.
+		draw_texture_rect_region(GRAPHICS,Rect2(rim-Vector2(s,s)*.5,Vector2(s,s)),Rect2(961,627,278,302))
 		for n in range(3):
 			var center := Vector2((n - 1) * 14, -size.y * 0.5 - 27)
 			draw_circle(center, 4.1, AMBER if n < last_ring else Color("30202b"))
@@ -281,13 +303,6 @@ func _draw() -> void:
 			draw_line(p - Vector2(2, 0), p + Vector2(2, 0), AMBER, 1.5)
 			draw_line(p - Vector2(0, 2), p + Vector2(0, 2), AMBER, 1.5)
 
-# 正面硬壳挡轻击。俯冲与第三击能击穿护甲，断甲期间普通攻击也可接续。
-func take_damage(amount: int) -> void:
-	if guards and (hero._pogo_active or (hero._combo_step == 2 and hero._attack_anim_timer > 0)):
-		guards = false
-		guard_break = 1.18
-		Art.sparks(get_parent(), position, TD, 17, 135)
-		GameManager.play_sfx("hit_metal",-4)
-		if state in ["aim","counterwind"]:
-			_phase("recover" if kind=="warden" else "stun",0.97,"破甲")
-	super.take_damage(amount)
+func _armour_open() -> void:
+	guard_break = 1.18
+	Art.sparks(get_parent(),position,TD,13,126)

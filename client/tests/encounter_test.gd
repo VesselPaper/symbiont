@@ -102,7 +102,7 @@ func _run()->void:
 	hero._start_side_slash()
 	Pulse.cast(w.stage,hero,Vector2(641,453),hero.position,dummy)
 	await frames(32)
-	verify(dummy.hp==dummy.max_hp-2,"return a spore")
+	verify(dummy.hp==dummy.max_hp-hero.ATTACK_DAMAGE-2,"return a spore")
 	var director=root.get_node_or_null("GameManager/AudioDirector")
 	if director:director.stop_all()
 	w.queue_free()

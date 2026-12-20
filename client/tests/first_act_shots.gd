@@ -37,6 +37,8 @@ func _run() -> void:
 	world.hero.has_weapon = true
 	world.hud.darkness = 0
 	for s in [["well",1100,660],["pool",770,733],["shell",668,470],["village",308,601],["smithy",434,480],["junction",1333,578],["warden",793,522],["gallery",189,798],["well",1986,216],["well",139,660]]:
+		if s[0] == "pool":world.book.set_mark("vine")
+		if s[0] == "village":world.book.set_mark("ram")
 		world.enter(s[0])
 		world.hero.position = Vector2(s[1],s[2]-13)
 		world.hero.safety_timer = 24

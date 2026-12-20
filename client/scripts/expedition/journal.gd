@@ -1,10 +1,11 @@
 extends RefCounted
 ## 一个存档对应一册旅记。只记录游戏内时间，暂停和主菜单不推进怪物刷新。
 
+const Leads=preload("res://scripts/expedition/leads.gd")
 const Atlas = preload("res://scripts/expedition/atlas.gd")
 const ABSENCE := 95.0
 const SLIPS := ["shift_well","shift_lamp","shift_rail"]
-const TAGS := ["tag_bones", "tag_bridge", "tag_deep"]
+const TAGS := Leads.TAGS
 const FIRES := ["pool", "gallery", "village", "junction", "winch"]
 const MAX_TONICS := 5
 const MAX_WEAPON_LEVEL := 3
@@ -23,6 +24,20 @@ var kills := 0
 var visited: Dictionary = {}
 var marks: Dictionary = {}
 var absent: Dictionary = {}
+
+func knows_fire(id:String)->bool:
+	return id in FIRES and (has("fire_"+id) or id==hearth)
+
+func discover_fire(id:String)->bool:
+	if not id in FIRES or knows_fire(id): return false
+	set_mark("fire_"+id)
+	hearth=id
+	return true
+
+func choose_fire(id:String)->bool:
+	if not knows_fire(id):return false
+	hearth=id
+	return true
 
 func visit(room_id: String, anchor: String) -> void:
 	room = room_id
@@ -90,31 +105,7 @@ func lock_reason(rule: String) -> String:
 	return ""
 
 func objective() -> String:
-	if not has("sword"): return "沿井底向右，拾起石堆旁的旧剑"
-	if not has("vision"): return "击败黏菌，把残肢献给井底石眼"
-	if not has("vine"): return "从石眼左侧登上高台，斩断右上的藤蔓"
-	if not has("ram"):
-		if room == "well": return "从右上洞口前往回水廊"
-		if room == "pool": return "跨过河水，沿右壁向上，再向左折返"
-		return "沿白骨栈道向东，穿过撞角巢"
-	if not has("commission"): return "到守灯街的工坊找机械师"
-	if not has("part"):
-		if room != "cistern": return "顺工坊右边的管道登上高架，向东进泵房"
-		if not has("west"): return "转动靠近泵房入口的进水阀"
-		if not has("east"): return "登上泵房东侧高台，转动排气阀"
-		return "在泵房右下方取走调压器"
-	if not has("regulator"): return "回守灯街找夏弥，决定怎么过断桥"
-	if not has("sky_fuse") or not has("deep_fuse"):
-		if not visited.has("junction"): return "从守灯街东口进入矿井"
-		if has("sky_fuse"): return "走转辙站下轨，取回地轮齿芯"
-		if has("deep_fuse"): return "走转辙站上轨，取回天轮齿芯"
-		return "沿上轨和下轨寻找两枚齿芯"
-	if not has("oath"): return "乘矿车回村，在机械师和祭司之间作出选择"
-	if not has("power"): return "回双轮绞盘，装入两枚齿芯"
-	if not has("warden"): return "穿过升井闸门，击败鸣钟守卫"
-	if has("release"): return "第一幕已完成，可以回到各地继续探索"
-	if has("relic"): return "带着本心回到升降机"
-	return "乘升降机离开，或带三块名牌回落钟井"
+	return str(Leads.lead(self)[1]).replace("\n","")
 
 func mobility_hint() -> String:
 	if has("graft"): return "在边缘按 Shift 跃上高处的木台"
@@ -148,6 +139,7 @@ func restore(data: Dictionary) -> void:
 	kills = maxi(0, int(data.get("kills", 0)))
 	visited = data.get("visited", {}).duplicate()
 	marks = data.get("marks", {}).duplicate()
+	if hearth!="":set_mark("fire_"+hearth)
 	var saved_level := int(data.get("weapon_level", -1))
 	if saved_level < 0:
 		weapon_level = 1 if has("forged") else 0

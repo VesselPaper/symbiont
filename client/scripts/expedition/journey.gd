@@ -27,6 +27,10 @@ var entry_hold := 0
 var dying := false
 var falling := false
 var discarded_helm:Sprite2D
+const Helm=preload("res://scripts/player/last_helm.gd")
+var last_helm:Helm
+var remains:Dictionary={}
+var dying_zoom:Tween
 var heal_delay := 0.0
 var save_delay := 0.0
 
@@ -53,6 +57,7 @@ func _ready() -> void:
 	overlay.setup(self)
 	story = Story.new(self, overlay)
 	EventBus.player_died.connect(_on_death)
+	hero.shell_released.connect(_drop_helm)
 	falling = GameManager.flags.get("enter_from_well", false) and book.room == Atlas.START
 	GameManager.flags.erase("enter_from_well")
 	var loaded := not SaveSystem.pending_player.is_empty()
@@ -165,7 +170,15 @@ func enter(id: String, entry := "") -> void:
 	_snap()
 	vista.place(plan, camera)
 	hud.arrive(id, falling)
+	hud.hearing.place(plan, stage.get_node("Surfaces"), not book.has("vision"))
 	stage.populate(hero)
+	if remains.get("room","")==id:
+		# 换房后再来，只保留上一次确实落稳的空盔。
+		_drop_helm(remains.point,remains.side)
+		last_helm.rotation=remains.angle
+		last_helm.linear_velocity=Vector2.ZERO
+		last_helm.angular_velocity=0.
+		last_helm.knocks=3
 	hud.boss = stage.boss
 	EventBus.player_moved_between_floors.emit(id)
 
@@ -196,6 +209,9 @@ func _physics_process(delta: float) -> void:
 	if travelling:
 		return
 	if dying:
+		if hero.position.y>stage.plan.size.y+40:
+			hero.position=safe
+			hero.velocity=Vector2.ZERO
 		if not hero._is_dead:
 			_return_to_fire()
 		return
@@ -228,12 +244,25 @@ func _physics_process(delta: float) -> void:
 	if hero.is_on_floor() and stage.safe_position(hero.position):
 		safe = hero.position
 	stage.hazards.step(delta, hero, safe)
+	_discover_fire()
 	heal_delay = maxf(0, heal_delay - delta)
 	hud.refresh(stage.guidance(hero.position), stage.closest(hero))
 	if save_delay > 0:
 		save_delay = maxf(0.0, save_delay - delta)
 		if save_delay <= 0.0:
 			checkpoint()
+
+func _discover_fire()->void:
+	if hero._is_dead or not book.room in Journal.FIRES or book.knows_fire(book.room):return
+	var hearth:=stage.get_node_or_null(book.room+"_fire")
+	if not hearth:return
+	var gap:Vector2=hero.position-hearth.position
+	if absf(gap.x)>37 or absf(gap.y+13)>26:return
+	if book.discover_fire(book.room):
+		hearth.brazier.kindle()
+		GameManager.play_sfx("first_light",-6.0,1.12)
+		checkpoint()
+		hud.tell("记住了这堆火　　"+Atlas.title(book.room),2.6)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo() or travelling or dying or hud.opening:
@@ -347,18 +376,36 @@ func checkpoint() -> void:
 	if not dying and not falling and not hud.opening and OS.get_environment("SYMBIONT_NO_AUTOSAVE") != "1":
 		GameManager.autosave()
 
+func _drop_helm(at:Vector2,side:int)->void:
+	if is_instance_valid(last_helm) and last_helm.is_inside_tree():last_helm.queue_free()
+	last_helm=Helm.new()
+	last_helm.throw_from(stage.to_local(at),side)
+	stage.add_child(last_helm)
+
 func _on_death() -> void:
-	if overlay.mode != "":
-		overlay.close()
-	dying = true
-	book.deaths += 1
+	if overlay.mode != "":overlay.close()
+	dying=true
+	remains.clear()
+	if is_instance_valid(last_helm):last_helm.queue_free()
+	book.deaths+=1
 	hud.prompt.hide()
-	hud.tell("心跳渐远……", 1.15)
-	var fade := create_tween()
-	fade.tween_interval(0.52)
-	fade.tween_property(hud.curtain, "modulate:a", 1, 0.56)
+	hud.panel.hide()
+	hud.message_time=0.
+	if not Settings.reduced_motion:
+		dying_zoom=create_tween().set_parallel()
+		dying_zoom.set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		dying_zoom.tween_property(camera,"zoom",Vector2.ONE*4.64,1.52)
+		dying_zoom.tween_property(camera,"player_screen_offset",14.,1.1)
+	var fade:=create_tween()
+	fade.tween_interval(hero.DEATH_ANIM_TIME-.57)
+	fade.tween_property(hud.curtain,"modulate:a",1.,.51)
 
 func _return_to_fire() -> void:
+	if is_instance_valid(last_helm) and last_helm.touched and last_helm.linear_velocity.length()<5.:
+		remains={"room":book.room,"point":last_helm.global_position,"angle":last_helm.rotation,"side":hero._facing}
+	if dying_zoom and dying_zoom.is_valid():dying_zoom.kill()
+	camera.player_screen_offset=24.
+	hud.panel.show()
 	dying = false
 	if book.hearth.is_empty():
 		enter(Atlas.START)

@@ -88,10 +88,10 @@ func _read_shift(key: String) -> void:
 
 func _keeper() -> void:
 	var count := book.tally(Journal.TAGS)
-	if book.has("relic"):
-		_scene("keeper", "你听，灯芯在响。上面来风了。")
-	elif count == 3 and not book.has("names"):
+	if count == 3 and not book.has("names"):
 		_talk("names", "keeper", [["记住名字，收下灯芯和灯油", "names"], CLOSE])
+	elif book.has("names"):
+		_scene("keeper", "你听，灯芯在响。上面来风了。" if book.has("relic") else "名字我都抄下了。把牌子带回落钟井吧。就放在井壁那三道凹痕里。")
 	elif not book.has("request"):
 		_talk("lamps", "keeper", [["我会留意名牌", "request"], CLOSE])
 	elif count < 3:
@@ -135,7 +135,8 @@ func _priest() -> void:
 		_talk("prior", "priest")
 
 func _hearth(site: Dictionary) -> void:
-	book.hearth = book.room
+	book.discover_fire(book.room)
+	book.choose_fire(book.room)
 	book.entry = site.id
 	world.hero.heal_full()
 	if book.has("echo"):

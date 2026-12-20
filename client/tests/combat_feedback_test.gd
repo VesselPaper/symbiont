@@ -51,9 +51,6 @@ func _run() -> void:
 		player.call("_show_combat_pose")
 		var expected: String = ["attack_side", "attack_rise", "attack_thrust"][stage]
 		_check(rig.current_sheet() == expected, "地面连击应使用 %s" % expected)
-	player.call("_start_down_slash")
-	player.call("_show_combat_pose")
-	_check(rig.current_sheet() == "attack_down", "地面下劈应使用独立帧")
 	player.call("_start_side_slash", 0)
 	var slime_hp := int(slime.get("hp"))
 	player.call("_apply_hit", slime)

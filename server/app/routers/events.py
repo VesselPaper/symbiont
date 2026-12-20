@@ -47,7 +47,7 @@ def _to_datetime(ts: float | None) -> datetime | None:
 
 @router.post("/events")
 def report_events(batch: EventBatch, db: Session = Depends(get_db)) -> dict:
-    """写入一批事件。未登录时 user_id 留空（鉴权在 M2 接上后再填）。"""
+    """写入一批事件。"""
     rows: list[GameEvent] = []
     for item in batch.events:
         payload = dict(item.data)

@@ -12,7 +12,7 @@ app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
     description=(
-        "账号 / 远程存档 / 统计埋点 / 排行榜 REST API。\n"
+        "远程存档 / 统计埋点 REST API。\n"
         "完整接口定义以 /openapi.json 为准，将整理进 doc/系统接口设计文档.md。"
     ),
 )

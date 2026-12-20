@@ -33,7 +33,7 @@ const pages=[...book.matchAll(/\/folio\/(traveller_\d+\.png)"/g)].map(hit=>hit[1
         if(i>0)assert.notEqual(id,seq[i-1],name+' uses consecutive duplicate exposures');
       }
       if(part===row&&part.phase) {
-        const home=name==='attack_air'?clips.jump_fall:clips.idle;
+        const home=['attack_air','attack_glide','attack_high'].includes(name)?clips.jump_fall:clips.idle;
         assert.equal(seq[0],home.equipped[0]);assert.equal(seq.at(-1),seq[0]);
       }
     }

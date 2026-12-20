@@ -10,10 +10,11 @@ const pad=8, pageWidth=2048, pageHeight=1080;
 const density=6.3;
 const round=n=>Math.round(n*1000)/1000;
 const write=(file,data)=>fs.writeFileSync(path.join(target,file),data);
-const plates={W:['wind',4,16],D:['mood',4,16],M:['motion',4,16],S:['strikes',5,15],P:['plunge',4,16],A:['awakening',4,16],O:['offering',4,16]};
+const plates={W:['wind',4,16],D:['mood',4,16],M:['motion',4,16],S:['strikes',5,15],P:['plunge',4,16],A:['awakening',4,16],O:['offering',4,16],L:['loft',4,16]};
 // Uniform scan-to-paper registration. X is the eye's forward travel relative
 // to the pelvis, in game units. It is NOT the pivot. Feet own Y on the ground.
 const scale={
+  L:[.85,.84,.84,.84,.84,.84,.84,.85,.84,.84,.84,.84,.84,.84,.84,.84],
   W:Array(16).fill(.82),
   O:[.94,.92,.82,.82,.82,.82,.82,.82,.82,.82,.82,.82,.81,.81,.81,.81],
   D:[.82,.82,.82,.82,.81,.81,.82,.82,.83,.83,.83,.83,.83,.83,.83,.83],
@@ -23,6 +24,7 @@ const scale={
   A:[.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97,.97],
 };
 const reach={
+ L:[5.1,6.1,6.6,5.4,3.5,2.8,3.25,4.51,4.2,6.3,8.1,5.9,-2.8,-5.8,-10.45,-11.55],
  W:[4.55,4.65,4.74,4.8,4.73,4.7,4.6,4.54,6,8.2,9.1,6.44,4.12,4.5,4.86,4.16],
  O:[7,-1.6,3.2,4.1,4.4,4.6,6,6.8,5.8,1,-1.4,4.1,-1,-5.1,-6,-13],
  D:[3.95,4.02,4.17,4.23,4.1,4.2,4.4,4.2,4.2,4.3,4.4,4.25,-.5,-2.55,1.6,3.8],
@@ -38,12 +40,13 @@ const trims={
  M:[[132,151],[133,150],[143,143],[135,137],[140,141],[144,148],[139,142],[142,136],[90,143],[130,133],[108,128],[103,120],[115,123],[117,125],[118,135],[104,142]]
 };
 const palms={
+ L:[[115,143],[172,194],[207,117],[198,98],[166,78],[116,67],[209,104],[159,158],[170,151],[242,147],[262,144],[206,176],[193,93],[196,104],[131,103],[130,92]],
  S:[[211,226],[236,211],[286,195],[230,183],[204,223],[209,241],[229,231],[263,139],[271,111],[210,207],[207,224],[258,191],[336,182],[312,182],[202,221]],
  P:[[192,96],[235,222],[186,222],[203,221],[215,126],[229,150],[107,293],[92,308],[241,150],[239,159],[203,192],[205,224],[216,181],[278,150],[275,174],[216,196]]
 };
-const contact={S3:[219,189],S8:[195,141],S13:[266,181],P3:[170,165],P7:[110,245],P8:[90,268]};
+const contact={L4:[135,119],L5:[128,106],L6:[157,97],L10:[177,154],L11:[178,153],S3:[219,189],S8:[195,141],S13:[266,181],P3:[170,165],P7:[110,245],P8:[90,268]};
 // Small hang just before a transfer of weight. Fall height belongs to physics.
-const lifts={W1:2.4,W2:1.54,W3:1.02,W4:.74,W5:.62,W6:.72,W7:1,W8:1.18,W10:1.85,W11:2.32,M4:1.8,M8:1.75,M11:.55,M12:.77,M13:2.55,M14:.55,P5:1.6,P6:1.8,P7:1.4,P8:1.3,P9:2.3,P10:1.5,P11:.64,P14:1.5,O11:2.3};
+const lifts={L1:1.52,L2:1.75,L3:2.19,L4:1.64,L5:1.07,L6:1.75,L7:1.32,L8:1.8,L9:1.49,L10:1.91,L11:2.26,L12:1.57,W1:2.4,W2:1.54,W3:1.02,W4:.74,W5:.62,W6:.72,W7:1,W8:1.18,W10:1.85,W11:2.32,M4:1.8,M8:1.75,M11:.55,M12:.77,M13:2.55,M14:.55,P5:1.6,P6:1.8,P7:1.4,P8:1.3,P9:2.3,P10:1.5,P11:.64,P14:1.5,O11:2.3};
 function lastInk(context,w,h){
  const rgba=context.getImageData(0,0,w,h).data;
  for(let i=w*h-1;i>=0;i--) if(rgba[4*i+3]>=128)return Math.floor(i/w)+1;
@@ -64,7 +67,7 @@ function crop(p,id,plain) {
  c.imageSmoothingQuality='high';
  c.drawImage(p.canvas,0,0);c.restore();
  const bottom=lastInk(c,w,h);
- const eye=p.eye||[p.w*.195,p.h-55], advance=reach[code][n];
+ const eye=p.eye||(id==="L16"?[117,78]:null)||[p.w*.195,p.h-55], advance=reach[code][n];
  const left=advance-(2+eye[0]*factor)/density,top=13-(lifts[id]||0)-bottom/density;
  const pt=([x,y])=>[round(left+2/density+x/k),round(top+2/density+y/k)];
  const neck=contact[id]||[eye[0]-13,eye[1]+39];
@@ -129,9 +132,12 @@ async function paint() {
  rows.attack_thrust=seq('D1 S11 S12 S13 S14 S15 D1',swing);
  rows.attack_down=seq('D1 P1 P2 P3 P4 D1',[0,.43,1.6,2.96,4.1,5.62]);
  rows.attack_air=seq('M14 P6 P7 P8 P7 P6 P5 M14',[0,.37,1.05,1.96,2.65,3.14,3.82,4.71]);
+ rows.attack_high=seq('M14 L1 L2 L3 L4 L5 L6 L7 L8 M14',[0,.42,1.02,1.80,2.95,3.26,3.72,4.35,5.12,5.71]);
+ rows.attack_glide=seq('M14 L9 L10 L11 L12 M14',[0,.56,1.78,2.96,3.94,5.46]);
  rows.hurt=seq('D13 D14 D15 D16 D1');
  rows.rest=costumes('W13 W14 W15 W16','D1 O5 O8 O9');
- rows.collapse=seq('D13 O13 O14 O15 O16');
+ rows.collapse=seq('D13 O13 L13 O14 L14 O15 L15 L16');
+ rows.collapse.beats=[0,.075,.173,.277,.394,.49,.565,.73];
  rows.well_fall=seq('A1 A2 A3 A4 A3 A2');
  rows.well_impact=seq('A5 A6 A7 A8');
  rows.well_breath=seq('A8 A9 A10 A9');
