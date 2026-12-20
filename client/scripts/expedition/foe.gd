@@ -12,6 +12,7 @@ const SHAPES := {
 }
 const HEIGHTS := {"sprout": 26, "skeleton": 44, "moth": 34, "crab": 37, "spitter": 40, "ram": 73, "warden": 112}
 const WEIGHT := {"sprout": 0.9, "skeleton": 1.4, "moth": 0.9, "crab": 2.1, "spitter": 2.1, "ram": 2.6, "warden": 3.1}
+const WARDEN_HP_BY_LEVEL := [200, 300, 380, 380]
 const AMBER := Color("ffbd6e")
 const SIGNAL := Color("ff7555")
 const TD := Color("b4f5f4")
@@ -68,7 +69,15 @@ func configure(spec: Dictionary, player) -> void:
 	name = id.get_file()
 	var row := DataDB.get_enemy("hollow_" + kind)
 	title = row.name
-	hp = int(row.hp)
+	var base_hp := int(row.hp)
+	if kind == "warden":
+		var level := 0
+		if hero != null and hero.traversal != null and hero.traversal.book != null:
+			level = int(hero.traversal.book.weapon_level)
+		elif GameManager.journal != null:
+			level = int(GameManager.journal.weapon_level)
+		base_hp = WARDEN_HP_BY_LEVEL[clampi(level, 0, WARDEN_HP_BY_LEVEL.size() - 1)]
+	hp = base_hp
 	max_hp = hp
 	lag_hp = hp
 	drops = row.drops

@@ -39,6 +39,8 @@
 
 游戏静态数据源位于 `database/game_data`，为 SQLite 库，其中 schema 与 seed 即课程要求提交的数据库脚本文件。数据经 `tools/data/db_export.py` 导出为 `client/data/*.json`，运行时由 `DataDB` 单例加载。修改数据的方式为修改 SQL 后重新导出，不直接改动代码。
 
+仓库自有文档位于 `doc/doc`，各代码文件的用途和关键函数见 [代码文件解析](doc/doc/代码文件解析.md)，剧情策划、台词、地图设计和建模优化的代码功能与逻辑关系见 [剧情台词地图建模代码解析](doc/doc/剧情台词地图建模代码解析.md)，Word 版本见 [剧情台词地图建模代码解析.docx](doc/doc/剧情台词地图建模代码解析.docx)，怪物属性和主角攻击数值见 [战斗数值整理](doc/doc/战斗数值整理.md)。
+
 课程交付文档位于 `doc` 根目录，共七份，对齐老师要求的功能分析、接口设计、详细设计、部署文档、操作说明、源文件说明、数据库脚本。文件名不带序号，交付编号与文件的对应关系维护在 `doc/项目计划与流程.md` 的映射表。
 
 ## 三、快速开始
@@ -127,7 +129,7 @@ lab/         # 课堂演示用的存档服务
 同步文件夹/   # 供新会话了解项目的同步文档
 ```
 
-client 下八个子文件夹依次为 assets 运行时素材含五区包边地形纹理、autoload 全局单例、components 跨场景零件、data 导出的 JSON、scenes 场景、scripts 逻辑含 1.5 倍主角缩放、紧锁惯性镜头、无缝地形衔接、守灯街村落背景及铁匠铺矿车棚两间室内场景、shots 开发期截图及全部场景截图、tests 无头测试。server 下为 app 与 tests，deploy 下为 nginx、html、web-shell，详见各目录 readme。
+client 下八个子文件夹依次为 assets 运行时素材含五区包边地形纹理、autoload 全局单例、components 跨场景零件、data 导出的 JSON、scenes 场景、scripts 逻辑含 1.5 倍主角缩放、紧锁惯性镜头、无缝地形衔接、守灯街村落背景、铁匠铺矿车棚室内以及三阶锻刃商店和守卫动态血量数值体系、shots 开发期截图及全部场景截图、tests 无头测试。server 下为 app 与 tests，deploy 下为 nginx、html、web-shell，详见各目录 readme。
 
 ## 六、致谢（第三方资产）
 

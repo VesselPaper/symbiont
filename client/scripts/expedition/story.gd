@@ -91,7 +91,7 @@ func _keeper() -> void:
 	if book.has("relic"):
 		_scene("keeper", "你听，灯芯在响。上面来风了。")
 	elif count == 3 and not book.has("names"):
-		_talk("names", "keeper", [["记住名字，收下灯油", "names"], CLOSE])
+		_talk("names", "keeper", [["记住名字，收下灯芯和灯油", "names"], CLOSE])
 	elif not book.has("request"):
 		_talk("lamps", "keeper", [["我会留意名牌", "request"], CLOSE])
 	elif count < 3:
@@ -312,8 +312,9 @@ func choose(key: String) -> void:
 			if not book.has("names"):
 				book.coins += 15
 				book.tonics = mini(Journal.MAX_TONICS, book.tonics + 1)
+				book.wick += 1
 				_commit(key)
-				world.hud.tell("守灯人的谢礼    ·    铜币 +15")
+				world.hud.tell("守灯人的谢礼    ·    铜币 +15      灯芯 +1")
 		"commission":
 			_commit(key)
 			world.hud.tell("收到泵房钥匙    ·    沿街上方的管道向右走")

@@ -161,17 +161,18 @@ INSERT INTO sacrifices (id, part, route, desc, effect) VALUES
 -- 第一幕的独立条目。保留旧关卡的数值，已有存档仍可按旧规则继续。
 
 INSERT INTO enemies (id, name, hp, speed, behavior, attack_damage, drops, desc) VALUES
-  ('hollow_sprout', '苔心黏菌', 1, 28, 'hop', 1, '{"coins":3,"limbs":1}', '在湿苔上弹跳。它的残肢能唤醒石眼。'),
-  ('hollow_moth', '纸翅蛾', 2, 78, 'dive', 1, '{"coins":6,"limbs":1}', '它先在头顶打个转，再贴地扑来。有时会回身再扑一次。'),
-  ('hollow_skeleton', '白骨矿工', 4, 55, 'lunge', 1, '{"coins":8,"limbs":1}', '旧班次结束了，矿工仍在巡道。躲过第一镐，留心它回身补的那一下。'),
-  ('hollow_crab', '晶甲虫', 5, 44, 'brace', 1, '{"coins":8,"ore":1}', '蓝光聚在前壳时，试试从头顶下劈。它刹住脚时两侧都会震起石屑。'),
-  ('hollow_spitter', '锈孢伞', 4, 0, 'ranged', 1, '{"coins":7,"limbs":1}', '在管道下靠热气生长，一口吐出三颗孢子。用刀迎上去，能把它们打回原处。'),
-  ('hollow_ram', '撞角 · 白壳', 17, 87, 'boss', 1, '{"coins":22,"ore":1,"limbs":1}', '石壁上有弯角形的撞痕。它撞上石壁后，先看头顶。角壳开裂时，它会蹬墙再冲一次。'),
-  ('hollow_warden', '鸣钟守卫', 38, 93, 'boss', 1, '{"coins":35,"ore":2}', '曾为村庄报时的升井机。第三声钟响让地面震动，炉心变红后会接第二轮。');
+  ('hollow_sprout', '苔心黏菌', 15, 28, 'hop', 1, '{"coins":3,"limbs":1}', '在湿苔上弹跳。它的残肢能唤醒石眼。'),
+  ('hollow_moth', '纸翅蛾', 20, 78, 'dive', 1, '{"coins":6,"limbs":1}', '它先在头顶打个转，再贴地扑来。有时会回身再扑一次。'),
+  ('hollow_skeleton', '白骨矿工', 35, 55, 'lunge', 1, '{"coins":8,"limbs":1}', '旧班次结束了，矿工仍在巡道。躲过第一镐，留心它回身补的那一下。'),
+  ('hollow_crab', '晶甲虫', 35, 44, 'brace', 1, '{"coins":8,"ore":1}', '蓝光聚在前壳时，试试从头顶下劈。它刹住脚时两侧都会震起石屑。'),
+  ('hollow_spitter', '锈孢伞', 25, 0, 'ranged', 1, '{"coins":7,"limbs":1}', '在管道下靠热气生长，一口吐出三颗孢子。用刀迎上去，能把它们打回原处。'),
+  ('hollow_ram', '撞角 · 白壳', 120, 87, 'boss', 1, '{"coins":22,"ore":1,"limbs":1}', '石壁上有弯角形的撞痕。它撞上石壁后，先看头顶。角壳开裂时，它会蹬墙再冲一次。'),
+  ('hollow_warden', '鸣钟守卫', 200, 93, 'boss', 1, '{"coins":35,"ore":2}', '曾为村庄报时的升井机。第三声钟响让地面震动，炉心变红后会接第二轮。');
 
 INSERT INTO items (id, name, type, desc, icon, stats, obtain, flags) VALUES
   ('hollow_ore', '晶矿', 'upgrade', '矿脉或晶甲虫的凝结物，能在工坊锻刃。', 'ore', '{}', 'map_pickup', '{}'),
   ('hollow_tonic', '灯草药剂', 'consumable', '按 Q 饮用。恢复两点生命，背包至多容纳五瓶。', 'tonic', '{"heal":2,"capacity":5}', 'shop', '{}'),
+  ('hollow_wick', '灯芯', 'quest', '守灯人赠予的旧灯芯，可带去工坊配合铜币兑换余烬灯芯。', 'wick', '{}', 'keeper', '{}'),
   ('hollow_badge', '矿工名牌', 'quest', '三个人的名字。记得他们的人还在等。', 'tag', '{}', 'map_pickup', '{}'),
   ('hollow_regulator', '调压器', 'quest', '泵房的浮针停在零刻度。拿给机械师看看。', 'part', '{}', 'cistern', '{}'),
   ('hollow_sky', '天轮齿芯', 'quest', '连接旧吊桥的上行绞盘。', 'fuse', '{}', 'trestle', '{}'),

@@ -1,7 +1,7 @@
 {
   "id": "hollow_moth",
   "name": "纸翅蛾",
-  "hp": 2,
+  "hp": 20,
   "speed": 78.0,
   "behavior": "dive",
   "attack_damage": 1,

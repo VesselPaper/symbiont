@@ -1,7 +1,7 @@
 {
   "id": "hollow_crab",
   "name": "晶甲虫",
-  "hp": 5,
+  "hp": 35,
   "speed": 44.0,
   "behavior": "brace",
   "attack_damage": 1,

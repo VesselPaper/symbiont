@@ -59,16 +59,17 @@ func _run() -> void:
 	player.call("_apply_hit", slime)
 	var slime_vx := slime.velocity.x
 	var player_vx := player.velocity.x
-	_check(int(slime.get("hp")) == slime_hp - 1, "横砍没扣血")
+	_check(int(slime.get("hp")) == slime_hp - player.ATTACK_DAMAGE, "横砍没扣血")
 	_check(slime_vx > 0.0, "史莱姆没被向右击退: %.1f" % slime_vx)
 	_check(player_vx < 0.0, "玩家没被反推向左: %.1f" % player_vx)
 	_check(float(slime.get("_stun_timer")) > 0.0, "史莱姆没有受击硬直")
 	_check(float(player.get("_hitstop_timer")) > 0.0, "横砍没有顿帧")
 	# 同一次挥砍重复命中不能二次扣血（防止判定框每帧重复调用）
 	player.call("_apply_hit", slime)
-	_check(int(slime.get("hp")) == slime_hp - 1, "同一次挥砍重复扣血")
+	_check(int(slime.get("hp")) == slime_hp - player.ATTACK_DAMAGE, "同一次挥砍重复扣血")
 
 	# 3) 下劈：向上反弹 + 强顿帧，且史莱姆被反向推开
+	slime.set("hp", slime_hp)
 	player.set("_hit_this_swing", [])
 	player.global_position = Vector2(480, 600)
 	player.velocity = Vector2(0, 120)

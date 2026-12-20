@@ -11,6 +11,17 @@ static var icons:Dictionary={}
 
 static func get_icon(id:String)->Texture2D:
 	if not icons.has(id):
+		if id=="wick":
+			var img:=Image.create(64,64,false,Image.FORMAT_RGBA8)
+			img.fill(Color("f4f1ea"))
+			for x in 64:
+				for b in 2:
+					img.set_pixel(x,b,Color("b8b1a3"))
+					img.set_pixel(x,63-b,Color("b8b1a3"))
+					img.set_pixel(b,x,Color("b8b1a3"))
+					img.set_pixel(63-b,x,Color("b8b1a3"))
+			icons[id]=ImageTexture.create_from_image(img)
+			return icons[id]
 		var index:=KEYS.find(id)
 		if index<0:return null
 		var region:=AtlasTexture.new()

@@ -1,0 +1,10 @@
+{
+  "id": "hollow_wick",
+  "name": "灯芯",
+  "type": "quest",
+  "desc": "守灯人赠予的旧灯芯，可带去工坊配合铜币兑换余烬灯芯。",
+  "icon": "wick",
+  "stats": {},
+  "obtain": "keeper",
+  "flags": {}
+}

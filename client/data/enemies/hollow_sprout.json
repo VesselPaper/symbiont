@@ -1,7 +1,7 @@
 {
   "id": "hollow_sprout",
   "name": "苔心黏菌",
-  "hp": 1,
+  "hp": 15,
   "speed": 28.0,
   "behavior": "hop",
   "attack_damage": 1,

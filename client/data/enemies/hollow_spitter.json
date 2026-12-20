@@ -1,7 +1,7 @@
 {
   "id": "hollow_spitter",
   "name": "锈孢伞",
-  "hp": 4,
+  "hp": 25,
   "speed": 0.0,
   "behavior": "ranged",
   "attack_damage": 1,

@@ -230,27 +230,31 @@ func shop(message := "") -> void:
 	_begin("shop","工坊货架",_money())
 	for i in range(Shop.STOCK.size()):
 		var id: String = Shop.STOCK.keys()[i]
-		var offer: Array = Shop.STOCK[id]
+		var info: Dictionary = Shop.item_info(id,book)
 		var y := 153 + 83*i
-		Ui.picture(page,Icons.get_icon("lamp" if id=="ember" else "limb" if id=="sell" else offer[2]),Rect2(103,y+8,50,50))
-		Ui.label(page,offer[0],Rect2(178,y,205,64),21)
-		Ui.label(page,offer[1],Rect2(361,y,558,64),17,Ui.FOG)
+		Ui.picture(page,Icons.get_icon(info.icon),Rect2(103,y+8,50,50))
+		Ui.label(page,info.name,Rect2(174,y,214,64),21)
+		Ui.label(page,info.desc,Rect2(394,y,478,64),17,Ui.FOG)
+		if info.wick > 0 and not book.has(id):
+			Ui.picture(page,Icons.get_icon("wick"),Rect2(880,y+20,24,24))
 		var reason := Shop.reject(id,book)
-		_option(Shop.price(id) if reason=="" else reason,Rect2(916,y+9,264,46),_buy.bind(id),reason!="")
+		_option(Shop.price(id,book) if reason=="" else reason,Rect2(916,y+9,264,46),_buy.bind(id),reason!="")
 		Ui.fill(page,Rect2(97,y+74,1083,1),Ui.LINE)
 	Ui.label(page,message,Rect2(315,602,650,46),18,Ui.SEA)
 	_option("离开",Rect2(99,602,161,46),close)
 
 func _buy(id: String) -> void:
+	var bought_name := str(Shop.item_info(id,book).name)
 	if Shop.buy(id,book):
 		world.checkpoint()
 		GameManager.play_sfx("coins",-4.)
-		shop("收下了"+str(Shop.STOCK[id][0]) if id!="sell" else "换得四枚铜币")
+		var note := "换得四枚铜币" if id=="sell" else "已锻造为 "+bought_name if id=="forged" else "收下了"+bought_name
+		shop(note)
 		var index:=Shop.STOCK.keys().find(id)
 		if not actions[index].disabled:actions[index].grab_focus()
 
 func _money() -> String:
-	return "铜币  %d       晶矿  %d       残肢  %d" % [book.coins,book.ore,GameManager.monster_limb_count]
+	return "铜币  %d       晶矿  %d       残肢  %d       灯芯  %d" % [book.coins,book.ore,GameManager.monster_limb_count,book.wick]
 
 func cart() -> void:
 	_begin("cart","矿车站","只通往已经抵达的车站")

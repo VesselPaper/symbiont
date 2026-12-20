@@ -1,7 +1,7 @@
 {
   "id": "hollow_ram",
   "name": "撞角 · 白壳",
-  "hp": 17,
+  "hp": 120,
   "speed": 87.0,
   "behavior": "boss",
   "attack_damage": 1,

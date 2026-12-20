@@ -7,6 +7,7 @@ const SLIPS := ["shift_well","shift_lamp","shift_rail"]
 const TAGS := ["tag_bones", "tag_bridge", "tag_deep"]
 const FIRES := ["pool", "gallery", "village", "junction", "winch"]
 const MAX_TONICS := 5
+const MAX_WEAPON_LEVEL := 3
 
 var room: String = Atlas.START
 var entry := ""
@@ -14,6 +15,8 @@ var hearth := ""
 var coins := 0
 var ore := 0
 var tonics := 0
+var weapon_level := 0
+var wick := 0
 var elapsed := 0.0
 var deaths := 0
 var kills := 0
@@ -117,10 +120,14 @@ func mobility_hint() -> String:
 	if has("graft"): return "在边缘按 Shift 跃上高处的木台"
 	return "在断轨边缘起跳    ·    最高处按 Shift 向前冲刺"
 
+func weapon_damage(base_damage := 5) -> int:
+	return base_damage + clampi(weapon_level, 0, MAX_WEAPON_LEVEL) * 3
+
 func to_dict() -> Dictionary:
 	return {
 		"room": room, "entry": entry, "hearth": hearth, "coins": coins,
-		"ore": ore, "tonics": tonics, "elapsed": elapsed, "deaths": deaths,
+		"ore": ore, "tonics": tonics, "weapon_level": weapon_level, "wick": wick,
+		"elapsed": elapsed, "deaths": deaths,
 		"kills": kills, "visited": visited.duplicate(), "marks": marks.duplicate(),
 		"absent": absent.duplicate(),
 	}
@@ -135,10 +142,18 @@ func restore(data: Dictionary) -> void:
 	coins = clampi(int(data.get("coins", 0)), 0, 999999)
 	ore = clampi(int(data.get("ore", 0)), 0, 9999)
 	tonics = clampi(int(data.get("tonics", 0)), 0, MAX_TONICS)
+	wick = clampi(int(data.get("wick", 0)), 0, 99)
 	elapsed = maxf(0.0, float(data.get("elapsed", 0.0)))
 	deaths = maxi(0, int(data.get("deaths", 0)))
 	kills = maxi(0, int(data.get("kills", 0)))
 	visited = data.get("visited", {}).duplicate()
 	marks = data.get("marks", {}).duplicate()
+	var saved_level := int(data.get("weapon_level", -1))
+	if saved_level < 0:
+		weapon_level = 1 if has("forged") else 0
+	else:
+		weapon_level = clampi(saved_level, 0, MAX_WEAPON_LEVEL)
+	if weapon_level > 0:
+		set_mark("forged")
 	absent = data.get("absent", {}).duplicate()
 	visit(room, entry)

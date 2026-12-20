@@ -28,9 +28,9 @@ func reset(hero: CharacterBody2D) -> void:
 	ignore_time = 0.0
 
 func bonus_damage(step_index: int, bounce: bool) -> int:
-	var power := int(book.has("forged"))
+	var power := clampi(book.weapon_level, 0, Journal.MAX_WEAPON_LEVEL) * 3
 	if book.has("covenant") and (step_index == 2 or bounce):
-		power += 1
+		power += 3
 	return power
 
 func step(hero, delta: float) -> bool:

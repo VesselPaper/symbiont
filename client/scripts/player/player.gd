@@ -40,7 +40,7 @@ const CHARACTER_HEIGHT := 57.0    # 角色视觉身高，原 38 的 1.5 倍，�
 @export var jump_anim_max_speed := 1.3   # 循环段最快倍率
 
 # ---- 攻击 ----
-const ATTACK_DAMAGE := 1
+const ATTACK_DAMAGE := 5
 const ATTACK_COOLDOWN := 0.25
 const ATTACK_ACTIVE_TIME := 0.154   # 判定框单次启用时长（一次挥砍只命中一次）
 const SIDE_HITBOX_OFFSET := Vector2(32, -14)  # 横砍判定框：64宽×56高（4×角色宽16 × 2×角色高28），从头顶上方到身前（面朝右时 x:0→64, y:-42→+14）

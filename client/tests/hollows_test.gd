@@ -59,8 +59,9 @@ func _run() -> void:
 	await _place(980,660)
 	_check(world.stage.closest(hero)!=null,"sword range")
 	_use("sword")
-	await _place(1129,660)
-	await _action("attack")
+	for _hit in range(3):
+		await _place(1129,660)
+		await _action("attack")
 	_check(gm.monster_limb_count==1 and world.book.kills==1,"first kill")
 	_use("vision")
 	_check(paused and world.overlay.mode=="bargain" and not world.book.has("vision"),"read cost")
@@ -93,7 +94,7 @@ func _run() -> void:
 	hero.safety_timer=20
 	await _frames(282)
 	_check(world.stage.boss.state=="stun","ram stun")
-	world.stage.boss.take_damage(99)
+	world.stage.boss.take_damage(999)
 	_check(world.book.has("ram"),"ram")
 	await _route(false)
 	world.enter("warden")
@@ -101,7 +102,7 @@ func _run() -> void:
 	hero.safety_timer=20
 	await _frames(207)
 	_check(world.stage.boss.state=="slam","warden slam")
-	world.stage.boss.take_damage(99)
+	world.stage.boss.take_damage(999)
 	_check(world.book.has("warden"),"warden")
 	_use("lift")
 	world.story.choose("release")

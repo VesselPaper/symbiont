@@ -31,6 +31,10 @@
     "name": "灯草药剂",
     "type": "consumable"
   },
+  "hollow_wick": {
+    "name": "灯芯",
+    "type": "quest"
+  },
   "hollow_badge": {
     "name": "矿工名牌",
     "type": "quest"
