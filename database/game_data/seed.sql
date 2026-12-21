@@ -161,11 +161,11 @@ INSERT INTO sacrifices (id, part, route, desc, effect) VALUES
 -- 第一幕的独立条目。保留旧关卡的数值，已有存档仍可按旧规则继续。
 
 INSERT INTO enemies (id, name, hp, speed, behavior, attack_damage, drops, desc) VALUES
-  ('hollow_sprout', '苔心黏菌', 15, 28, 'hop', 1, '{"coins":3,"limbs":1}', '在湿苔上弹跳。它的残肢能唤醒石眼。'),
-  ('hollow_moth', '纸翅蛾', 20, 78, 'dive', 1, '{"coins":6,"limbs":1}', '它先在头顶打个转，再贴地扑来。有时会回身再扑一次。'),
-  ('hollow_skeleton', '白骨矿工', 35, 55, 'lunge', 1, '{"coins":8,"limbs":1}', '旧班次结束了，矿工仍在巡道。躲过第一镐，留心它回身补的那一下。'),
-  ('hollow_crab', '晶甲虫', 35, 44, 'brace', 1, '{"coins":8,"ore":1}', '蓝光聚在前壳时，试试从头顶下劈。它刹住脚时两侧都会震起石屑。'),
-  ('hollow_spitter', '锈孢伞', 25, 0, 'ranged', 1, '{"coins":7,"limbs":1}', '在管道下靠热气生长，一口吐出三颗孢子。用刀迎上去，能把它们打回原处。'),
+  ('hollow_sprout', '苔心黏菌', 10, 28, 'hop', 1, '{"coins":3,"limbs":1}', '在湿苔上弹跳。它的残肢能唤醒石眼。'),
+  ('hollow_moth', '纸翅蛾', 15, 78, 'dive', 1, '{"coins":6,"limbs":1}', '它先在头顶打个转，再贴地扑来。有时会回身再扑一次。'),
+  ('hollow_skeleton', '白骨矿工', 20, 55, 'lunge', 1, '{"coins":8,"limbs":1}', '旧班次结束了，矿工仍在巡道。躲过第一镐，留心它回身补的那一下。'),
+  ('hollow_crab', '晶甲虫', 25, 44, 'brace', 1, '{"coins":8,"ore":1}', '蓝光聚在前壳时，试试从头顶下劈。它刹住脚时两侧都会震起石屑。'),
+  ('hollow_spitter', '锈孢伞', 20, 0, 'ranged', 1, '{"coins":7,"limbs":1}', '在管道下靠热气生长，一口吐出三颗孢子。用刀迎上去，能把它们打回原处。'),
   ('hollow_ram', '撞角 · 白壳', 120, 87, 'boss', 1, '{"coins":22,"ore":1,"limbs":1}', '石壁上有弯角形的撞痕。它撞上石壁后，先看头顶。角壳开裂时，它会蹬墙再冲一次。'),
   ('hollow_warden', '鸣钟守卫', 300, 93, 'boss', 1, '{"coins":35,"ore":2}', '曾为村庄报时的升井机。第三声钟响让地面震动，炉心变红后会接第二轮。');
 

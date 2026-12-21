@@ -60,6 +60,28 @@ func _run() -> void:
 	Input.action_release("move_down")
 	await _wait(12)
 	_check(target.hits==1 and hero.is_on_floor(),"地面 S 加攻击改为横斩命中一次且不反弹")
+	target.position=Vector2(700,-10)
+	for side in [-1,1]:
+		hero.reset_motion()
+		hero.position=Vector2(0,-13)
+		hero._facing=side
+		await _wait(3)
+		var lofts:Array[Target]=[]
+		for offset in [Vector2(0,-56),Vector2(42,-36),Vector2(-40,-34),Vector2(32,8)]:
+			var dummy:=Target.new()
+			root.add_child(dummy)
+			dummy.position=hero.position+Vector2(side*offset.x,offset.y)
+			lofts.append(dummy)
+		Input.action_press("move_up")
+		Input.action_press("attack")
+		await _wait(2)
+		Input.action_release("move_up")
+		Input.action_release("attack")
+		_check(hero._body.current_sheet()=="attack_crown" and not hero._aerial_swing,"地面 W 加攻击为驻足上劈")
+		await _wait(14)
+		_check(lofts[0].hits==1 and lofts[1].hits==1 and lofts[2].hits==0 and lofts[3].hits==0,"地面上劈只打正上方和前上方")
+		_check(hero.is_on_floor() and hero._combo_window==0.0 and not hero._pogo_active,"上劈不离地也不占三连段数")
+		for dummy in lofts: dummy.queue_free()
 	hero.reset_motion()
 	hero.position = Vector2(0,-154)
 	await _wait(3)

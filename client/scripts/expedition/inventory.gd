@@ -35,7 +35,7 @@ func populate(menu)->void:
 	var defended:bool=book.has("alliance") or book.has("echo")
 	var sword_tier:String=["旧剑","晶矿锻刃 · 一阶","晶矿锻刃 · 二阶","晶矿锻刃 · 三阶"][clampi(book.weapon_level,0,Journal.MAX_WEAPON_LEVEL)]
 	records=[
-	["sword",sword_tier,int(book.has("sword")),"井底捡来的。剑柄上的布，和我的披风一样旧。","当前攻击伤害 %d 点。J 连击。空中 W＋J 上劈，S＋J 下劈借力，单按 J 横斩。"%book.weapon_damage(),"井底的碎石堆里有一截剑柄。"],
+	["sword",sword_tier,int(book.has("sword")),"井底捡来的。剑柄上的布，和我的披风一样旧。","当前攻击伤害 %d 点。J 连击。W＋J 上劈，空中 S＋J 下劈借力，单按 J 横斩。"%book.weapon_damage(),"井底的碎石堆里有一截剑柄。"],
 	["tonic","灯草药剂",book.tonics,"灯草捣烂，兑进烧开的井水。咽下去以后，连指尖都是暖的。","按 Q 恢复 %d 点生命，最多携带五瓶。"%(3 if book.has("flask") else 2),"工坊架子上还留着几瓶。"],
 	["graft" if graft else "regulator","跃足" if graft else "蒸汽靴" if walking else "行路",int(walking),"有时，脚比我先知道我要往哪走。" if graft else "把蒸汽攒在靴跟里。放气时，小腿会发烫。","踩稳地面，按 Shift 向上跃起。" if graft else "按 Shift 冲刺。落地后恢复空中冲刺。","找机械师，帮他把泵房修好。"],
 	["vision","石眼",int(book.has("vision")),"那层黑暗退去的时候，我听见了另一个人的呼吸。","用一截残肢换回了视力。","它在井壁中等着。"],
@@ -124,6 +124,7 @@ func _select(i:int)->void:
 	purpose.text=item[4] if item[2] else item[5]
 	nameplate.text=item[1]
 	if i==10 and item[2]>0:purpose.text+="  按 K 重读。"
+	purpose.text=Settings.keys.render(purpose.text)
 	flare=.32
 
 func _process(dt:float)->void:

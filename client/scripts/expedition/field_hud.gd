@@ -23,7 +23,7 @@ var discovered := false
 var area: Label
 var title: Label
 var region: Label
-var note: Label
+var note:=preload("res://scripts/expedition/hint_script.gd").new()
 var prompt:=preload("res://scripts/expedition/touch_hint.gd").new()
 var leads:=preload("res://scripts/expedition/field_notes.gd").new()
 var notice: Label
@@ -55,14 +55,10 @@ func build(player, journal: Journal) -> void:
 	vitals.init(hero,book)
 	area = Ui.label(panel, "", Rect2(891, 23, 351, 34), 21, Ui.PAPER, Ui.RIGHT)
 	controls_help = Ui.label(panel, "M  地图       Tab  旅记       Esc  暂停", Rect2(835, 59, 408, 27), 15, Ui.FOG, Ui.RIGHT)
-	note = Ui.label(panel, "", Rect2(135, 631, 1010, 56), 20, Ui.PAPER, Ui.CENTER)
-	note.add_theme_color_override("font_outline_color", Color("0c111cda"))
-	note.add_theme_constant_override("outline_size", 5)
-	note.add_theme_font_override("font",Ui.inscription())
-	note.add_theme_font_size_override("font_size",21)
-	note.add_theme_constant_override("outline_size",3)
+	panel.add_child(note)
 	panel.add_child(leads)
 	leads.setup(book)
+	Settings.keys.changed.connect(_refresh_keys)
 	panel.add_child(prompt)
 	notice = Ui.label(panel, "", Rect2(280, 95, 720, 41), 20, Ui.GOLD, Ui.CENTER)
 	notice.add_theme_font_override("font",Ui.inscription())
@@ -82,6 +78,11 @@ func build(player, journal: Journal) -> void:
 	SaveSystem.save_completed.connect(_saved)
 	EventBus.save_failed.connect(_failed)
 
+func _refresh_keys()->void:
+	controls_help.text=Settings.keys.render("M  地图       Tab  旅记       Esc  暂停")
+	leads._refresh()
+	vitals.queue_redraw()
+
 func arrive(id: String, from_well := false) -> void:
 	opening = from_well
 	title.text = " ".join(Atlas.title(id).split(""))
@@ -94,7 +95,7 @@ func arrive(id: String, from_well := false) -> void:
 	heading.modulate.a = 0
 	panel.modulate.a = progress
 	prompt.hide()
-	note.text = ""
+	note.say("")
 	boss = null
 	boss_ui.reset()
 	shade.set_shader_parameter("shade", 0.44 if id in ["shell", "warden", "chapel"] else 0.34)
@@ -108,14 +109,14 @@ func refresh(hint: String, point) -> void:
 	leads.show_story(fight,opening or hero._is_dead)
 	boss_ui.observe(boss)
 	note.visible = not fight and not boss_ui.visible
-	note.text = hint if point == null else ""
+	note.say(hint if point == null and not hero._is_dead else "")
 	prompt.locate(null if hero._is_dead else point,get_viewport().get_camera_2d().zoom.y)
 	if prompt.visible and prompt.position.x+prompt.size.x>895 and prompt.position.y<223:
 		leads.modulate.a=.19
 	else:leads.modulate.a=1.
 
 func tell(line: String, seconds := 2.7) -> void:
-	notice.text = line
+	notice.text = Settings.keys.render(line)
 	message_time = seconds
 	location_time = 0
 

@@ -16,43 +16,59 @@ CHORDS = {
 # 第一个音多留一拍，接着短叩两次。间奏和尾声只回答最后两个音。
 PIANO = 'meta_piano_c4'
 KEYS = {
- 'menu':  (67, 8, 'D9 Bb F C D Bb G As Dm C Bb A G Bb As D9', 2.9),
- 'tutorial': (58, 6, 'D9 D9 Bb Bb6 G G Dm As D D C C Bb6 G As As D9 Dm Bb Bb6 G C D9 D9', 3.9),
- 'floor1': (63, 8, 'D Es D Am Bb6 G As A D9 Bb Es C G Dm As A', 3.5),
- 'floor2': (77, 6, 'F C Dm Bb F Am G As F C Bb C Am Dm G C F C D G Bb C F As', 1.77),
- 'floor3': (91, 10, 'D9 D Es Dm Bb6 G As Am Dm Es Bb Am G Es As A', 2.6),
- 'combat': (131, 8, 'D D Es Am D G Bb A D D Es C Bb G As A Dm F G Bb Dm Es As A', 1.65),
- 'warden': (124, 8, 'D Es D As Bb6 G As A D9 Es D A Bb Es A A Dm Bb G Am D Es As A', 2.21),
- 'ending': (63, 6, 'D Bb G C F C Dm As Bb6 G D9 D9', 4.1),
+ 'menu':  (71, 8, 'Dm Bb6 F As G D9 Bb As D9 C Bb6 F G Am As Dm', 3.38),
+ 'tutorial': (62, 6, 'Dm D9 Bb6 G G Bb D9 As D C Bb6 G Dm C As Am Bb6 F G As D9 Am Dm D9', 4.13),
+ 'floor1': (67, 8, 'D Es Bb6 As G Dm Es Am Bb C G Am D9 Es G As', 3.5),
+ 'floor2': (80, 6, 'F Am Bb6 C Dm Bb6 G C F Am Bb C G Dm G As D9 C Bb F G Bb6 C As', 2.06),
+ 'floor3': (94, 10, 'Dm Dm Es C Bb6 G D9 As D9 Es Bb Am G Es A As', 2.23),
+ 'combat': (125, 8, 'D Es D Am G Es D As Dm Bb Es A G Bb C As D9 Am Bb G Es Bb Am A', 1.72),
+ 'warden': (118, 8, 'Dm Es A D Dm Bb G As D9 Es Bb Am Es G As A Dm C Bb G D9 Es Am As', 2.46),
+ 'ending': (59, 6, 'Dm Bb6 F C G As D9 Am G Bb Dm D9', 4.0),
 }
-# 一个小节内的八分拍位置和音高。呼吸处有整小节休止。
-THEME = {
- 'menu': [
- [(0,69),(4,74),(5.6,76)],[(.2,77),(5.5,72)],[(1,69),(4,67),(6,64)],[],
- [(0,62),(4,65),(5.5,69)],[(.1,70),(4,69),(6,65)],[(2,62),(4,60)],[(1,61),(6,64)],
- [(0,77),(4,76),(6,74)],[(0,72),(3,67)],[(1,65),(3.5,69),(5,70)],[(.1,73),(6,69)],
- [(0,67),(4,65),(5,62)],[(2,65),(5,69)],[(1,64),(4,62),(6,57)],[]],
- 'tutorial': [
- [],[(0,69),(3.7,74),(4.95,76)],[(0,77)],[],[(1,70),(4,67)],[],[(3,65),(4,64)],[(0,62)],
- [(2,57)],[(0,69),(3.7,74),(4.9,76)],[(0,79),(4,76)],[],[(0,77),(3,74)],[(3,70)],[],[(1,69),(4,64)],
- [],[(0,65),(4,64)],[(0,62)],[],[(0,70),(4,65)],[(1,64),(4,67)],[(0,62)],[]],
- 'floor1': [
- [(0,57),(4,62),(6,64)],[(0,63)],[(2,57)],[],[(2,53),(4,58),(5.5,62)],[(1,67),(6,63)],[(1,62)],[],
- [(0,69),(4,74),(5.5,76)],[(1,77),(6,65)],[(2,67)],[(4,64)],[(0,58),(4,62)],[],[(0,57),(6,55)],[(2,52)]],
- 'floor2': [
- [(0,69),(3,72),(4,77)],[(0,76),(3,67),(5,64)],[(0,65),(3,69),(4.5,74)],[(0,72),(3,70)],
- [(1,69),(3,65)],[(0,64),(2,60)],[(0,62),(3,65),(4.5,67)],[(1,69)],
- [(0,77),(3,76),(4.5,72)],[(0,67),(4,64)],[(0,65),(3,70),(4.5,74)],[(0,76),(4,72)],
- [(2,69)],[(0,65),(3,64),(4.5,62)],[(0,58),(4,62)],[(0,60)],
- [(0,69),(3,72),(4,77)],[(0,76),(3,72)],[(0,74),(3,69),(4,65)],[(1,67),(4,62)],
- [(0,65),(4,70)],[(0,67),(2.5,64),(4,60)],[(0,65)],[]],
- 'floor3': [
- [(0,57),(5,62),(7,64)],[],[(0,63),(3,58)],[(0,57),(6,53)],[(0,58),(5,62),(7,65)],[],[(3,64),(7,62)],[(2,60)],
- [(0,57),(4,62),(7,65)],[(0,67),(6,63)],[(1,62),(7,58)],[],[(1,55),(6,58)],[(0,63),(5,67)],[(3,64)],[(0,61)]],
- 'ending': [
- [(0,69),(3.5,74),(5,76)],[(0,77)],[(1,70),(3,65)],[(0,64),(2.5,67)],[(0,69),(3,72)],[],
- [(0,62),(4,65)],[(0,64),(3,62)],[(0,58),(3.5,62),(5,65)],[(0,67),(3,58)],[(0,62)],[]],
+
+# 上井的歌以父亲敲门的一长两短为起点。竖线是小节，短横是整小节留白。
+# 曲名独立于磁盘上的轨名，便于沿用已有的导入资源和播放设置。
+LINES = {
+ 'menu': '69 74 77|76 74|72 69 65|64|67 70 74|69 64|62 65|61 64 69|81 77 76|79 76 72|74 70|69 65 60|62 67 69|64 60|61 64|62',
+ 'tutorial': '62|-|65 69|67|-|58 62 65|64|-|69 74 77|76 72|70 69|67|65 62|60 64|-|57|58 62|65 69 72|70 67|64 61|62|-|57|-',
+ 'floor1': '57 62 65|63 62|58|-|55 58|57 53|51 55 58|-|70 74 77|76 72|67 70|69 64|62 69|67 63|62 58|57',
+ 'floor2': '69 72 77|76 72|74 77 81|79|77 74 69|70 74|67 65 62|64 67|69 72 77|81 79 76|77 74|72 67|70 67 65|69 65 62|67 62|61|62 65 69|67 64|65 62|60 65|67 70 74|72 70|67 64|-',
+ 'floor3': '50 57 62|53 57|51 55 58|-|58 62 65|55 58|57 62 64|61|62 69 74|75 70 67|65 62|60 57|58 62 67|63 58|57 61 64|-',
+ 'ending': '69 74 77|76 74|72 69|67|65 67 70|69 64|62 65 69|72 69|67 65 62|58 62|57 53|50',
 }
+# 换段时让大提琴接过主旋律。段落自成乐句，尾拍回到原调。
+BRIDGES={
+ 'menu': ('G Bb F Am G Dm C As', '67 70 74|77 74|72 69|64|62 67 70|69 65|64 60|61 57'),
+ 'floor1': ('Es Bb Am As', '55 58|62 65|64 60|57'),
+ 'floor2': ('Bb C F Am G Bb C As', '58 62 65|67 64|65 69 72|76 72|70 67|65 62|60 64|61'),
+ 'floor3': ('Bb G Es As', '70 65|62 67 70|67 63|64 61'),
+ 'combat': ('Bb6 G Dm Es F C Es A', ''),
+ 'warden': ('Es D9 Es Am Bb6 Es Dm A', ''),
+ 'ending': ('F C Bb6 G Dm F G Bb As D9', '69 72 77|76|-|70 67|65 69|72|70 67|65 62|61 57|62'),
+}
+for area,(extra,tune) in BRIDGES.items():
+    bpm,count,changes,space=KEYS[area]
+    bars=changes.split()
+    pivot=len(bars)-4
+    bars[pivot:pivot]=extra.split()
+    KEYS[area]=bpm,count,' '.join(bars),space
+    if tune:
+        parts=LINES[area].split('|')
+        parts[pivot:pivot]=tune.split('|')
+        LINES[area]='|'.join(parts)
+THEME={}
+for area,line in LINES.items():
+    _,count,changes,_=KEYS[area]
+    onsets={6:(0.,3.15,4.35),8:(0.,4.,5.5),10:(0.,5.,7.)}[count]
+    THEME[area]=[]
+    for bar,phrase in enumerate(line.split('|')):
+        if phrase=='-':
+            THEME[area].append([])
+            continue
+        timing=onsets if bar%4==0 else (.42,2.9,4.36) if bar%4==2 else (0.,count*.63,count*.8)
+        THEME[area].append(list(zip(timing,map(int,phrase.split()))))
+    assert len(THEME[area])==len(changes.split())
+
 
 class Ensemble:
     def __init__(self, key, beats, bpm, bars):
@@ -90,7 +106,15 @@ class Ensemble:
         a,b,c,d=tones
         k=self.key
         soft=k in ['ending','tutorial']
-        self.put('bass',-.2,a,.33 if soft else .44,n+.82,-.06)
+        # 在乐句尾空出完整一拍，给脚步、落水和回声留出位置。
+        if not (soft and i%4==3):
+            self.put('bass',-.17,a,.26 if soft else .38,n+.44,-.06)
+        if k=='floor2' and i%4==3:
+            self.put('cello',1,b,.25,2.7,.24)
+        if k in ('floor1','floor3') and i%4 in (1,3):
+            self.put('bell',n-.92,b+12,.119,4.75,-.39)
+        if k=='menu' and 7<=i<=11:
+            self.put('cello',2,b+12,.26,4.3,.26)
         if i%4!=3 or k=='floor1':
             self.put('cello',-.19,c,.22 if soft else .27,n*.88+.58,.18)
         if i%4 in [0,1]:
@@ -123,11 +147,20 @@ class Ensemble:
         line=THEME[k][i]
         for j,(beat,midi) in enumerate(line):
             volume=[.66,.51,.39][j]
-            if k in ['tutorial','ending']:volume*=.76
+            if k in ['tutorial','ending']:volume*=.80
             if k=='floor3':volume*=.68
             voice='felt' if k in ['ending','tutorial','menu','floor1'] else 'harp'
             if k=='floor1' and i<8:voice='harp'
-            self.put(voice,beat,midi,volume,6.45,.082)
+            if k=='floor3' and i>=8:voice='felt'
+            if k in BRIDGES and len(THEME[k])-4-len(BRIDGES[k][0].split())<=i<len(THEME[k])-4:
+                if j==0:self.put('cello',beat-.19,midi-12,.27,4.65,.23)
+                voice='harp' if k in ['floor1','ending','menu'] else 'felt'
+                volume*=.79
+            self.put(voice,beat,midi,volume,5.78,.082)
+            if j==0 and k in ['floor2','menu','ending'] and i%4==2:
+                self.put('violin',beat+1.15,midi-12,.19,4.24,-.28)
+            if k=='tutorial' and j==0 and i>=8 and i<14:
+                self.put('cello',beat+.4,midi-12,.185,5.23,.25)
             if k in ['menu','tutorial','ending'] or k=='floor1' and i<7:
                 self.put('harp',beat,midi+12,volume*.22,3.2,-.46,.24*self.unit)
             if j==0 and i in [0,8,16] and k not in ['floor2','ending']:
@@ -140,11 +173,27 @@ class Ensemble:
         a,b,c,d=tones
         i=self.bar
         heavy=self.key=='warden'
-        loud=.83 if 8<=i<14 else 1.
+        loud=.66 if 20<=i<24 else .83 if 8<=i<14 else 1.
+        if 20<=i<28:
+            self.put('cello',-.12,c+12,.4,4.,.19)
+            self.put('felt',4.1,b+12,.55,3.4,-.32)
+            if i>=24:self.put('violin',5.3,d+12,.3,3.,.14)
         self.put('bass',-.14,a,.57,8.52,-.07)
         self.put('violin',.0,d,.235*loud,7.91,-.38)
         if i%4!=3:self.put('cello',.11,c,.28,6.85,.37)
-        pattern=[0,2,3.6,5.,7] if heavy else [0,3,6]
+        pattern=[0,2,3.5,5.,7] if heavy else [0,3,6]
+        if i%8==3:pattern=[0,4.5,6.] if heavy else [0,5]
+        if i%8==6:pattern=[0,1.5,3.,5.,6.5] if heavy else [0,2.,4.,7.]
+        if heavy:
+            # 与第三声钟的警示分离，谱面上只留毡音钢琴和低弓。
+            if i%4==0:
+                for t,midi,level in [(0,c+12,.48),(4,b+12,.36),(5.5,a+12,.33)]:
+                    self.put('felt',t,midi,level,3.85,-.34)
+            if i in (9,10,11,12):
+                self.put('cello',1.,b+12,.31,6.14,.24)
+        elif i%4 in (1,2):
+            for t,midi in [(1.5,b+12),(4,c+12),(6.15,b+12)]:
+                self.put('violin',t,midi,.32,2.53,.18)
         for j,beat in enumerate(pattern):
             self.put('bow',beat,a+12 if j%2==0 else b+12,.52*loud,1.24,.29)
             if beat!=5.:
@@ -153,7 +202,7 @@ class Ensemble:
                 self.bus.sample('anvil',(i*8+beat)*self.unit,.13,.49+.18*j,0,.27,.43,filt=(350,6800))
         if i%4==0:
             self.bus.sample('vsco_gong',i*8*self.unit,.29 if heavy else .21,.87,0,3.15,-.25)
-            self.put('bell',0,a+12,.42,9,.34)
+            self.put('felt' if heavy else 'bell',0,a+12,.37,8.3,.34)
         if i%8 in [0,1,4,5,6]:
             self.put('violin',-.17,c+12,.38,5.51,.15)
             self.put('violin',5.,b+12,.29,3.1,.2)

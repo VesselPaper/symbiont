@@ -61,8 +61,8 @@ func _process(dt:float)->void:
 	if not active or speech==null:return
 	var u:=clampf(elapsed/duration,0,1)
 	speech.visible_ratio=u
-	if elapsed-last_tick>.136 and u<.97 and speaker in ["keeper","engineer","priest"]:
+	if elapsed-last_tick>.205 and u<.97 and speaker in ["keeper","engineer","priest"]:
 		last_tick=elapsed
 		var letter:=speech.text.substr(mini(speech.text.length()-1,int(u*speech.text.length())),1)
-		if not letter in ["，","。","？","\n"," "]:GameManager.play_sfx("syllable",-17,pitch*randf_range(.89,1.13))
+		if not letter in ["，","。","？","\n"," "]:GameManager.play_sfx("syllable",-20,pitch*randf_range(.96,1.05))
 	if u==1.:finish()

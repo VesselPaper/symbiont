@@ -35,6 +35,8 @@ var heal_delay := 0.0
 var save_delay := 0.0
 
 func _ready() -> void:
+	Settings.pointer_in_play=false
+	Settings.show_pointer(false)
 	book = GameManager.journal
 	GameManager.current_floor = "hollows"
 	GameManager._change_state(GameManager.GameState.PLAYING)
@@ -55,6 +57,7 @@ func _ready() -> void:
 	hud.build(hero, book)
 	add_child(overlay)
 	overlay.setup(self)
+	hud.leads.requested.connect(overlay.tasks)
 	story = Story.new(self, overlay)
 	EventBus.player_died.connect(_on_death)
 	hero.shell_released.connect(_drop_helm)
@@ -244,6 +247,7 @@ func _physics_process(delta: float) -> void:
 	if hero.is_on_floor() and stage.safe_position(hero.position):
 		safe = hero.position
 	stage.hazards.step(delta, hero, safe)
+	book.trail.explore(stage.plan,hero.position,not book.has("vision"))
 	_discover_fire()
 	heal_delay = maxf(0, heal_delay - delta)
 	hud.refresh(stage.guidance(hero.position), stage.closest(hero))
@@ -274,7 +278,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif not hero.is_on_floor():
 			hud.tell("落地后按 K 互动",1.4)
-	elif event is InputEventKey and event.keycode == KEY_Q:
+	elif event is InputEventKey and Settings.keys.matches(event,"drink"):
 		drink()
 		get_viewport().set_input_as_handled()
 

@@ -19,7 +19,7 @@ func wake() -> void:
 		return
 	awake = true
 	camera = get_viewport().get_camera_2d()
-	_phase("wake", 1.13, "角尖刮着石头" if kind == "ram" else "炉里传来钟声")
+	_phase("wake", 1.45, "角尖刮着石头" if kind == "ram" else "炉里传来钟声")
 	EventBus.boss_encounter_started.emit(kind)
 	GameManager.play_sfx("boss_roar", -2.0, 1.07 if kind == "ram" else 0.77)
 
@@ -49,7 +49,7 @@ func _decide(delta:float,gap:Vector2)->void:
 			_select_attack(gap)
 		return
 	if state in ["recover","stun"]:
-		if timer<=0: _phase("track",.34 if enraged else .52)
+		if timer<=0: _phase("track",.50 if enraged else .71)
 		return
 	if state=="counterwind":
 		if timer>.24: _face(gap.x)
@@ -87,13 +87,13 @@ func _select_attack(gap:Vector2)->void:
 	match selected:
 		"aim":
 			reloaded=kind=="ram" and enraged
-			_phase("aim",.49 if enraged else .66, "压角" if kind=="ram" else "开闸")
+			_phase("aim",.66 if enraged else .83, "压角" if kind=="ram" else "开闸")
 			GameManager.play_sfx("boss_charge" if kind=="ram" else "steam",-4,.87)
 		"leap_ready","lift":
-			_phase(selected,.43 if enraged else .58,"后足蹬地" if kind=="ram" else "吊索收紧")
+			_phase(selected,.58 if enraged else .74,"后足蹬地" if kind=="ram" else "吊索收紧")
 			GameManager.play_sfx("chain" if kind=="warden" else "carapace",-2,.82)
 		"counterwind":
-			_phase("counterwind",.37 if enraged else .49,"低头横扫" if kind=="ram" else "回身")
+			_phase("counterwind",.55 if enraged else .69,"低头横扫" if kind=="ram" else "回身")
 			GameManager.play_sfx("pick_raise",-2,.76)
 		"wind":
 			_prepare_strike()
@@ -108,7 +108,7 @@ func _select_attack(gap:Vector2)->void:
 			for n in [0,-1,1,-2,2]:
 				var x:float=center+105*n
 				if x<west-28 or x>east+28: continue
-				Pulse.vent(get_parent(),hero,Vector2(x,_foot().y),self,.62+.22*absf(n),false,29.,2 if n==0 else 1,126. if n==0 else 94.)
+				Pulse.vent(get_parent(),hero,Vector2(x,_foot().y),self,.77+.22*absf(n),false,29.,2 if n==0 else 1,126. if n==0 else 94.)
 			if enraged:
 				for n in [-1,1]:
 					var x:float=center+52*n
@@ -168,7 +168,7 @@ func _warden(gap:Vector2)->void:
 		"drop": _flight()
 		"salvo":
 			var limit:=5 if enraged else 3
-			if shot<limit and timer<duration-.425-shot*.158:
+			if shot<limit and timer<duration-.60-shot*.158:
 				var aim:=target+Vector2(direction*[0,92,-92,172,-172][shot],0)
 				Pulse.cast(get_parent(),hero,position+Vector2(direction*24,-16),aim,self,.11*shot)
 				shot+=1

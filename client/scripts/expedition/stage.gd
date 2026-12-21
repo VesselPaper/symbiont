@@ -17,6 +17,8 @@ var book: Journal
 var dressing: Dressing
 var fixtures: Array[Landmark] = []
 var hazards := Hazards.new()
+var silt:=preload("res://scripts/expedition/silt.gd").new()
+var hoist:AnimatableBody2D
 var boss: Champion
 const Passage = preload("res://scripts/expedition/passage.gd")
 var passages: Array[Passage] = []
@@ -56,12 +58,20 @@ func build(room: Plan, journal: Journal) -> void:
 			add_child(landmark)
 	add_child(hazards)
 	hazards.configure(plan)
+	add_child(silt)
+	hazards.splashed.connect(silt.splash)
 	_sync_steam()
 
 func _sync_steam() -> void:
+	hazards.flooded=plan.id=="cistern" and book.has("west")
 	hazards.vented = plan.id=="cistern" and book.has("west") and book.has("east")
 
 func populate(hero) -> void:
+	silt.attach(plan,hero)
+	if plan.id=="cistern":
+		hoist=preload("res://scripts/expedition/hoist.gd").new()
+		hoist.prepare(hero,book)
+		add_child(hoist)
 	if plan.id not in ["smithy","shed"]:
 		var near := preload("res://scripts/expedition/cavern.gd").new()
 		add_child(near)
@@ -78,7 +88,8 @@ func populate(hero) -> void:
 		foe.configure(spec, hero)
 		foe.slain.connect(killed.emit)
 		add_child(foe)
-		if foe.boss:
+		# 黏菌只跳在自己的石床上，落地时也不会挂在头顶的单向薄台上。
+		if foe.boss or foe.kind == "sprout":
 			for tile in get_node("Surfaces").get_children():
 				if tile.is_in_group("thin_floor"):
 					foe.add_collision_exception_with(tile)

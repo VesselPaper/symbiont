@@ -40,7 +40,8 @@ static func unveil(node:Control,from:Vector2,delay:=.0,seconds:=.31,alpha:=.0)->
 
 static func label(parent: Node, value: String, box: Rect2, pixels := 20, color := PAPER, align := HORIZONTAL_ALIGNMENT_LEFT, wrap := false) -> Label:
 	var text := Label.new()
-	text.text = value
+	var prefs:=parent.get_tree().root.get_node_or_null("Settings") if parent.is_inside_tree() else null
+	text.text = prefs.keys.render(value) if prefs else value
 	text.position = box.position
 	text.size = box.size
 	text.horizontal_alignment = align

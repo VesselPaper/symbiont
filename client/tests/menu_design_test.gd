@@ -96,7 +96,7 @@ func _run() -> void:
 	await _capture("confirm")
 	main._settings()
 	var slider := root.gui_get_focus_owner() as HSlider
-	_check(slider != null,"声音设置应立刻聚焦音量滑杆")
+	_check(slider != null,"画面和声音应立刻聚焦音量滑杆")
 	if slider != null:
 		_check(slider.get_node(slider.focus_neighbor_bottom) is HSlider,"声音滑杆可用方向键逐项切换")
 	await _capture("settings")

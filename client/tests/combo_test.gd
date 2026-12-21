@@ -14,6 +14,7 @@ var _player: CharacterBody2D
 var _failed := false
 
 func _initialize() -> void:
+	OS.set_environment("SYMBIONT_NO_AUTOSAVE","1")
 	_run()
 
 func _run() -> void:
@@ -38,7 +39,7 @@ func _run() -> void:
 	_check(absf(_timer() - 0.42) < TOL, "第一段动作时长不是 0.42（实际 %.2f）" % _timer())
 	await _wait(0.05)
 	# 主角整帧放大 1.5 倍后斩痕随之上提，剑尖从原点略上方扫过也算正前方
-	_check(_arc_tip().x>5 and _arc_tip().y>-5 and _arc_width()>50, "横劈应扫过正前方")
+	_check(_arc_tip().x>=5 and _arc_tip().y>-5 and _arc_width()>60, "横劈应扫过正前方")
 
 	# ---- 第二段：反手上撩（过了最短间隔、还在窗口里）----
 	await _wait(0.30)

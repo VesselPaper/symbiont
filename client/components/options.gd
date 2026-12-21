@@ -27,12 +27,28 @@ static func build(page: Control) -> Array[HSlider]:
 		sliders.append(slider)
 		var line:=Ui.label(page,str(int(slider.value))+"%",Rect2(996,y+12,141,56),21,MenuStyle.COPPER,Ui.RIGHT)
 		slider.value_changed.connect(_adjust.bind(i,line))
-	Ui.label(page,"减弱冲击",Rect2(138,463,202,46),23)
-	Ui.label(page,"降低震动、光闪和菜单位移",Rect2(377,467,518,42),18,Ui.FOG)
-	var motion:=Ui.button(page,"已开启" if Settings.reduced_motion else "已关闭",Rect2(967,459,169,49),func():pass)
+	Ui.label(page,"显示模式",Rect2(138,463,202,46),23)
+	var display:=Ui.button(page,"全屏" if Settings.fullscreen else "窗口",Rect2(967,459,169,49),func():pass)
+	display.name="Fullscreen"
+	display.pressed.connect(_fullscreen.bind(display))
+	Ui.label(page,"减弱冲击",Rect2(138,518,202,46),23)
+	Ui.label(page,"降低震动、光闪和菜单位移",Rect2(377,522,518,42),18,Ui.FOG)
+	var motion:=Ui.button(page,"已开启" if Settings.reduced_motion else "已关闭",Rect2(967,514,169,49),func():pass)
 	motion.name="ReducedMotion"
 	motion.pressed.connect(_motion.bind(motion))
+	var bindings:=Ui.button(page,"键位设置",Rect2(366,604,195,50),func():pass)
+	bindings.name="Keyboard"
+	bindings.pressed.connect(_bindings.bind(page,bindings))
 	return sliders
+
+static func _bindings(page:Control,opener:Button)->void:
+	if page.has_node("KeyBindings"):return
+	var board:=preload("res://components/key_bindings.gd").new()
+	board.open(page,opener)
+
+static func _fullscreen(b:Button)->void:
+	Settings.set_fullscreen(not Settings.fullscreen)
+	b.text="全屏" if Settings.fullscreen else "窗口"
 
 static func _motion(b:Button)->void:
 	Settings.reduced_motion=not Settings.reduced_motion
@@ -56,7 +72,9 @@ static func wire_focus(sliders: Array[HSlider], back: Button) -> void:
 	var order: Array[Control] = []
 	for slider in sliders:
 		order.append(slider)
+	order.append(back.get_parent().get_node("Fullscreen"))
 	order.append(back.get_parent().get_node("ReducedMotion"))
+	order.append(back.get_parent().get_node("Keyboard"))
 	order.append(back)
 	for i in order.size():
 		var item := order[i]

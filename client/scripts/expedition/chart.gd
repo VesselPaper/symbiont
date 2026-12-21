@@ -18,7 +18,7 @@ const PAPER=preload("res://assets/art/hollows/ledger.png")
 const SMOKE=Color("030910")
 const COPPER=Color("ffa771")
 const TIDE=Color("8bf9f4")
-const MAX_ZOOM:=5.
+const MAX_ZOOM:=7.6
 const LABELS={"pool":"回水廊","gallery":"白骨栈道","smithy":"铁匠铺","shed":"矿车棚","warden":"鸣钟深处"}
 const SIGNS=["fire","cart","keeper","priest","engineer","altar","lift","lever","console","bell"]
 const NAMES={"memory":"卷页","fire":"火堆","cart":"矿车站","keeper":"守灯人","priest":"祭司","engineer":"机械师","altar":"石眼","lift":"升降机","fuse":"齿芯","lever":"扳柄","sword":"旧剑","part":"调压器","console":"绞盘","bell":"钟绳","tonic":"药剂","tag":"名牌","valve":"阀轮"}
@@ -39,6 +39,10 @@ var age:=0.
 var entries:Array[Dictionary]=[]
 var mouse_enabled:=false
 var foot:Label
+var opening:=false
+var overview_zoom:=1.
+var overview_origin:=Vector2.ZERO
+const SCREEN_MID:=Vector2(640.,360.)
 
 func build(journal,where:Vector2)->void:
 	book=journal
@@ -58,6 +62,7 @@ func build(journal,where:Vector2)->void:
 	ink.map=map
 	ink.book=book
 	add_child(ink)
+	ink.trace_rooms()
 	var drawings:=Node2D.new()
 	ink.add_child(drawings)
 	drawings.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -73,7 +78,7 @@ func build(journal,where:Vector2)->void:
 	Ui.shade(page,Rect2(0,538,1280,182),Color("040a0c00"),Color("02060bf2"))
 	Ui.heading(page,"井下舆图",Rect2(103,16,320,73),46)
 	Ui.rule(page,Vector2(449,46),382)
-	Ui.label(page,"探 明    %02d   /   %02d"%[book.visited.size(),Atlas.ROOMS.size()],Rect2(872,25,281,38),18,Ui.GOLD,Ui.RIGHT)
+	Ui.label(page,"足 迹    %02d   /   %02d"%[book.visited.size(),Atlas.ROOMS.size()],Rect2(872,25,281,38),18,Ui.GOLD,Ui.RIGHT)
 	percent=Ui.label(page,"",Rect2(975,60,175,26),14,Ui.FOG,Ui.RIGHT)
 	label=Ui.label(page,"",Rect2(335,578,886,42),19,Ui.PAPER,Ui.RIGHT)
 	label.add_theme_font_override("font",Ui.inscription())
@@ -86,27 +91,35 @@ func build(journal,where:Vector2)->void:
 	legend.draw.connect(_legend.bind(legend))
 	for id in map.plans:
 		for site in map.plans[id].sites:
-			if site.kind not in SIGNS:continue
+			if site.kind not in SIGNS or not book.trail.knows(id,site.pos-Vector2(0,14)):continue
 			if site.kind=="fire" and not book.knows_fire(id):continue
 			if site.kind in ["engineer","keeper","priest"] and Leads.actor(book,site.kind)==Leads.Mark.NONE:continue
 			entries.append({"pos":Survey.at(id,site.pos)-Vector2(0,3),"type":site.kind,"id":site.id,"room":id})
 	fit()
+	overview_zoom=zoom
+	overview_origin=origin
+	if Settings.reduced_motion:locate()
+	else:opening=true
 
 func fit()->void:
+	opening=false
 	var box:=map.known.grow(30)
 	for id in map.plans:
+		if book.trail.counters[id]<96:continue
 		var a:Array=PRINT_LAYOUT[id]
 		box=box.merge(Rect2(Vector2(a[1],a[2])-Vector2.ONE*a[3]*.5,Vector2.ONE*a[3]))
-	zoom=clampf(minf(1224./box.size.x,465./box.size.y),.94,3.26)
+	zoom=clampf(minf(1224./box.size.x,465./box.size.y),.88,5.1)
 	origin=size*.5-box.get_center()*zoom
 	_redraw_map()
 
 func locate()->void:
+	opening=false
 	zoom=maxf(3.2,zoom)
-	origin=size*.5-player_pos*zoom
+	origin=SCREEN_MID-position-player_pos*zoom
 	_redraw_map()
 
 func zoom_at(point:Vector2,factor:float)->void:
+	opening=false
 	var new_value:=clampf(zoom*factor,.88,MAX_ZOOM)
 	origin=point-(point-origin)*(new_value/zoom)
 	zoom=new_value
@@ -126,6 +139,7 @@ func _redraw_map()->void:
 func _input(event:InputEvent)->void:
 	if not is_visible_in_tree():return
 	if event is InputEventKey and event.pressed:
+		if Settings.keys.matches(event,"map") or Settings.keys.matches(event,"interact"):return
 		match event.keycode:
 			KEY_PLUS,KEY_EQUAL,KEY_KP_ADD:zoom_at(size*.5,1.21)
 			KEY_MINUS,KEY_KP_SUBTRACT:zoom_at(size*.5,1./1.21)
@@ -138,7 +152,9 @@ func _input(event:InputEvent)->void:
 
 func _gui_input(event:InputEvent)->void:
 	if event is InputEventMouseButton:
-		if event.button_index==MOUSE_BUTTON_LEFT:dragging=event.pressed
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			dragging=event.pressed
+			if dragging:opening=false
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:zoom_at(event.position,1.22)
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom_at(event.position,1./1.22)
 		elif event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:fit()
@@ -152,7 +168,15 @@ func _gui_input(event:InputEvent)->void:
 func _process(dt:float)->void:
 	age+=dt
 	var axis:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	if opening and age>.28:
+		var t:=smoothstep(.28,1.09,age)
+		var focus:=minf(overview_zoom*1.53,MAX_ZOOM)
+		zoom=lerpf(overview_zoom,focus,t)
+		origin=overview_origin.lerp(SCREEN_MID-position-player_pos*focus,t)
+		_redraw_map()
+		if t>=1.:opening=false
 	if axis.length_squared()>.1:
+		opening=false
 		origin-=axis*dt*448.
 		mouse_enabled=false
 		_redraw_map()
@@ -161,6 +185,7 @@ func _process(dt:float)->void:
 func _prints(node:Node2D)->void:
 	var span:=PRINTS.get_width()/4.
 	for id in map.plans:
+		if book.trail.counters[id]<96:continue
 		var a:Array=PRINT_LAYOUT[id]
 		var diameter:float=a[3]
 		var region:=Rect2(Vector2(int(a[0])%4,floori(a[0]/4.))*span+Vector2.ONE*5.,Vector2.ONE*(span-10.))
@@ -181,14 +206,14 @@ func _pins()->void:
 	var tip:String=book.objective()
 	var place:String=book.room
 	for id in map.plans:
-		var rect:=Survey.bounds(id)
+		var cut:Rect2=book.trail.bounds[id]
+		var rect:=Rect2(Survey.ORIGIN[id]+cut.position*Survey.S,cut.size*Survey.S)
 		if rect.has_point((pos-origin)/zoom):place=id
 		var at:=origin+Vector2(rect.get_center().x,rect.position.y)*zoom
 		var name_line:String=LABELS.get(id,Atlas.title(id)) if zoom<1.4 else Atlas.title(id)
 		var color:=Atlas.tone(id)
 		if id==book.room:color=TIDE
-		var dy:float=_roof_pos(id,49./zoom)*zoom
-		at.y+=dy-11.
+		at.y-=11.
 		if at.y<19 and at.y>-30:at.y=19
 		if at.distance_to(player)<55.:at.y-=26
 		if id=="well":at+=Vector2(0,-6)
@@ -227,16 +252,7 @@ func _pins()->void:
 	if place!=hovered:
 		hovered=place
 		detail.text=Atlas.area(hovered)+"    /    "+Atlas.title(hovered)
-	if tip!=label.text:label.text=tip
-
-func _roof_pos(id:String,width:float)->float:
-	var floor_y:=6000.
-	var middle:=Survey.bounds(id).size.x*.5
-	for surface in map.plans[id].surfaces:
-		var rect:Rect2=surface.box
-		if rect.position.y<=0. and rect.position.x*Survey.S<=middle+width and rect.end.x*Survey.S>=middle-width:
-			floor_y=minf(floor_y,rect.end.y*Survey.S)
-	return floor_y if floor_y<5800. else 0.
+	if tip!=label.text:label.text=Settings.keys.render(tip)
 
 func _inscribe(line:String,p:Vector2,tint:Color,pixels:int)->void:
 	var font:=Ui.inscription()

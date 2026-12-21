@@ -1,6 +1,8 @@
 extends Control
 ## 只有进入交互范围，场景上才出现带按键的短签。标记跟随物品，不追随相机的震动补间。
 const Ui=preload("res://components/folio.gd")
+const Hint=preload("res://scripts/expedition/hint_script.gd")
+var plate_width:=31.
 var caption:Label
 var cap:Label
 var previous:=0
@@ -30,10 +32,16 @@ func locate(point,zoom:float)->void:
 		elapsed=0.
 		previous=point.get_instance_id()
 	var line:String=point.prompt()
-	if caption.text!=line:
+	var binding:String=Settings.keys.name_for("interact")
+	if caption.text!=line or cap.text!=binding:
 		caption.text=line
+		cap.text=binding
+		plate_width=maxf(30.,ceilf(Ui.FONT.get_string_size(binding,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+15.)
+		cap.position=Vector2(4.,2.)
+		cap.size=Vector2(plate_width,34.)
+		caption.position.x=plate_width+16.
 		caption.size.x=ceilf(Ui.inscription().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+6.
-		size=Vector2(caption.size.x+48.,39.)
+		size=Vector2(caption.size.x+plate_width+22.,39.)
 		shade.size.x=size.x+58.
 		queue_redraw()
 	show()
@@ -51,7 +59,7 @@ func _draw()->void:
 	var w:=size.x
 	var points:=PackedVector2Array([Vector2(-1,7),Vector2(9,1),Vector2(w-7,1),Vector2(w,8),Vector2(w,32),Vector2(w-12,37),Vector2(6,37),Vector2(-1,30)])
 	draw_colored_polygon(points,Color("080c14de"))
-	draw_line(Vector2(38,36),Vector2(w-9,36),Color("d6b77f7e"),1.,true)
-	draw_arc(Vector2(20,19),12,-PI*.89,PI*.89,28,Ui.GOLD,1.35,true)
+	draw_line(Vector2(plate_width+11,36),Vector2(w-9,36),Color("d6b77f7e"),1.,true)
+	Hint.keyplate(self,Rect2(4,4,plate_width,30))
 	var mid:=Vector2(w*.5,38.)
 	draw_polyline(PackedVector2Array([mid+Vector2(-6,1),mid+Vector2(0,6),mid+Vector2(6,1)]),Ui.GOLD,1.6,true)

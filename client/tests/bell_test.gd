@@ -111,16 +111,28 @@ func run()->void:
 	print("after break ",boss.cooldown," floor ",boss.is_on_floor()," state ",boss.state)
 	check(boss.state=="track","boss recovered naturally")
 	stand(903)
+	boss.recent_dive=0.
+	boss.high_cooldown=0.
+	boss._phase("track",1.1)
 	hero.position=boss.position+Vector2(-30,-125)
 	hero.velocity=Vector2(0,55)
-	hero.safety_timer=0
 	await frames(9)
-	print("sky ",boss.state,hero.position,boss.position)
-	check(boss.state=="high_ready","anti air tell")
+	check(boss.state=="track" and boss.overhead_time==0.,"jumping alone never triggers uppercut")
+	hero.position=boss.position+Vector2(-24,-86)
+	hero._start_pogo()
+	boss.take_damage(5)
+	hero._end_pogo()
+	for i in 15:
+		hero.position=boss.position+Vector2(-24,-105)
+		hero.velocity=Vector2.ZERO
+		await physics_frame
+	check(boss.state=="high_ready" and boss.timer>.40,"diver has time to evade")
 	await shot("high")
-	hero.position=boss.position+Vector2(-24,-115)
-	hero.velocity=Vector2.ZERO
-	await frames(18)
+	for i in 34:
+		hero.position=boss.position+Vector2(-24,-115)
+		hero.velocity=Vector2.ZERO
+		if i==15:check(hero.hp==5,"no damage during tell")
+		await physics_frame
 	check(hero.hp==3,"anti air contact")
 	await shot("hook")
 	boss._prepare_strike()

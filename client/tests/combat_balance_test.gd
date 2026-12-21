@@ -31,11 +31,11 @@ func _run() -> void:
 
 	# 1. 普通怪物及白壳数据库血量核验
 	var expected_hp := {
-		"hollow_sprout": 15,
-		"hollow_moth": 20,
-		"hollow_skeleton": 35,
-		"hollow_crab": 35,
-		"hollow_spitter": 25,
+		"hollow_sprout": 10,
+		"hollow_moth": 15,
+		"hollow_skeleton": 20,
+		"hollow_crab": 25,
+		"hollow_spitter": 20,
 		"hollow_ram": 120,
 		"hollow_warden": 300,
 	}

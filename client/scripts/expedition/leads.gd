@@ -52,7 +52,7 @@ static func lead(book,limbs:int=-1)->Array:
 	return ["归途","升降机可以走了。也可以先把\n三块名牌带回落钟井。"]
 
 static func errand(book)->String:
-	if book.has("names"):return "" if book.has("relic") else "守灯人抄下了名字。把名牌带回落钟井。"
+	if book.has("names"):return "" if book.has("relic") else "把名牌带回落钟井。" if book.has("warden") else "三块名牌先收好。等钟声停了，再回井底。"
 	var n:int=book.tally(TAGS)
 	if n==3:return "名牌已集齐，交给守灯人。"
 	if not book.has("request"):return "守灯人好像有话要说。" if book.room=="village" else ""
@@ -60,6 +60,61 @@ static func errand(book)->String:
 	for i in TAGS.size():
 		if not book.has(TAGS[i]):remaining.append(["骨龛","悬索桥","沉晶井"][i])
 	return "名牌 %d / 3　%s"%[n,"、".join(remaining)]
+
+# 旅记只整理亲眼见过、听过的事。选中哪条线索不会替玩家领取委托。
+static func available(book,limbs:int=-1)->Array[Dictionary]:
+	var main:=lead(book,limbs)
+	var rows:Array[Dictionary]=[]
+	var note:="衣服还是湿的。父亲也从这口井摔下来过吗？"
+	if book.has("warden"):note="钟停下了。升降机的缆绳还在轻轻晃。"
+	elif book.has("oath"):note="余汽已经送出去了。两只轮子要同时咬住，升降机才肯动。"
+	elif book.has("regulator"):note="夏弥在我手心画了一道岔。上面那条过桥，下面那条下井。来回可以搭矿车。"
+	elif book.has("commission"):note="夏弥把钥匙塞给我。她说西阀靠门，东阀在高架上。等缸里不再嘶嘶响，才可以动那枚调压器。"
+	elif book.has("ram"):note="白壳倒下的地方，能看见几扇亮着灯的窗户。街上有人在打铁。"
+	elif book.has("vine"):note="水声一路往上。越往高处走，石壁上的撞痕越深。"
+	elif book.has("vision"):note="我看见了。原来刚才拍在脸上的，是从高处垂下的树根。"
+	rows.append({"id":"main","kind":"归 途","title":main[0],"clue":main[1],"note":note,"icon":"sword"})
+	var count:int=book.tally(TAGS)
+	if not (book.has("names") and book.has("relic")) and (book.has("request") or count>0 or book.has("names") or book.visited.has("village")):
+		var hint:="去守灯街，问问守灯人。"
+		note="街口的灯一直亮着。守灯人像是在等谁回来。"
+		if book.has("names"):
+			hint="把名牌带回落钟井，嵌进井壁的凹痕。" if book.has("warden") else "先让鸣钟守卫停下。等钟声歇了，再回落钟井。"
+			note="守灯人把三个名字一笔一画地抄了下来，又把牌子还给了我。"
+		elif count==3:
+			hint="名牌齐了。带去给守灯人认一认。"
+			note="三块牌子，三种刻字的手法。把煤灰擦干净，依稀能辨出人名。"
+		elif book.has("request"):
+			var places:PackedStringArray=[]
+			for i in TAGS.size():
+				if not book.has(TAGS[i]):places.append(["无名骨龛的高台","悬索桥上方","沉晶井的蓝晶坡"][i])
+			hint="再去"+"、".join(places)+"找找。"
+			note="「每盏灯，都有个等它的人。」守灯人托我找回三块矿工的名牌。"
+		rows.append({"id":"tags","kind":"委 托","title":"等灯的人　%d / 3"%count,"clue":hint,"note":note,"icon":"tag"})
+	var read:int=book.tally(book.SLIPS)
+	if read>0 and read<3:
+		var parts:PackedStringArray=[]
+		for i in book.SLIPS.size():
+			if not book.has(book.SLIPS[i]):parts.append(["井底","守灯街","空矿车旁"][i])
+		rows.append({"id":"pages","kind":"旧 事","title":"迟来的收工钟　%d / 3"%read,
+			"clue":"去"+"、".join(parts)+"找交班的残页。","note":"三张纸的边缘可以拼在一起。收好的那几页，翻开行囊还能再读。","icon":"letter"})
+	if (book.has("name_cut") or book.has("echo") or book.has("mailbox")) and not book.has("warned"):
+		var hint:="回白骨栈道，看看木梁上的刻痕。"
+		note="礼堂里有个旧信匣。两片铜舌，三道凹痕。"
+		if book.has("echo"):
+			hint="拿着父亲的回信，去问礼堂祭司。"
+			note="「要是哪天我敲错了，哪怕声音再像，也别开门。」这行字确实是父亲写的。"
+		elif book.has("name_cut"):
+			hint="去礼堂，试试木梁上刻的敲门声。"
+			note="父亲回家总是这么敲门。长长的一下，再轻轻敲两下。"
+		rows.append({"id":"echo","kind":"家 书","title":"三声叩门","clue":hint,"note":note,"icon":"clapper"})
+	return rows
+
+static func pinned(book,limbs:int=-1)->Dictionary:
+	var list:=available(book,limbs)
+	for row in list:
+		if row.id==book.tracked:return row
+	return list[0]
 
 # 人物头顶和地图共用图形，记号的轮廓也能区分交谈、交付和抉择。
 static func draw_mark(canvas: CanvasItem, p: Vector2, task: int, scale := 1.0) -> void:

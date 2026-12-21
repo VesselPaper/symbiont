@@ -2,6 +2,8 @@ extends Node2D
 ## 同一段时钟直接驱动警示、汽流高度和受伤区间，暂停时全部冻结。
 const Plan = preload("res://scripts/expedition/room_plan.gd")
 const Art = preload("res://scripts/expedition/illustrations.gd")
+signal splashed(point:Vector2)
+var flooded:=false
 const PERIOD := 3.15
 const WARNING := 1.55
 const BURST := 2.21
@@ -25,7 +27,7 @@ func step(delta: float, hero, safe: Vector2) -> void:
 		return
 	var bounds := Rect2(hero.position - Vector2(6, 12), Vector2(12, 25))
 	for hazard in room.hazards:
-		if hazard.kind=="steam" and vented: continue
+		if hazard.kind=="steam" and _cold(hazard.box): continue
 		var area: Rect2 = hazard.box
 		var t := fposmod(time + hazard.phase, PERIOD)
 		if hazard.kind == "steam" and t >= BURST and t < BURST + delta and hero.position.distance_to(area.get_center()) < 320:
@@ -33,6 +35,8 @@ func step(delta: float, hero, safe: Vector2) -> void:
 		if not area.intersects(bounds):
 			continue
 		if hazard.kind == "river":
+			splashed.emit(Vector2(hero.position.x,area.position.y))
+			GameManager.play_sfx("water_fall",-3.)
 			hero.take_damage(1)
 			if not hero._is_dead:
 				hero.traversal.reset(hero)
@@ -53,11 +57,15 @@ func _draw() -> void:
 		else:
 			_jet(hazard.box, fposmod(time + hazard.phase, PERIOD))
 
+func _cold(box:Rect2)->bool:
+	return vented or (flooded and box.position.x<room.size.x*.5)
+
 func _jet(box: Rect2, phase: float) -> void:
 	var x := box.position.x
 	var floor_y := box.end.y
 	var w := box.size.x
-	if vented: phase=0.0
+	var cold:=_cold(box)
+	if cold:phase=0.0
 	var hot := phase >= BURST and phase < STOP
 	var warning := phase >= WARNING and phase < BURST
 	var tint := Color("ffc975") if warning else Color("ff7651") if hot else Color("baaea0")
@@ -65,7 +73,12 @@ func _jet(box: Rect2, phase: float) -> void:
 	draw_rect(Rect2(x, floor_y, w, 4), Color("976547"))
 	for n in range(7):
 		draw_rect(Rect2(x + w * n / 7.0, floor_y - 1, w / 11, 4), tint)
-	if vented: return
+	if cold:
+		for i in 12:
+			var u:=fposmod(time*1.54+i*.217,1.)
+			var point:=Vector2(x+w*fposmod(i*.731,1.)+sin(i*2.)*u*7.,floor_y-sin(u*PI)*(3.+i%5))
+			draw_line(point,point+Vector2(1.,1.2),Color("80e6d9",.48*(1.-u)),.92,true)
+		return
 	if warning or hot:
 		draw_rect(box, Color(tint, 0.1 if hot else 0.058))
 		var glow := (sin(time * 32) * 0.15 + 0.55) if warning else 0.7

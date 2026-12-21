@@ -21,7 +21,9 @@ var wick := 0
 var elapsed := 0.0
 var deaths := 0
 var kills := 0
+var tracked := "main"
 var visited: Dictionary = {}
+var trail := preload("res://scripts/expedition/discovery.gd").new()
 var marks: Dictionary = {}
 var absent: Dictionary = {}
 
@@ -105,7 +107,7 @@ func lock_reason(rule: String) -> String:
 	return ""
 
 func objective() -> String:
-	return str(Leads.lead(self)[1]).replace("\n","")
+	return str(Leads.pinned(self).clue).replace("\n","")
 
 func mobility_hint() -> String:
 	if has("graft"): return "在边缘按 Shift 跃上高处的木台"
@@ -120,7 +122,7 @@ func to_dict() -> Dictionary:
 		"ore": ore, "tonics": tonics, "weapon_level": weapon_level, "wick": wick,
 		"elapsed": elapsed, "deaths": deaths,
 		"kills": kills, "visited": visited.duplicate(), "marks": marks.duplicate(),
-		"absent": absent.duplicate(),
+		"absent": absent.duplicate(), "explored": trail.pack(), "tracked": tracked,
 	}
 
 func restore(data: Dictionary) -> void:
@@ -149,3 +151,6 @@ func restore(data: Dictionary) -> void:
 		set_mark("forged")
 	absent = data.get("absent", {}).duplicate()
 	visit(room, entry)
+	trail.restore(data.get("explored", {}), visited)
+	tracked = str(data.get("tracked", "main"))
+	tracked = Leads.pinned(self).id

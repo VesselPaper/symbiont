@@ -52,6 +52,3 @@ Desktop.ini
 
 # ---------- 音频素材（运行时下载，不进仓库） ----------
 tools/audio/audio_samples/
-
-# ---------- 角色动作预览草稿（仅本地预览，不进仓库） ----------
-art/sprites_src/player/anim_preview/

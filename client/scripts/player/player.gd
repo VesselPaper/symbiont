@@ -149,6 +149,7 @@ enum AttackAnimation { SIDE, AIR, OVERHEAD }
 const CROWN_BOX := {"offset": Vector2(16,-41), "size": Vector2(70,52)}
 var _aerial_swing := false
 var _footfall := 0
+var ground_voice:Callable
 const SIDE_ATTACK_SHEETS := ["attack_side", "attack_rise", "attack_thrust"]
 var _attack_anim_kind := AttackAnimation.SIDE
 var _attack_running := false    # 本次横砍是不是跑着砍（决定动作和是否保留冲量）
@@ -322,9 +323,9 @@ func _try_start_attack() -> void:
 	var airborne := not is_on_floor()
 	if airborne and controls.down:
 		_start_pogo()
-	elif airborne:
-		# 空中两种短刀都不消费地面连段，也不把下一刀跳到第三段。
-		_start_side_slash(0,controls.up,true)
+	elif controls.up or airborne:
+		# 上劈和空中横斩独立于地面三连，落地与起跳都不改变已经选定的出招。
+		_start_side_slash(0, controls.up, airborne)
 	else:
 		_start_side_slash(_combo_advance())
 	if airborne:
@@ -593,7 +594,7 @@ func _show_combat_pose(delta := 0.0) -> bool:
 	var side := not air
 	var key: String = SIDE_ATTACK_SHEETS[_combo_step] if side else "attack_air"
 	if _attack_anim_kind == AttackAnimation.OVERHEAD:
-		key = "attack_high"
+		key = "attack_high" if _aerial_swing else "attack_crown"
 	elif _aerial_swing and side:
 		key = "attack_glide"
 	var index := Timeline.strike_phase(age,_attack_anim_total,ATTACK_ACTIVE_TIME,air,_pogo_active,_hitstop_timer>0)
@@ -719,7 +720,9 @@ func _update_footsteps(delta: float) -> void:
 		return
 	_step_timer -= delta
 	if _step_timer <= 0.0:
-		GameManager.play_sfx(["step","step2","step3","step4"][_footfall % 4],-12.0)
+		var tone:String=ground_voice.call(global_position+Vector2(0,13)) if ground_voice.is_valid() else ""
+		var sound:String=["step","step2","step3","step4"][_footfall%4] if tone=="" else "tread_"+tone+str(1+_footfall%2)
+		GameManager.play_sfx(sound,-12.0 if tone=="" else -9.5)
 		foot_on_stone.emit(global_position + Vector2(0, 13), .89)
 		_footfall += 1
 		_step_timer = clampf(50.0 / maxf(absf(velocity.x), 20.0), 0.18, 0.55)
@@ -819,7 +822,7 @@ func _start_side_slash(stage: int = 0, overhead := false, airborne := false) -> 
 	_attack_active_timer = ATTACK_ACTIVE_TIME
 	_attack_anim_timer = AIR_ATTACK_RECOVERY if airborne else COMBO_STAGE_TIME[_combo_step]
 	_attack_anim_total = _attack_anim_timer
-	_combo_window = 0.0 if airborne else _attack_anim_total + COMBO_WINDOW
+	_combo_window = 0.0 if airborne or overhead else _attack_anim_total + COMBO_WINDOW
 	_attack_anim_kind = AttackAnimation.OVERHEAD if overhead else AttackAnimation.SIDE
 
 	# 每段换判定框：上撩偏上、前刺更远更窄
@@ -831,7 +834,7 @@ func _start_side_slash(stage: int = 0, overhead := false, airborne := false) -> 
 		(side_shape.shape as RectangleShape2D).size = _side_hitbox_size
 
 	# 跑着砍 / 站着砍：动作、冲量、是否钉住脚都不一样
-	_attack_running = _combo_step == 0 and is_on_floor() and absf(velocity.x) > RUN_SLASH_SPEED
+	_attack_running = not overhead and _combo_step == 0 and is_on_floor() and absf(velocity.x) > RUN_SLASH_SPEED
 	if _attack_running:
 		_attack_root_timer = 0.0
 		# 补前冲但不超过跑速上限：否则连砍就能跑得比跑步还快
@@ -847,7 +850,7 @@ func _start_side_slash(stage: int = 0, overhead := false, airborne := false) -> 
 	_hit_this_swing.clear()
 	_pogo_active = false
 	_slash.rotation = RUN_SLASH_ARC_ROT if _attack_running else 0.0
-	var cue: String = "rising_cut" if overhead else ["swing","rising_cut","thrust"][_combo_step]
+	var cue: String = ("crown" if is_on_floor() else "rising_cut") if overhead else ["swing","rising_cut","thrust"][_combo_step]
 	GameManager.play_sfx(cue,-2.0,1.14 if overhead else COMBO_STAGE_PITCH[_combo_step])
 	_trail_started = false
 

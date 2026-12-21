@@ -1,7 +1,8 @@
 extends Control
-## 旅记短笺。战斗时收起，玩家按 L 可以自行展开。
+## 旅记短笺。战斗时收起，按线索键打开整册。
 const Ui=preload("res://components/folio.gd")
 const Leads=preload("res://scripts/expedition/leads.gd")
+signal requested
 var head:Label
 var clue:Label
 var other:Label
@@ -29,7 +30,18 @@ func setup(journal)->void:
 	clue.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	clue.add_theme_constant_override("line_spacing",5)
 	other=Ui.label(self,"",Rect2(0,96,391,30),16,Ui.SEA,Ui.RIGHT)
+	var tab:=Control.new()
+	tab.position=Vector2(44,0)
+	tab.size=Vector2(363,39)
+	tab.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	tab.gui_input.connect(_click)
+	add_child(tab)
 	_refresh()
+
+func _click(event:InputEvent)->void:
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:
+		requested.emit()
+		accept_event()
 
 func show_story(in_fight:bool,prologue:bool)->void:
 	if in_fight!=fight:manual=false
@@ -44,18 +56,22 @@ func toggle()->void:
 	show_story(fight,opening)
 
 func _refresh()->void:
-	var data:=Leads.lead(book,GameManager.monster_limb_count)
-	if head.text!=data[0] or clue.text!=data[1]:
+	key.text=Settings.keys.name_for("tasks")
+	key.add_theme_font_size_override("font_size",13 if key.text.length()<3 else 10)
+	var data:=Leads.pinned(book,GameManager.monster_limb_count)
+	if head.text!=data.title or clue.text!=data.clue:
 		accent=.71
-		head.text=data[0]
-		clue.text=data[1]
-	other.text=Leads.errand(book)
+		head.text=data.title
+		clue.text=data.clue
+		# 手写断行留给主线，其余长地名按字自动换行。
+		clue.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	other.text=Leads.errand(book) if data.id=="main" else ""
 	var open:bool=not folded or fight
 	clue.visible=open
 	other.visible=open and other.text!=""
 	other.position.y=95 if clue.text.contains("\n") else 69
 	shade.size.y=47 if not open else other.position.y+(40. if other.visible else 11.)
-	key.tooltip_text="收起线索" if open else "展开线索"
+	key.tooltip_text="展开旅记，选择追踪的线索"
 	queue_redraw()
 
 func _process(dt:float)->void:

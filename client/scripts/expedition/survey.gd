@@ -37,10 +37,11 @@ var known:Rect2
 
 func _init(book)->void:
 	for id in book.visited:
-		if not ORIGIN.has(id):continue
+		if not ORIGIN.has(id) or not book.trail.bounds.has(id):continue
 		var plan=Atlas.make(id)
 		plans[id]=plan
-		var paper:=Rect2(ORIGIN[id],plan.size*S)
+		var explored:Rect2=book.trail.bounds[id]
+		var paper:=Rect2(ORIGIN[id]+explored.position*S,explored.size*S)
 		known=known.merge(paper) if known.has_area() else paper
 	for code in ROUTES:
 		var a:String=code.get_slice("/",0)
@@ -48,6 +49,9 @@ func _init(book)->void:
 		if not plans.has(a) and not plans.has(b):continue
 		var start=plans.get(a) if plans.has(a) else Atlas.make(a)
 		var end=plans.get(b) if plans.has(b) else Atlas.make(b)
+		var found_a:bool=book.trail.knows(a,start.exits[b].pos-Vector2(0,14))
+		var found_b:bool=book.trail.knows(b,end.exits[a].pos-Vector2(0,14))
+		if not found_a and not found_b:continue
 		var rule:String=start.exits[b].rule
 		if rule.is_empty():rule=end.exits[a].rule
 		var points:=PackedVector2Array([at(a,start.exits[b].pos)-Vector2(0,4)])
@@ -58,9 +62,9 @@ func _init(book)->void:
 			for k in 7:
 				route.append(points[i-1].cubic_interpolate(points[i],points[maxi(0,i-2)],points[mini(points.size()-1,i+1)],float(k)/7.))
 		route.append(points[-1])
-		var stub:=not plans.has(a) or not plans.has(b)
+		var stub:=not found_a or not found_b
 		if stub:
-			if not plans.has(a):route.reverse()
+			if not found_a:route.reverse()
 			var length:=0.
 			for i in range(1,route.size()):
 				length+=route[i].distance_to(route[i-1])

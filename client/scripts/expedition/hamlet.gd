@@ -81,7 +81,7 @@ static func _shed(r: Plan) -> void:
 	r.exit_to("village", 148, 340)
 	r.point("station", "cart", 880, 580)
 	r.prop("shed_interior", 753, 580)
-	r.hint(880, 566, 150, "轨道前段被落石封死，修好水泵解锁蒸汽矿车后即可通车", "regulator")
+	r.hint(880, 566, 150, "矿车里没有蒸汽。去隔壁问问夏弥。", "regulator")
 
 static func _cistern(r: Plan) -> void:
 	r.stone(0, 477, 404)

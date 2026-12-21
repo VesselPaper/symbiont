@@ -119,7 +119,7 @@ func _draw()->void:
 	p.x=204
 	_relic("tonic",p,27+3*smoothstep(.94,1.25,tonic_time),Color.WHITE if last_tonics>0 else Color("868c91"))
 	_num(str(last_tonics),p+Vector2(18,7),Ui.PAPER if last_tonics>0 else Ui.FOG,18)
-	_num("Q",p+Vector2(38,6),Color(Ui.GOLD,.87),14)
+	_num(Settings.keys.name_for("drink"),p+Vector2(38,6),Color(Ui.GOLD,.87),14)
 	if tonic_time>0:_delta(p,tonic_change,tonic_time)
 	if book.has("regulator"):_ability()
 
@@ -163,4 +163,4 @@ func _ability()->void:
 		var k:=recharge/.36
 		draw_arc(p,r+12*(1.-k),0.,TAU,36,Color(tint,k),1.4,true)
 		_shine(p,64,Color(tint,.41*k))
-	_num("Shift",Vector2(41,163),tint if could_travel else Ui.FOG,14)
+	_num(Settings.keys.name_for("traverse"),Vector2(41,163),tint if could_travel else Ui.FOG,14)

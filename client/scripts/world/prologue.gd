@@ -21,6 +21,8 @@ var sync_timer := 0.0
 var tail := false
 
 func _ready() -> void:
+	Settings.pointer_in_play=false
+	Settings.show_pointer(false)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	Ui.fill(layer, Rect2(0, 0, 1280, 720), Color.BLACK)

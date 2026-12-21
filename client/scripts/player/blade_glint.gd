@@ -21,6 +21,7 @@ func _ready()->void:
 	visible=false
 
 func paint(key:String,dt:float,moving:bool,alpha:float)->void:
+	if key == "attack_crown":key = "attack_high"
 	var data:Array=CUTS[key]
 	var index:int=data[0]
 	rotation=-PI*.65 if key=="attack_high" else PI*.5 if key=="attack_air" else -.12 if moving else 0.0

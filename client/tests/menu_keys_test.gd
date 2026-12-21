@@ -69,7 +69,7 @@ func _run() -> void:
 	await _press(KEY_A)
 	_check(_text() == "井下手册", "A 没往左回到井下手册，实际 " + _text())
 	await _press(KEY_W)
-	_check(_text() == "声音设置", "W 没回到声音设置，实际 " + _text())
+	_check(_text() == "画面和声音", "W 没回到画面和声音，实际 " + _text())
 
 	print("[menu_keys] %s" % ("PASS" if failed == 0 else "FAIL"))
 	quit(0 if failed == 0 else 1)

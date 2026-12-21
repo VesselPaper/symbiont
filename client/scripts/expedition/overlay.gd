@@ -50,6 +50,7 @@ func _clear() -> void:
 func close() -> void:
 	_clear()
 	mode = ""
+	Settings.show_pointer(false)
 	if by_fire: _fire_audio(false)
 	by_fire = false
 	from_pause = false
@@ -61,6 +62,7 @@ func close() -> void:
 func _begin(key: String, title: String, subtitle := "") -> void:
 	_clear()
 	mode = key
+	Settings.show_pointer(true)
 	world.hud.panel.hide()
 	get_tree().paused = true
 	page = Control.new()
@@ -68,7 +70,7 @@ func _begin(key: String, title: String, subtitle := "") -> void:
 	add_child(page)
 	page.size=Vector2(1280,720)
 	if key=="map":
-		GameManager.play_sfx("paper",-8.)
+		GameManager.play_sfx("unfold",-6.)
 		Ui.unveil(page,Vector2.ZERO,0,.27,.25)
 		return
 	if key in ["pact","lost","ending","traveller","rite","bargain"]:return
@@ -140,11 +142,11 @@ func _back() -> void:
 		view.back()
 	elif mode in ["settings","return","controls"]:
 		pause_page()
-	elif mode=="letters" or (mode=="map" and from_bag):
+	elif mode=="letters" or (mode in ["map","tasks"] and from_bag):
 		pack()
-	elif mode in ["bag","map","fires"] and by_fire:
+	elif mode in ["bag","map","tasks","fires"] and by_fire:
 		hearth_page()
-	elif mode in ["map","bag"] and from_pause:
+	elif mode in ["map","bag","tasks"] and from_pause:
 		pause_page()
 	else:
 		close()
@@ -155,22 +157,24 @@ func _input(event: InputEvent) -> void:
 	if mode in ["waking","rite"]:
 		get_viewport().set_input_as_handled()
 		return
-	var code: int = event.keycode
+	if page and page.has_node("KeyBindings"):return
+	var code:int=Settings.keys.code(event)
+	var keys=Settings.keys.codes
 	if mode == "":
 		if world.travelling or world.hud.opening or world.dying:
 			return
-		match code:
-			KEY_ESCAPE: pause_page()
-			KEY_TAB: pack()
-			KEY_M: map_page()
-			KEY_L: world.hud.leads.toggle()
-			_: return
+		if code==KEY_ESCAPE:pause_page()
+		elif code==keys.bag:pack()
+		elif code==keys.map:map_page()
+		elif code==keys.tasks:tasks()
+		elif code==keys.pointer:Settings.toggle_pointer()
+		else:return
 	elif code == KEY_ESCAPE:
 		if mode not in ["pact","lost"]:
 			_back()
-	elif mode=="talk" and reader and reader.active and code in [KEY_K,KEY_ENTER,KEY_SPACE]:
+	elif mode=="talk" and reader and reader.active and code in [keys.interact,KEY_ENTER,KEY_SPACE]:
 		reader.finish()
-	elif code == KEY_K:
+	elif code == keys.interact:
 		var viewport := get_viewport()
 		var b := viewport.gui_get_focus_owner() as Button
 		# 确认键先消费，再执行可换页或换场景的回调。
@@ -178,10 +182,13 @@ func _input(event: InputEvent) -> void:
 		if b and not b.disabled and page.is_ancestor_of(b):
 			b.pressed.emit()
 		return
-	elif code == KEY_M and mode in ["bag","map"]:
+	elif code == keys.map and mode in ["bag","map"]:
 		if mode=="map": _back()
 		else: map_page()
-	elif code == KEY_TAB and mode=="bag":
+	elif code == keys.tasks and mode in ["bag","tasks"]:
+		if mode=="tasks":_back()
+		else:tasks()
+	elif code == keys.bag and mode=="bag":
 		_back()
 	else:
 		return
@@ -356,7 +363,7 @@ func pack(rest:=false)->void:
 	_option("饮用药剂",Rect2(499,589,166,51),_drink,book.tonics<=0 or world.hero.hp>=world.hero.MAX_HP or world.heal_delay>0)
 	_option("保存进度",Rect2(702,589,172,51),_save)
 	status=Ui.label(page,"",Rect2(904,589,275,51),16,Ui.SEA)
-	Ui.label(page,"选择物品查看详情        K  使用或阅读        Esc  返回",Rect2(376,658,762,33),15,Ui.FOG,Ui.RIGHT)
+	Ui.label(page,"L  任务线索        K  使用或阅读        Esc  返回",Rect2(376,658,762,33),15,Ui.FOG,Ui.RIGHT)
 	inventory.connect_row(actions)
 
 func show_letters()->void:
@@ -375,14 +382,24 @@ func _drink() -> void:
 	close()
 	world.drink()
 
+func tasks()->void:
+	from_bag=mode=="bag"
+	from_pause=from_pause or mode=="pause"
+	_begin("tasks","")
+	GameManager.play_sfx("ink",-7.)
+	view=preload("res://scripts/expedition/quest_log.gd").new()
+	page.add_child(view)
+	view.build(self)
+
 func map_page() -> void:
 	from_bag=mode=="bag"
 	from_pause=from_pause or mode=="pause"
 	_begin("map","井下舆图","已探索    %d / %d" % [book.visited.size(),Atlas.ROOMS.size()])
 	view=Chart.new()
 	page.add_child(view)
+	book.trail.explore(world.stage.plan,world.hero.position,not book.has("vision"))
 	view.build(book,world.hero.position)
-	_option("M  收起",Rect2(1091,641,136,47),_back)
+	_option(Settings.keys.name_for("map")+"  收起",Rect2(1091,641,136,47),_back)
 
 func pause_page()->void:
 	from_pause=false
@@ -391,10 +408,10 @@ func pause_page()->void:
 	var mark:=Ui.heading(page,"暂停",Rect2(93,51,380,103),76)
 	Ui.unveil(mark,Vector2(-28,0),0,.29,.08)
 	Ui.label(page,"第 一 幕     落 钟 井",Rect2(106,152,325,43),16,MenuStyle.COPPER)
-	var rows:=[["继续游戏",close],["保存进度",_save],["查看旅记",pack],["井下舆图",map_page],["操作提示",_controls],["声音设置",settings],["返回主菜单",_return_prompt]]
+	var rows:=[["继续游戏",close],["保存进度",_save],["查看旅记",pack],["井下舆图",map_page],["任务线索",tasks],["操作提示",_controls],["画面和声音",settings],["返回主菜单",_return_prompt]]
 	for i in rows.size():
-		var b:=_option(rows[i][0],Rect2(135,222+i*54,269,44),rows[i][1],false,"primary" if i==0 else "quiet" if i>=4 else "plain",true)
-		b.add_theme_font_size_override("font_size",22 if i<4 else 20)
+		var b:=_option(rows[i][0],Rect2(135,207+i*51,279,42),rows[i][1],false,"primary" if i==0 else "quiet" if i>=5 else "plain",true)
+		b.add_theme_font_size_override("font_size",22 if i<5 else 20)
 		Ui.unveil(b,Vector2(-36,0),.018*i,.24,.12)
 	var loc:=Ui.heading(page,Atlas.title(book.room),Rect2(628,409,546,99),59,Ui.PAPER,Ui.RIGHT)
 	Ui.unveil(loc,Vector2(0,-14),.02)
@@ -412,8 +429,8 @@ func _controls() -> void:
 	MenuStyle.footer(page,"Esc 返回")
 
 func settings() -> void:
-	_begin("settings","声音设置")
-	MenuStyle.header(page,"声音和画面")
+	_begin("settings","画面和声音")
+	MenuStyle.header(page,"画面和声音")
 	var sliders := Options.build(page)
 	var back := _option("返回",Rect2(112,604,170,50),pause_page,false,"quiet")
 	Options.wire_focus(sliders,back)

@@ -4,11 +4,20 @@ const Ember = preload("res://scripts/expedition/ember_art.gd")
 const RANGE := {"skeleton":94., "crab":81., "ram":128., "warden":161.}
 const ARC := {"skeleton":.65, "crab":.78, "ram":.73, "warden":.59}
 
-static func can_start(foe, gap:Vector2) -> bool:
+static func watching(foe, gap:Vector2) -> bool:
 	if not RANGE.has(foe.kind) or foe.high_cooldown>0: return false
-	if foe.state not in ["patrol","track"]: return false
-	if not foe.is_on_floor() or foe.cooldown>0: return false
-	return gap.y<(-37 if foe.boss else -26) and gap.y> -RANGE[foe.kind]-27 and absf(gap.x)<(90 if foe.boss else 58)
+	if not foe.is_on_floor() or foe.hero.is_on_floor(): return false
+	# 跃过头顶和站在楼上不会引出反空。真正的下劈命中后才短暂警戒。
+	if foe.recent_dive <= 0. and not foe.hero._pogo_active: return false
+	if gap.y >= (-34 if foe.boss else -24) or gap.y < -RANGE[foe.kind] - 12.: return false
+	return absf(gap.x) < (74. if foe.boss else 46.)
+
+static func can_start(foe, gap:Vector2) -> bool:
+	if foe.state not in ["patrol","track"] or foe.cooldown>0: return false
+	if foe.overhead_time < (.18 if foe.recent_dive>0. else .31): return false
+	if not watching(foe,gap): return false
+	var ray:=PhysicsRayQueryParameters2D.create(foe.global_position,foe.hero.global_position,1)
+	return foe.get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 
 static func within(foe, delta:Vector2, padding:=8.) -> bool:
 	var n:Vector2=Vector2.UP.rotated(foe.direction*.23)

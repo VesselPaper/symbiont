@@ -14,6 +14,7 @@ var buttons: Array[Button]=[]
 var page:=""
 
 func _ready() -> void:
+	Settings.show_pointer(true)
 	GameManager.state=GameManager.GameState.MAIN_MENU
 	EventBus.log_event("boot",{"state":"main_menu"})
 	ui.name="MenuUI"
@@ -67,7 +68,7 @@ func _home()->void:
 		y+=53
 	_button("开始新游戏",Rect2(145,y,265,46),_on_start_pressed,false,"plain" if latest>=0 else "primary",true).name="StartButton"
 	_button("存档管理",Rect2(145,y+53,265,46),_slots,false,"plain",true).name="SlotsButton"
-	_button("声音设置",Rect2(145,y+106,265,46),_settings,false,"plain",true)
+	_button("画面和声音",Rect2(145,y+106,265,46),_settings,false,"plain",true)
 	var guide:=_button("井下手册",Rect2(145,y+159,130,46),_guide,false,"quiet",true)
 	guide.name="GuideButton"
 	var leave:=_button("退出",Rect2(336,y+159,90,46),_on_quit_pressed,false,"quiet",true)
@@ -87,7 +88,7 @@ func _guide() -> void:
 
 func _settings() -> void:
 	_show("settings")
-	MenuStyle.header(menu,"声音和画面")
+	MenuStyle.header(menu,"画面和声音")
 	var sliders := Options.build(menu)
 	var back := _button("返回",Rect2(112,604,170,50),_home,false,"quiet")
 	Options.wire_focus(sliders,back)
@@ -222,10 +223,11 @@ func _on_quit_pressed() -> void:
 
 func _input(event:InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo or _leaving: return
+	if menu and menu.has_node("KeyBindings"):return
 	if event.keycode==KEY_ESCAPE and page!="home":
 		if page=="confirm": _slots()
 		else: _home()
-	elif event.keycode==KEY_K:
+	elif Settings.keys.matches(event,"interact"):
 		var b:=get_viewport().gui_get_focus_owner() as Button
 		if b and not b.disabled: b.pressed.emit()
 	else: return

@@ -25,6 +25,8 @@ const MUSIC_TRACKS := {
 	"death": "music_death.wav",
 }
 const AMB_TRACKS := {
+	"pit": "amb_pit.wav", "pump": "amb_pump.wav", "quiet": "amb_quiet.wav",
+	"bridge": "amb_bridge.wav", "chapel": "amb_chapel.wav", "smithy": "amb_smithy.wav",
 	"menu": "amb_menu.wav",
 	"pool": "amb_pool.wav",
 	"coals": "amb_coals.wav",
@@ -34,6 +36,9 @@ const AMB_TRACKS := {
 	"floor3": "amb_floor3.wav",
 }
 const SFX_NAMES := [
+	"crown", "air_tell", "slime_takeoff", "hurt_heavy", "ink", "pin", "unfold",
+	"water_fall", "valve_in", "valve_out", "tread_wood1", "tread_wood2",
+	"tread_wet1", "tread_wet2", "tread_crystal1", "tread_crystal2", "tread_iron1", "tread_iron2",
 	"altar", "bell", "bind_start", "boots_pickup", "boss_break", "boss_charge", "boss_down",
 	"boss_hit", "boss_roar", "boss_slam", "burrow", "carapace", "chain", "checkpoint",
 	"chest_open", "cloth", "coins", "crumble", "dash", "death", "dialogue",
@@ -57,7 +62,7 @@ const PITCH_RANGE := {
 const SFX_PLAYERS := 14
 # 对话期间保留配乐，旁白的动态范围留在各自轨道。
 const BGM_VOLUME_DB := -14.0
-const BGM_DUCK_DB := BGM_VOLUME_DB
+const BGM_DUCK_DB := BGM_VOLUME_DB - 3.5
 const AMB_VOLUME_DB := -12.0
 const MUSIC_VOLUME_DB := -7.0
 const SFX_VOLUME_DB := -5.0
@@ -384,7 +389,14 @@ func _amb_for_context() -> String:
 	if track in ["ending","combat","warden"]:return ""
 	if track=="menu":return "menu"
 	if _hearth:return "coals"
-	if GameManager.journal.room=="pool":return "pool"
+	var book=GameManager.journal
+	match book.room:
+		"well","ossuary":return "pit"
+		"pool":return "pool"
+		"trestle":return "bridge"
+		"chapel":return "chapel"
+		"smithy":return "smithy"
+		"cistern":return "quiet" if book.has("east") and book.has("west") else "pump"
 	return track
 
 func _play_bgm(track: String) -> void:
@@ -512,8 +524,8 @@ func _on_item_picked(item_id: String, _count: int) -> void:
 		_:
 			play_sfx("pickup", 0.0)
 
-func _on_player_hurt(_amount: int, _source: Node) -> void:
-	play_sfx("hurt")
+func _on_player_hurt(amount: int, _source: Node) -> void:
+	play_sfx("hurt_heavy" if amount>1 else "hurt")
 
 func _on_player_died() -> void:
 	# 死亡会回存档点，Boss 也要重新开场；先清战斗标记，别让复活后直接铺战斗曲

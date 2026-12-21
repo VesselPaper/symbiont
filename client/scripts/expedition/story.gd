@@ -47,6 +47,7 @@ func open(site: Dictionary) -> void:
 		"lift": _lift()
 
 func _listen(missed := false) -> void:
+	book.set_mark("mailbox")
 	if book.has("echo"):
 		menu.ask("铜舌背后","纸上的半个手印是煤灰印的。\n「孩子，我还记得回去的路。要是哪天我敲错了，哪怕声音再像，也别开门。」",[CLOSE],"tag","knock")
 		return
@@ -91,7 +92,7 @@ func _keeper() -> void:
 	if count == 3 and not book.has("names"):
 		_talk("names", "keeper", [["记住名字，收下灯芯和灯油", "names"], CLOSE])
 	elif book.has("names"):
-		_scene("keeper", "你听，灯芯在响。上面来风了。" if book.has("relic") else "名字我都抄下了。把牌子带回落钟井吧。就放在井壁那三道凹痕里。")
+		_scene("keeper", "你听，灯芯在响。上面来风了。" if book.has("relic") else "名字我都抄下了。等井下的钟停了，把牌子放进落钟井壁上那三道凹痕里。")
 	elif not book.has("request"):
 		_talk("lamps", "keeper", [["我会留意名牌", "request"], CLOSE])
 	elif count < 3:
@@ -164,9 +165,9 @@ func _valve(site: Dictionary) -> void:
 		world.hud.tell("阀轮弹回了原位。西管是空的，得先引水。")
 		return
 	_commit(site.id)
-	GameManager.play_sfx("steam")
+	GameManager.play_sfx("valve_in" if site.id=="west" else "valve_out")
 	world.camera.shake(2.4, 0.19)
-	world.hud.tell(str(site.detail) + "已开     ·     " + ("两阀齐开，调压器已解锁" if book.has("east") and book.has("west") else "还剩一只阀门"))
+	world.hud.tell(str(site.detail) + "已开     ·     " + ("压力散了。调压器在下方。" if book.has("east") and book.has("west") else "西管凉了。再去东边放汽。"))
 
 func _regulator() -> void:
 	if book.has("part"):
@@ -176,7 +177,7 @@ func _regulator() -> void:
 		return
 	GameManager.play_sfx("chest_open")
 	_commit("part")
-	world.hud.tell("已取出调压器    ·    回工坊交给机械师")
+	world.hud.tell("踩稳脚下的检修台，沿上层走道回工坊。")
 
 func _altar() -> void:
 	if book.has("graft"):
@@ -230,7 +231,7 @@ func _console() -> void:
 	if book.has("power"):
 		world.hud.tell("升井闸门已开。往右走。")
 	elif book.tally(CORES) != 2:
-		world.hud.tell(book.objective())
+		world.hud.tell(str(Journal.Leads.lead(book)[1]).replace("\n",""))
 	elif not book.has("oath"):
 		menu.ask("谁来分配余汽", "两枚齿芯都在了。先从左侧矿车回守灯街，听听工坊机械师和上方礼堂祭司的打算。", [CLOSE], "fuse")
 	else:
